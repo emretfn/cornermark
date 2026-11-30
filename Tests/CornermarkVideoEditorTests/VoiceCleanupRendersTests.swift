@@ -108,6 +108,33 @@ final class VoiceCleanupRendersTests: XCTestCase {
         XCTAssertEqual(held.started, [80], "from the render already under way, not a second one")
     }
 
+    @MainActor
+    func testAnEditorOpeningTheRecordingThroughItsResolvedFolderJoinsTheRenderStartedThroughALinkedOne() async throws {
+        let real = FileManager.default.temporaryDirectory.appendingPathComponent("renders-\(UUID().uuidString)", isDirectory: true)
+        let linked = FileManager.default.temporaryDirectory.appendingPathComponent("renders-link-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: real)
+        defer {
+            try? FileManager.default.removeItem(at: linked)
+            try? FileManager.default.removeItem(at: real)
+        }
+        try Data().write(to: real.appendingPathComponent("mic.m4a"))
+        let held = HeldRender()
+        held.releaseLater()
+        let renders = VoiceCleanupRenders(render: held.render)
+        let project = RecordingProject.newRecording(source: .init(duration: 1, microphone: "mic.m4a"))
+        // The recording's end names the folder the way Settings has it; the editor opens it with its links resolved.
+        VideoEditorWindowController.prepareVoiceCleanup(of: project, in: linked, renders: renders)
+        try await held.waitUntilStarted(1)
+
+        let editorFolder = linked.standardizedFileURL.resolvingSymlinksInPath()
+        let editor = renders.request(editorFolder.appendingPathComponent("mic.m4a"), settings: project.edits.audio.voiceCleanup)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        held.release()
+        _ = try await editor.value
+        XCTAssertEqual(held.started, [80], "the editor joined the render under way instead of starting a second one")
+    }
+
     func testAChangeDuringAnExportDoesNotCancelTheRenderTheExportWaitsFor() async throws {
         let held = HeldRender()
         let renders = VoiceCleanupRenders(render: held.render)
