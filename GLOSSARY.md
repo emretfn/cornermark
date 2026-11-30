@@ -13,7 +13,7 @@ The sound the Mac played during a recording, kept as its own file beside the vid
 _Avoid_: desktop audio, computer sound
 
 **Voice cleanup**:
-A recording's edit that makes the Microphone track clearer in a project's preview and export, and in a Record MP4 video once the recording ends, made of the cleanup steps below in a fixed order, leaving the recorded file untouched.
+A recording's edit that makes the Microphone track clearer in a project's preview and export, and in a Record MP4 video once the recording ends, made of the cleanup steps below in a fixed order, never changing the recorded file.
 _Avoid_: noise filter, audio enhancement, denoise
 
 **Low cut**:
