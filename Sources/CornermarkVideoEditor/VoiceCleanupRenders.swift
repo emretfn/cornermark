@@ -51,9 +51,10 @@ final class VoiceCleanupRenders: @unchecked Sendable {
     }
 
     /// The cleaned copy of `microphone` for `settings`. `keep` is for an export: no later request cancels the render it waits for.
-    /// A superseded request ends with `CancellationError`.
-    func request(_ microphone: URL, settings: VoiceCleanup, keep: Bool = false) -> Task<Cleaned, Error> {
-        job(Self.key(microphone), settings: settings, keep: keep).task
+    /// A superseded request ends with `CancellationError`. A new render runs at `priority`; one nobody waits for yet, such as the one a
+    /// recording's end starts, runs lower, and whoever awaits it later raises it.
+    func request(_ microphone: URL, settings: VoiceCleanup, keep: Bool = false, priority: TaskPriority = .userInitiated) -> Task<Cleaned, Error> {
+        job(Self.key(microphone), settings: settings, keep: keep, priority: priority).task
     }
 
     /// Waits for the cleaned copy, rendering it when no render for these settings is under way. Cancelled, it stops waiting at once,
@@ -86,7 +87,7 @@ final class VoiceCleanupRenders: @unchecked Sendable {
         microphone.standardizedFileURL.resolvingSymlinksInPath()
     }
 
-    private func job(_ microphone: URL, settings: VoiceCleanup, keep: Bool) -> (task: Task<Cleaned, Error>, id: Int) {
+    private func job(_ microphone: URL, settings: VoiceCleanup, keep: Bool, priority: TaskPriority = .userInitiated) -> (task: Task<Cleaned, Error>, id: Int) {
         let steps = VoiceCleanupCache.sound(of: settings)
         return lock.withLock {
             // A render that was stopped but has not ended yet serves nobody: the request starts a new one after it.
@@ -103,7 +104,7 @@ final class VoiceCleanupRenders: @unchecked Sendable {
             }
             nextID += 1
             let id = nextID, render = render
-            let task = Task.detached(priority: .userInitiated) { [weak self] () throws -> Cleaned in
+            let task = Task.detached(priority: priority) { [weak self] () throws -> Cleaned in
                 defer { self?.finished(microphone, id: id) }
                 // One render per file at a time: a cancelled one stops at its next chunk, a kept one runs to its end.
                 _ = await previous?.task.result

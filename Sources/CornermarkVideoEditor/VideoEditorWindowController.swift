@@ -1222,7 +1222,8 @@ public final class VideoEditorWindowController: NSWindowController, NSWindowDele
     static func prepareVoiceCleanup(of project: RecordingProject, in folder: URL, renders: VoiceCleanupRenders) {
         let cleanup = project.edits.audio.voiceCleanup
         guard cleanup.isOn, let recorded = recordedMicrophone(of: project, in: folder), FileManager.default.fileExists(atPath: recorded.path) else { return }
-        _ = renders.request(recorded, settings: cleanup)
+        // Nobody waits for it yet, so it leaves the machine to the rest; the editor or an export awaiting it raises it.
+        _ = renders.request(recorded, settings: cleanup, priority: .utility)
     }
 
     /// The recording's Microphone track file, nil without one.
