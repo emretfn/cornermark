@@ -185,6 +185,7 @@ func checkRecordingAudio() async throws {
 
     rec.access = .allowed
     try await checkMP4VoiceCleanup(rec, area: area)
+    try await checkMP4CrashRecovery(area: area)
 
     section("export keeps the sound")
     record = await recordOnce(rw, area)
@@ -387,4 +388,65 @@ func checkMP4VoiceCleanup(_ rec: SoundWorld, area: String) async throws {
           detail: "\(facts)")
     let left = (try? FileManager.default.contentsOfDirectory(atPath: quit.path)) ?? []
     check(left == [quitFilm.lastPathComponent], "and removes the hidden files and the half-mixed one", detail: "\(left)")
+}
+
+/// An MP4 with sound cut off by a crash while it records: the next launch finishes the video and mixes in its hidden sound as recorded,
+/// and doing it again changes nothing. Sound that cannot be mixed in is kept beside the silent video, never deleted.
+@MainActor
+func checkMP4CrashRecovery(area: String) async throws {
+    section("the launch after a crash while an MP4 with sound was recorded")
+    let rec = try SoundWorld(realtime: true)
+    let rw = rec.world, c = rw.coordinator
+    defer { rw.cleanup() }
+    rw.settings.update { $0.recording.audio.microphone = true; $0.recording.audio.systemAudio = true; $0.recording.showQuickAccess = false }
+    guard c.handle(url: URL(string: "\(URLCommand.scheme)://record?\(area)&style=video")!), await waitUntil(5, { c.recording.phase == .recording }) else {
+        return check(false, "an MP4 with a microphone and system sound starts")
+    }
+    // A crash leaves the bytes on disk as they are: the video and its two hidden sound files, each closed up to its last fragment.
+    let fragment = Data("moof".utf8)
+    func recorded() -> [URL] { ((try? FileManager.default.contentsOfDirectory(at: rw.saveDir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension != "json" } }
+    let fragmented = await waitUntil(8) {
+        let files = recorded()
+        return files.count == 3 && files.allSatisfy { (try? Data(contentsOf: $0))?.range(of: fragment) != nil }
+    }
+    let crashed = rw.root.appendingPathComponent("crashed", isDirectory: true)
+    try FileManager.default.createDirectory(at: crashed, withIntermediateDirectories: true)
+    for file in recorded() { try FileManager.default.copyItem(at: file, to: crashed.appendingPathComponent(file.lastPathComponent)) }
+    c.recording.stop()
+    _ = await waitUntil(15) { c.recording.phase == .idle && !rw.store.list().isEmpty }
+    let copied = (try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? []
+    guard fragmented, let film = copied.first(where: { !$0.hasPrefix(".") }).map({ crashed.appendingPathComponent($0) }) else {
+        return check(false, "the crash leaves the video and its two hidden sound files, fragmented", detail: "\(copied)")
+    }
+    check(await soundFacts(film).tracks == 0 && copied.count == 3, "the crash leaves a silent video and its two hidden sound files", detail: "\(copied)")
+
+    let journal = RecordingJournal(folder: rw.root.appendingPathComponent("unfinished", isDirectory: true))
+    rw.env.recordingJournal = journal
+    let listed = rw.store.list().count
+    func isListed(_ file: URL) -> Int { rw.store.list().filter { $0.video?.location.standardizedFileURL.path == file.standardizedFileURL.path }.count }
+    _ = journal.open(location: film, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360))
+    await c.recoverRecordings()
+    var facts = await soundFacts(film)
+    check(journal.entries().isEmpty && isListed(film) == 1 && facts.tracks == 1 && facts.channels == 2 && facts.duration > 0.9,
+          "the next launch lists it with its sound mixed in, as recorded", detail: "\(facts) listed \(isListed(film))")
+    var left = (try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? []
+    check(left == [film.lastPathComponent], "and removes the hidden sound files", detail: "\(left)")
+
+    _ = journal.open(location: film, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360))
+    await c.recoverRecordings()
+    facts = await soundFacts(film)
+    left = (try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? []
+    check(journal.entries().isEmpty && isListed(film) == 1 && rw.store.list().count == listed + 1 && facts.tracks == 1 && facts.channels == 2
+          && left == [film.lastPathComponent], "recovering it again keeps its sound and lists it once", detail: "\(facts) \(left)")
+
+    // Sound the mix cannot read: the video is recovered silent and the sound stays beside it for whoever wants it back.
+    let broken = crashed.appendingPathComponent("broken.mp4")
+    try FileManager.default.copyItem(at: rw.saveDir.appendingPathComponent(recorded().first { !$0.lastPathComponent.hasPrefix(".") }!.lastPathComponent), to: broken)
+    let unreadable = RecordingOutput.audioFile(.microphone, for: RecordedVideo(location: broken, format: .video, duration: 0))
+    try Data("not sound".utf8).write(to: unreadable)
+    _ = journal.open(location: broken, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360))
+    await c.recoverRecordings()
+    check(journal.entries().isEmpty && isListed(broken) == 1, "a video whose sound cannot be mixed in is still recovered and listed")
+    check(FileManager.default.fileExists(atPath: unreadable.path), "and its hidden sound file is kept, not deleted",
+          detail: "\((try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? [])")
 }

@@ -102,19 +102,33 @@ enum RecordingRecovery {
     }
 
     /// Mixes the sound files a video recording left hidden beside it into the video, as recorded with no Voice cleanup, then removes
-    /// them and any half-mixed copy. When they cannot be mixed the video stays as it is, silent, and the files are still removed.
+    /// them and any half-mixed copy. When they cannot be mixed the video stays as it is, silent, and the sound files are kept beside it,
+    /// with their paths logged, so no sound is lost.
     private static func mixHiddenSound(into film: URL, of video: RecordedVideo) async {
         let mixed = RecordingOutput.mixingFile(for: film)
         let sound = [AudioTrackReport.Kind.microphone, .system].map { RecordingOutput.audioFile($0, for: video) }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
-        defer { (sound + [mixed]).forEach { try? FileManager.default.removeItem(at: $0) } }
-        guard !sound.isEmpty else { return }
+        guard !sound.isEmpty else {
+            try? FileManager.default.removeItem(at: mixed)
+            return
+        }
         do {
             try await AudioMux.mux(video: film, audio: sound, to: mixed)
-            _ = try FileManager.default.replaceItemAt(film, withItemAt: mixed)
-            Log.shell.notice("recording recovered its sound file=\(film.lastPathComponent, privacy: .public) tracks=\(sound.count, privacy: .public)")
         } catch {
-            Log.shell.error("recording recovered without its sound file=\(film.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
+            try? FileManager.default.removeItem(at: mixed)
+            return keep(sound, film, error)
         }
+        do {
+            _ = try FileManager.default.replaceItemAt(film, withItemAt: mixed)
+        } catch {
+            return keep(sound + [mixed], film, error)
+        }
+        sound.forEach { try? FileManager.default.removeItem(at: $0) }
+        Log.shell.notice("recording recovered its sound file=\(film.lastPathComponent, privacy: .public) tracks=\(sound.count, privacy: .public)")
+    }
+
+    private static func keep(_ files: [URL], _ film: URL, _ error: Error) {
+        let kept = files.map(\.path).joined(separator: ", ")
+        Log.shell.error("recording recovered without its sound file=\(film.lastPathComponent, privacy: .public), kept \(kept, privacy: .public): \(String(describing: error), privacy: .public)")
     }
 }
