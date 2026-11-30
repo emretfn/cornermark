@@ -307,7 +307,12 @@ func checkMP4VoiceCleanup(_ rec: SoundWorld, area: String) async throws {
     c.recording.cleanVoice = { try held.clean($0, $1) }
     var phases: [RecordingController.Phase] = []
     let onChange = c.recording.onChange
-    c.recording.onChange = { phases.append(c.recording.phase); onChange() }
+    var shownAfterCleaning = false
+    c.recording.onChange = {
+        phases.append(c.recording.phase)
+        onChange()
+        if phases.contains(.cleaningVoice), c.controls.bar != nil || c.controls.dim != nil { shownAfterCleaning = true }
+    }
     defer {
         c.recording.onChange = onChange
         c.recording.cleanVoice = AudioMux.cleanRecordingVoice
@@ -353,6 +358,7 @@ func checkMP4VoiceCleanup(_ rec: SoundWorld, area: String) async throws {
           detail: "listed when the quit went ahead: \(String(describing: listedAtQuit))")
     check(!c.saveRecordingBeforeQuit(within: 30) { answers.append($0) }, "with nothing being saved a quit does not wait")
     check(phases.firstIndex(of: .cleaningVoice).map { phases[$0...].last == .idle } == true, "the phase leaves cleaning and ends idle", detail: "\(phases)")
+    check(!shownAfterCleaning, "and the bar and the dimming never come back once cleaning starts", detail: "\(phases)")
     check(c.hud.lastMessage == "Could not clean up the voice. The video has the microphone as recorded.", "and a notice says the voice was not cleaned",
           detail: c.hud.lastMessage ?? "nil")
     check(held.runs.count == 1 && held.runs.first?.input.lastPathComponent.hasSuffix(RecordingProjectFile.microphoneName) == true,

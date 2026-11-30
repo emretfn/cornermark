@@ -160,7 +160,7 @@ final class RecordingController {
         case recording
         case paused
         case stopping
-        /// A finished MP4's microphone is being cleaned before it goes into the video.
+        /// A finished MP4's microphone is being cleaned before it goes into the video. It lasts until the recording has ended.
         case cleaningVoice
 
         /// A file is open and growing or held.
@@ -564,8 +564,8 @@ extension RecordingController {
     private func mixSound(_ report: RecordingReport, into film: URL, cleaningVoice: Bool) async {
         let mixed = RecordingOutput.mixingFile(for: film)
         let microphone = cleaningVoice ? report.audio.first { $0.kind == .microphone }?.url : nil
+        // The phase stays cleaning until the recording ends, so the bar and the dimming never come back for the rest of the save.
         if microphone != nil { phase = .cleaningVoice }
-        defer { if phase == .cleaningVoice { phase = .stopping } }
         do {
             let cleanup = try await AudioMux.mux(video: film, audio: report.audio.map(\.url), cleaning: microphone, to: mixed, clean: cleanVoice)
             _ = try FileManager.default.replaceItemAt(film, withItemAt: mixed)
