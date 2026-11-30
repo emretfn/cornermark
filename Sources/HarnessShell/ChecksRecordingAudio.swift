@@ -343,10 +343,13 @@ func checkMP4VoiceCleanup(_ rec: SoundWorld, area: String) async throws {
     var answers: [Bool] = []
     check(c.saveRecordingBeforeQuit(within: 0.2) { answers.append($0) }, "a quit while the voice is cleaned waits for the video")
     check(await waitUntil(3) { answers == [false] }, "but never longer than its limit", detail: "\(answers)")
-    check(c.saveRecordingBeforeQuit(within: 30) { answers.append($0) }, "a second quit waits again")
+    var listedAtQuit: Bool?
+    check(c.saveRecordingBeforeQuit(within: 30) { answers.append($0); listedAtQuit = rw.store.list().count > before.count }, "a second quit waits again")
     held.release()
     check(await waitUntil(15) { c.recording.phase == .idle && rw.store.list().count > before.count }, "when cleaning fails the recording still ends", detail: "\(phases)")
     check(await waitUntil(2) { answers == [false, true] }, "and the waiting quit goes ahead once the video is saved", detail: "\(answers)")
+    check(listedAtQuit == true, "and only once the video is listed in History, so the quit never loses it",
+          detail: "listed when the quit went ahead: \(String(describing: listedAtQuit))")
     check(!c.saveRecordingBeforeQuit(within: 30) { answers.append($0) }, "with nothing being saved a quit does not wait")
     check(phases.firstIndex(of: .cleaningVoice).map { phases[$0...].last == .idle } == true, "the phase leaves cleaning and ends idle", detail: "\(phases)")
     check(c.hud.lastMessage == "Could not clean up the voice. The video has the microphone as recorded.", "and a notice says the voice was not cleaned",

@@ -40,6 +40,8 @@ final class AppCoordinator {
     private var maintenanceTimer: Timer?
     /// Recordings a GIF is being made from.
     private(set) var makingGifs: Set<UUID> = []
+    /// Saved recordings not yet listed in History. A quit waits for them, so a saved video is never left off the list.
+    private var listing = 0
 
     init(env: AppEnvironment) {
         self.env = env
@@ -69,7 +71,14 @@ final class AppCoordinator {
         sources.onInputRequest = { [unowned capture] in capture.cancel() }
         capture.recordingOptions = { store.value.recording.quick }
         capture.changeRecordingOptions = { options in store.update { $0.recording.quick = options } }
-        recording.onSaved = { [weak self] finished in Task { await self?.recordingFinished(finished) } }
+        recording.onSaved = { [weak self] finished in
+            guard let self else { return }
+            listing += 1
+            Task {
+                await self.recordingFinished(finished)
+                self.listing -= 1
+            }
+        }
         recording.onFailed = { [unowned self] message in hud.show(message, symbol: "exclamationmark.triangle.fill") }
         recording.onNotice = { [unowned self] message in hud.show(message, symbol: "exclamationmark.triangle.fill") }
         overlay.perform = { [unowned self] action, card in cardAction(action, card) }
@@ -183,17 +192,18 @@ final class AppCoordinator {
         recording.start(target, style: style, preferences: settings.value.recording)
     }
 
-    /// A quit while a finished recording is being saved, its sound mixed in or its voice cleaned, waits for it so the video keeps its
-    /// sound. False when nothing is being saved. Else `done` is called once: true when the recording is saved, false at `limit`
-    /// seconds, so a quit never hangs. A recording the quit cuts off is finished at the next launch, its sound mixed in as recorded.
+    /// A quit while a finished recording is being saved, its sound mixed in or its voice cleaned, or listed in History, waits for it so
+    /// the video keeps its sound and is listed. False when nothing is being saved. Else `done` is called once: true when the recording
+    /// is saved and listed, false at `limit` seconds, so a quit never hangs. A recording the quit cuts off while it is saved is finished
+    /// at the next launch, its sound mixed in as recorded.
     func saveRecordingBeforeQuit(within limit: TimeInterval, done: @escaping (Bool) -> Void) -> Bool {
-        guard recording.phase == .stopping || recording.phase == .cleaningVoice else { return false }
+        guard isSavingRecording else { return false }
         Log.shell.notice("quit waits for the recording to be saved limit=\(limit, privacy: .public)")
         let deadline = Date().addingTimeInterval(limit)
         // Polled on the main run loop in every mode, since a quit that waits runs it in the modal panel mode.
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                let saved = self.map { $0.recording.phase != .stopping && $0.recording.phase != .cleaningVoice } ?? true
+                let saved = self.map { !$0.isSavingRecording } ?? true
                 guard saved || Date() >= deadline else { return }
                 timer.invalidate()
                 if !saved { Log.shell.error("quit stopped waiting for the recording: it is finished at the next launch") }
@@ -202,6 +212,10 @@ final class AppCoordinator {
         }
         RunLoop.main.add(timer, forMode: .common)
         return true
+    }
+
+    private var isSavingRecording: Bool {
+        recording.phase == .stopping || recording.phase == .cleaningVoice || listing > 0
     }
 
     /// Finishes every recording a crash cut off, lists it, and says so. A recording already listed is not listed twice.
