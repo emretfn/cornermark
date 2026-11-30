@@ -142,3 +142,57 @@ public enum AudioMux {
         guard writer.status == .completed else { throw ExportError.writer(writer.error?.localizedDescription ?? "the file could not be finished") }
     }
 }
+
+extension AudioMux {
+    /// What became of Voice cleanup while a plain recording's sound was added.
+    public enum Cleanup: Equatable, Sendable {
+        /// Nothing was cleaned: there was no microphone to clean, or the recording setting is off.
+        case off
+        /// The Microphone track went in cleaned. Noise removal is the one step a Mac can lack; the others ran either way.
+        case cleaned(noiseRemovalUnavailable: Bool)
+        /// Cleaning failed, so the Microphone track went in as recorded.
+        case failed
+    }
+
+    /// The Voice cleanup a plain MP4 recording gets: every step on at the project defaults, with no settings of its own.
+    public static let recordingCleanup = VoiceCleanup(isOn: true)
+
+    /// `mux`, with `microphone`, one of `audio`, cleaned first by `recordingCleanup` after the recording, never live. Nil mixes the
+    /// files as they are. Other files, such as the System audio track, are never cleaned. When cleaning fails the microphone goes in as
+    /// recorded and the answer says so, so the recording keeps its sound; this throws only when the sound cannot be added at all.
+    /// The cleaned copy is removed again; the recorded files are the caller's to remove.
+    public static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL) async throws -> Cleanup {
+        try await mux(video: video, audio: audio, cleaning: microphone, to: output) { input, cleaned in
+            try VoiceCleanupRenderer.render(input, settings: recordingCleanup, to: cleaned)
+        }
+    }
+
+    /// `mux(video:audio:cleaning:to:)` with the cleaning done by `clean`, so a test can make it fail.
+    static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL,
+                    clean: @escaping @Sendable (URL, URL) throws -> VoiceCleanupReport) async throws -> Cleanup {
+        guard let microphone, audio.contains(microphone) else {
+            try await mux(video: video, audio: audio, to: output)
+            return .off
+        }
+        let cleaned = microphone.deletingLastPathComponent()
+            .appendingPathComponent(".\(microphone.deletingPathExtension().lastPathComponent).cleaned.\(microphone.pathExtension)")
+        defer { try? FileManager.default.removeItem(at: cleaned) }
+        // The renderer works synchronously and for a while, so it runs off the caller's thread.
+        let report: VoiceCleanupReport?
+        do {
+            report = try await Task.detached(priority: .userInitiated) { try clean(microphone, cleaned) }.value
+        } catch {
+            report = nil
+        }
+        if let report {
+            do {
+                try await mux(video: video, audio: audio.map { $0 == microphone ? cleaned : $0 }, to: output)
+                return .cleaned(noiseRemovalUnavailable: report.noiseRemovalUnavailable)
+            } catch {
+                // A cleaned copy the mixer cannot read must not cost the recording its sound.
+            }
+        }
+        try await mux(video: video, audio: audio, to: output)
+        return .failed
+    }
+}
