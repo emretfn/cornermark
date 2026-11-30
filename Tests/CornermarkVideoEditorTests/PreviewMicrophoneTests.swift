@@ -137,6 +137,28 @@ final class PreviewMicrophoneTests: XCTestCase {
         XCTAssertEqual(microphone.file, recorded, "the recorded file still plays, not the copy that never took over")
     }
 
+    func testWhileACopyIsMadeTheEditorHearsWhenTheRecordedSoundComesBackBecauseTheCopyBeforeDidNotTakeOver() async throws {
+        let player = Player(), renders = Renders()
+        player.holds = true
+        let microphone = microphone(player, renders)
+        /// What the warning would say at each word from the preview: nil when hidden, else whether the recorded sound plays.
+        var said: [Bool?] = []
+        microphone.onNotice = { [unowned microphone] in said.append(microphone.isPreparing ? microphone.playsRecorded : nil) }
+        microphone.update(lowCut(100))
+        await player.waitUntilGiven("clean-100.m4a")
+        renders.holds = true
+        microphone.update(lowCut(120))
+        XCTAssertEqual(said.last, false, "while the copy before is being laid, the preview plays the previous sound")
+
+        player.answer("clean-100.m4a", tookOver: false)
+        for _ in 0..<2_000 where said.last != true { try await Task.sleep(nanoseconds: 1_000_000) }
+        XCTAssertEqual(said.last, true, "once that copy did not take over, the warning says the original microphone plays")
+        renders.release()
+        await player.waitUntilGiven("clean-120.m4a")
+        player.answer("clean-120.m4a", tookOver: true)
+        await microphone.prepared()
+    }
+
     func testARenderThatFailedIsTriedAgainOnTheNextUpdate() async throws {
         let player = Player(), renders = Renders()
         renders.answers = [.failure(CocoaError(.fileWriteUnknown))]

@@ -8,14 +8,18 @@ import Foundation
 @MainActor
 final class PreviewMicrophone {
     /// The file the preview plays, or is laying into the player: the recorded one, or its cleaned copy.
-    private(set) var file: URL?
+    private(set) var file: URL? {
+        // Such as a copy that did not take over, so the recorded file plays again: the warning says what plays meanwhile.
+        didSet { if file != oldValue { onNotice() } }
+    }
     /// The file the player last took over, which plays on when a newer one cannot be laid.
     private var playing: URL?
     /// Whether the cleaned copy for the current settings is still being made; the preview plays the previous sound meanwhile.
     private(set) var isPreparing = false {
-        didSet { if isPreparing != oldValue { onPreparing(isPreparing) } }
+        didSet { if isPreparing != oldValue { onNotice() } }
     }
-    var onPreparing: (Bool) -> Void = { _ in }
+    /// What the preparing warning says changed: whether a copy is being made, or what plays meanwhile.
+    var onNotice: () -> Void = {}
     /// Whether the recorded file plays, not a cleaned copy: what plays while a copy is being made.
     var playsRecorded: Bool { recorded != nil && file == recorded }
     /// A render for the preview could not run Noise removal on this Mac, so the panel greys it out.

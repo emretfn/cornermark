@@ -352,7 +352,7 @@ public final class VideoEditorWindowController: NSWindowController, NSWindowDele
     }
 
     private func wire() {
-        microphone.onPreparing = { [unowned self] _ in showPreparing() }
+        microphone.onNotice = { [unowned self] in showPreparing() }
         // Panels and bars built again for a new language show what is under way now.
         showPreparing()
         microphone.onNoiseRemovalUnavailable = { [unowned self] in noiseRemovalAvailable = false }
