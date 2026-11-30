@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/emretfn/cornermark/compare/v0.5.0...v0.6.0) (2026-11-30)
+
+
+### New
+
+* Voice cleanup for the microphone track ([#55](https://github.com/emretfn/cornermark/issues/55)) ([#61](https://github.com/emretfn/cornermark/issues/61)) ([91e933e](https://github.com/emretfn/cornermark/commit/91e933ee41d2e4a0b495f9794920acbb5c5630c2)), closes [#56](https://github.com/emretfn/cornermark/issues/56) [#57](https://github.com/emretfn/cornermark/issues/57) [#58](https://github.com/emretfn/cornermark/issues/58) [#59](https://github.com/emretfn/cornermark/issues/59) [#60](https://github.com/emretfn/cornermark/issues/60) [#62](https://github.com/emretfn/cornermark/issues/62)
+
 ## [0.5.0](https://github.com/emretfn/cornermark/compare/v0.4.0...v0.5.0) (2026-11-09)
 
 
