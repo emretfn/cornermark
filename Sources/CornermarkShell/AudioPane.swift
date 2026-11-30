@@ -14,6 +14,7 @@ final class AudioPane: SettingsPane {
     let meter = LevelMeterView()
     private let meterNote = Form.caption("")
     private let mono = Form.checkbox(id: "audio.mono")
+    private let voiceCleanup = Form.checkbox(id: "audio.voiceCleanup")
     private let system = Form.checkbox(id: "audio.system")
     private let accessStatus = NSTextField.label("", style: DS.Text.bodyStrong, color: DS.Color.textPrimary)
     private let accessDot = StatusDot()
@@ -49,6 +50,7 @@ final class AudioPane: SettingsPane {
             change { $0.recording.audio.microphoneID = self.deviceIDs[i] }
         }
         mono.onAction { [unowned self] c in change { $0.recording.audio.mono = (c as! NSButton).state == .on } }
+        voiceCleanup.onAction { [unowned self] c in change { $0.recording.audio.voiceCleanup = (c as! NSButton).state == .on } }
         system.onAction { [unowned self] c in change { $0.recording.audio.systemAudio = (c as! NSButton).state == .on } }
         return Form.page(title: paneTitle, groups: [
             .init(tr("Microphone"), rows: [
@@ -56,6 +58,8 @@ final class AudioPane: SettingsPane {
                 Form.row(title: tr("Microphone"), caption: deviceNote, control: device),
                 Form.row(title: tr("Input level"), caption: meterNote, control: meter),
                 Form.row(title: tr("Record in mono"), caption: Form.caption(tr("Mixes the input channels into one, so a voice on one input plays from both sides.")), control: mono),
+                Form.row(title: tr("Voice cleanup"), caption: Form.caption(tr("Record MP4 cleans your voice once the recording ends: less hum and noise, and an even level. A project sets it in the editor.")),
+                         control: voiceCleanup),
             ], footer: tr("While recording, the control bar shows the level and says when the microphone gives no sound.")),
             .init(rows: [
                 Form.row(title: tr("Microphone access"), caption: accessNote, control: Form.hstack([accessDot, accessStatus, accessRequest, accessOpen], spacing: DS.Space.s6)),
@@ -71,9 +75,10 @@ final class AudioPane: SettingsPane {
         let a = settings.recording.audio
         microphone.state = a.microphone ? .on : .off
         mono.state = a.mono ? .on : .off
+        voiceCleanup.state = a.voiceCleanup ? .on : .off
         system.state = a.systemAudio ? .on : .off
         updateDevices(a)
-        [device, mono].forEach { $0.isEnabled = a.microphone }
+        [device, mono, voiceCleanup].forEach { $0.isEnabled = a.microphone }
         let access = ctx.env.microphoneAccess()
         let blocking = a.microphone && access != .allowed
         switch access {

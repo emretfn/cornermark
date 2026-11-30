@@ -15,13 +15,20 @@ final class AudioMixReader {
     private let reader: AVAssetReader
     private let output: AVAssetReaderAudioMixOutput
 
-    /// Nil when none of the files has sound. `gain` multiplies a file's samples, 1 as recorded. `clips` are the stretches of the source
-    /// kept, back to back, nil for all of it, and `duration` cuts the mix at the output's end.
-    init?(files: [(url: URL, gain: Double)], clips: [Clip]? = nil, duration: Double) async throws {
+    /// Nil when none of the files has sound; throws when a `required` file is missing, and leaves out any other missing one. `gain`
+    /// multiplies a file's samples, 1 as recorded. `clips` are the stretches of the source kept, back to back, nil for all of it, and
+    /// `duration` cuts the mix at the output's end.
+    init?(files: [(url: URL, gain: Double, required: Bool)], clips: [Clip]? = nil, duration: Double) async throws {
         let composition = AVMutableComposition()
         var tracks: [AVAssetTrack] = []
         var levels: [AVMutableAudioMixInputParameters] = []
-        for (file, gain) in files where FileManager.default.fileExists(atPath: file.path) {
+        for (file, gain, required) in files {
+            // A recorded track may be missing and the mix goes on without it. A cleaned Microphone track was made for this mix, so
+            // without it the video would ship without the voice.
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                if required { throw ExportError.writer("the cleaned microphone sound is missing") }
+                continue
+            }
             let asset = AVURLAsset(url: file)
             guard let source = try await asset.loadTracks(withMediaType: .audio).first,
                   let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
@@ -91,7 +98,7 @@ public enum AudioMux {
         let asset = AVURLAsset(url: video)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw ExportError.noVideo }
         let duration = try await asset.load(.duration).seconds
-        guard let mix = try await AudioMixReader(files: audio.map { ($0, 1) }, duration: duration) else { throw ExportError.writer("there is no sound to add") }
+        guard let mix = try await AudioMixReader(files: audio.map { ($0, 1, false) }, duration: duration) else { throw ExportError.writer("there is no sound to add") }
         defer { mix.cancel() }
         let reader = try AVAssetReader(asset: asset)
         let pictures = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
@@ -133,5 +140,62 @@ public enum AudioMux {
         }
         await writer.finishWriting()
         guard writer.status == .completed else { throw ExportError.writer(writer.error?.localizedDescription ?? "the file could not be finished") }
+    }
+}
+
+extension AudioMux {
+    /// What became of Voice cleanup while a plain recording's sound was added.
+    public enum Cleanup: Equatable, Sendable {
+        /// Nothing was cleaned: there was no microphone to clean, or the recording setting is off.
+        case off
+        /// The Microphone track went in cleaned. Noise removal is the one step a Mac can lack; the others ran either way.
+        case cleaned(noiseRemovalUnavailable: Bool)
+        /// Cleaning failed, so the Microphone track went in as recorded. `reason` says why, for the log.
+        case failed(reason: String)
+    }
+
+    /// The Voice cleanup a plain MP4 recording gets: every step on at the project defaults, with no settings of its own.
+    public static let recordingCleanup = VoiceCleanup(isOn: true)
+
+    /// `mux`, with `microphone`, one of `audio`, cleaned first by `recordingCleanup` after the recording, never live. Nil mixes the
+    /// files as they are. Other files, such as the System audio track, are never cleaned. When cleaning fails the microphone goes in as
+    /// recorded and the answer says so, so the recording keeps its sound; this throws only when the sound cannot be added at all.
+    /// The cleaned copy is removed again; the recorded files are the caller's to remove.
+    public static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL) async throws -> Cleanup {
+        try await mux(video: video, audio: audio, cleaning: microphone, to: output, clean: cleanRecordingVoice)
+    }
+
+    /// How a plain MP4 recording's microphone is cleaned: `recordingCleanup` from the recorded file into a new one.
+    public static let cleanRecordingVoice: @Sendable (URL, URL) throws -> VoiceCleanupReport = { input, cleaned in
+        try VoiceCleanupRenderer.render(input, settings: recordingCleanup, to: cleaned)
+    }
+
+    /// `mux(video:audio:cleaning:to:)` with the cleaning done by `clean`, from the recorded file into the copy it is handed, so a
+    /// recording or a test can make it fail.
+    public static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL,
+                           clean: @escaping @Sendable (URL, URL) throws -> VoiceCleanupReport) async throws -> Cleanup {
+        guard let microphone, audio.contains(microphone) else {
+            try await mux(video: video, audio: audio, to: output)
+            return .off
+        }
+        // Made in the temporary folder, uncompressed, so nothing is left beside the recording and the mix loses nothing.
+        let cleaned = VoiceCleanupRenderer.temporaryFile()
+        defer { try? FileManager.default.removeItem(at: cleaned) }
+        // The renderer works synchronously and for a while, so it runs off the caller's thread.
+        let reason: String
+        do {
+            let report = try await Task.detached(priority: .userInitiated) { try clean(microphone, cleaned) }.value
+            do {
+                try await mux(video: video, audio: audio.map { $0 == microphone ? cleaned : $0 }, to: output)
+                return .cleaned(noiseRemovalUnavailable: report.noiseRemovalUnavailable)
+            } catch {
+                // A cleaned copy the mixer cannot read must not cost the recording its sound.
+                reason = "the cleaned microphone could not be mixed: \(error)"
+            }
+        } catch {
+            reason = "the microphone could not be cleaned: \(error)"
+        }
+        try await mux(video: video, audio: audio, to: output)
+        return .failed(reason: reason)
     }
 }

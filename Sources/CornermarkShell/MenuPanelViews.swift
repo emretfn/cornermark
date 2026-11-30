@@ -139,6 +139,7 @@ final class MenuTileView: MenuPressableView {
     init(_ tile: MenuPanelModel.Tile) {
         self.tile = tile
         super.init(item: tile.item, label: tile.accessibilityLabel)
+        isEnabled = tile.isEnabled
     }
 
     required init?(coder: NSCoder) { fatalError("created in code") }
@@ -150,15 +151,15 @@ final class MenuTileView: MenuPressableView {
         case .hover: fill(shape, c.bgControlHover)
         case .pressed: fill(shape, c.bgControlActive)
         }
-        let top = bounds.height
+        let top = bounds.height, disabled = state == .disabled
         Glyph.draw(tile.symbol, in: CGRect(x: 0, y: top - 9 - DS.Size.iconLarge, width: bounds.width, height: DS.Size.iconLarge),
-                   pointSize: DS.Size.iconLarge, c.textPrimary)
+                   pointSize: DS.Size.iconLarge, disabled ? c.textDisabled : c.textPrimary)
         let inset = DS.Space.s4
         let titleY = top - 9 - DS.Size.iconLarge - 5 - DS.Text.caption.lineHeight
-        drawText(tile.title, DS.Text.caption, c.textPrimary,
+        drawText(tile.title, DS.Text.caption, disabled ? c.textDisabled : c.textPrimary,
                  in: CGRect(x: inset, y: titleY, width: bounds.width - 2 * inset, height: DS.Text.caption.lineHeight), alignment: .center)
         if let shortcut = tile.shortcut {
-            drawText(shortcut, DS.Text.readout, c.textSecondary,
+            drawText(shortcut, DS.Text.readout, disabled ? c.textDisabled : c.textSecondary,
                      in: CGRect(x: inset, y: titleY - 2 - DS.Text.readout.lineHeight, width: bounds.width - 2 * inset, height: DS.Text.readout.lineHeight), alignment: .center)
         }
     }

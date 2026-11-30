@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// A quit while a finished recording is saved waits for it, at most 20 seconds, so the video keeps its sound.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let waits = coordinator?.saveRecordingBeforeQuit(within: 20) { _ in sender.reply(toApplicationShouldTerminate: true) } ?? false
+        return waits ? .terminateLater : .terminateNow
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard coordinator != nil else { pendingURLs += urls; return }
         urls.forEach(open)
@@ -170,10 +176,12 @@ public enum CornermarkApp {
     }
 }
 
-/// The text next to the menu bar icon: the development badge, then the length of a recording under way or the update label.
+/// The text next to the menu bar icon: the development badge, then the length of a recording under way, or Cleaning up voice… while a
+/// finished MP4's microphone is cleaned, or the update label.
 func statusTitle(_ state: UpdateState, recording: RecordingStatus? = nil) -> String? {
     let running = recording.map { $0.phase.isRunning } ?? false
-    let parts = [AppVariant.current.statusBadge, running ? recording?.timeText : state.statusLabel].compactMap { $0 }
+    let cleaning = recording?.phase == .cleaningVoice
+    let parts = [AppVariant.current.statusBadge, running ? recording?.timeText : cleaning ? recording?.spoken : state.statusLabel].compactMap { $0 }
     return parts.isEmpty ? nil : parts.joined(separator: " ")
 }
 
@@ -193,6 +201,9 @@ func applyStatusLabel(_ state: UpdateState, recording: RecordingStatus? = nil, t
     case .paused?:
         button.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
         button.image?.isTemplate = true
+        button.setAccessibilityLabel(tr("{name}, {status}", ["name": AppVariant.current.name, "status": recording!.spoken]))
+    case .cleaningVoice?:
+        button.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: nil)
         button.setAccessibilityLabel(tr("{name}, {status}", ["name": AppVariant.current.name, "status": recording!.spoken]))
     default:
         button.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: AppVariant.current.name)

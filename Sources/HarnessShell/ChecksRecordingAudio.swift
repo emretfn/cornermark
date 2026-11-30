@@ -61,20 +61,21 @@ final class SoundWorld {
 func checkRecordingAudio() async throws {
     section("audio settings model")
     let d = RecordingPreferences()
-    check(!d.audio.microphone && !d.audio.systemAudio && d.audio.mono && d.audio.microphoneID == nil,
-          "defaults: no microphone, no system audio, mono on, the system's default input")
+    check(!d.audio.microphone && !d.audio.systemAudio && d.audio.mono && d.audio.microphoneID == nil && d.audio.voiceCleanup,
+          "defaults: no microphone, no system audio, mono on, Voice cleanup on, the system's default input")
     var on = d
     on.audio.microphone = true
     on.audio.systemAudio = true
     check(on.options(for: .video).capturesSystemAudio && on.options(for: .editing).capturesSystemAudio && !on.options(for: .gif).capturesSystemAudio
           && on.audio(for: .gif).isEmpty, "a video and a project ask the stream for system sound, a GIF never records sound")
     let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"recording":{"fps":30,"audio":{"systemAudio":true}}}"#.utf8))
-    check(old.recording.fps == 30 && old.recording.audio.systemAudio && old.recording.audio.mono && !old.recording.audio.microphone,
-          "settings with part of the audio decode and keep the rest at defaults")
+    check(old.recording.fps == 30 && old.recording.audio.systemAudio && old.recording.audio.mono && !old.recording.audio.microphone
+          && old.recording.audio.voiceCleanup, "settings with part of the audio decode and keep the rest at defaults, Voice cleanup on")
     var s = Settings()
     s.recording = on
     s.recording.audio.microphoneID = "scripted.interface"
-    check(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)) == s, "the audio settings round-trip through JSON")
+    s.recording.audio.voiceCleanup = false
+    check(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)) == s, "the audio settings round-trip through JSON, Voice cleanup off too")
 
     section("Audio settings pane")
     let sound = try SoundWorld(realtime: true)
@@ -90,7 +91,8 @@ func checkRecordingAudio() async throws {
     let status = findView("audio.access", in: page) as? NSTextField, open = findView("audio.access.open", in: page) as? Button
     check(device?.itemTitles == ["System default", "Test Microphone", "Test Interface, input 1 of 2"] && device?.indexOfSelectedItem == 0,
           "the device menu lists the system default, chosen, then each microphone")
-    check(device?.isEnabled == false && (findView("audio.mono", in: page) as? NSControl)?.isEnabled == false && !pane.isListening,
+    check(device?.isEnabled == false && (findView("audio.mono", in: page) as? NSControl)?.isEnabled == false
+          && (findView("audio.voiceCleanup", in: page) as? NSButton).map { !$0.isEnabled && $0.state == .on } == true && !pane.isListening,
           "while the microphone is off its options are dimmed and nothing listens")
     check(status?.stringValue == "Not asked yet" && status?.textColor == DS.Color.textSecondary, "access reads Not asked yet, not as a problem")
     check(click("audio.microphone", in: page), "Record microphone clicked on")
@@ -113,6 +115,8 @@ func checkRecordingAudio() async throws {
     check(c.settings.value.recording.audio.microphoneID == "scripted.interface" && sound.micsMade.last == "scripted.interface" && pane.isListening,
           "choosing a device saves it and listens to that device instead")
     check(click("audio.mono", in: page) && !c.settings.value.recording.audio.mono, "Record in mono clicked off")
+    check(click("audio.voiceCleanup", in: page) && !c.settings.value.recording.audio.voiceCleanup, "Voice cleanup clicked off, and saved")
+    check(click("audio.voiceCleanup", in: page) && c.settings.value.recording.audio.voiceCleanup, "and on again")
     check(click("audio.system", in: page) && c.settings.value.recording.audio.systemAudio, "Record system audio clicked on")
     sw.select(pane: sw.panes[0])
     check(!pane.isListening && pane.meter.shown == 0, "leaving the pane stops listening and empties the meter")
@@ -149,9 +153,17 @@ func checkRecordingAudio() async throws {
     } else { check(false, "the video with sound is listed") }
     record = await recordOnce(rw, area)
     if let folder = record?.video?.location, let project = try? RecordingProjectFile.read(from: folder) {
-        let files = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
-        check(files == ["screen.mp4", "mic.m4a", "system.m4a", "project.json"] && project.source.microphone == "mic.m4a" && project.source.systemAudio == "system.m4a",
+        // The recording's end starts cleaning the microphone before any editor opens, so its copy lands beside the tracks.
+        var files: Set<String> = []
+        let cleanedAtEnd = await waitUntil(30) {
+            files = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            return files.contains { $0.hasPrefix("voice-cleanup-") } && !files.contains { $0.hasPrefix(".") }
+        }
+        let recorded = files.filter { !$0.hasPrefix("voice-cleanup-") }
+        check(recorded == ["screen.mp4", "mic.m4a", "system.m4a", "project.json"] && project.source.microphone == "mic.m4a" && project.source.systemAudio == "system.m4a",
               "a project keeps mic.m4a and system.m4a beside screen.mp4 and names them", detail: "\(files)")
+        check(cleanedAtEnd && project.edits.audio.voiceCleanup.isOn && files.count == recorded.count + 1,
+              "and with Voice cleanup on, its end makes the one cleaned microphone copy without an editor", detail: "\(files)")
         let mic = await soundFacts(folder.appendingPathComponent("mic.m4a")), system = await soundFacts(folder.appendingPathComponent("system.m4a"))
         check(mic.channels == 1 && system.channels == 2 && abs(mic.duration - project.source.duration) < 0.05 && abs(system.duration - project.source.duration) < 0.05,
               "the microphone is mono by default and both tracks last as long as the video", detail: "mic \(mic) system \(system) video \(project.source.duration)")
@@ -171,8 +183,11 @@ func checkRecordingAudio() async throws {
     } else { check(false, "the video without microphone access is listed") }
     check(rec.requests == 0, "a recording never asks for access")
 
-    section("export keeps the sound")
     rec.access = .allowed
+    try await checkMP4VoiceCleanup(rec, area: area)
+    try await checkMP4CrashRecovery(area: area)
+
+    section("export keeps the sound")
     record = await recordOnce(rw, area)
     if let folder = record?.video?.location, let project = try? RecordingProjectFile.read(from: folder) {
         let out = rw.root.appendingPathComponent("exported.mp4")
@@ -263,4 +278,194 @@ final class SlowMicrophone: AudioSource {
     }
 
     func stop() { inner.stop() }
+}
+
+/// A Voice cleanup that waits until the check lets it go, then fails, as a renderer that stops part way does. It never waits longer than
+/// 30 seconds, so a check that forgets to let it go cannot hang the harness.
+final class HeldCleanup: @unchecked Sendable {
+    private let lock = NSLock()
+    private let go = DispatchSemaphore(value: 0)
+    private var handed: [(input: URL, cleaned: URL)] = []
+    var runs: [(input: URL, cleaned: URL)] { lock.withLock { handed } }
+
+    func clean(_ input: URL, _ cleaned: URL) throws -> VoiceCleanupReport {
+        lock.withLock { handed.append((input, cleaned)) }
+        _ = go.wait(timeout: .now() + 30)
+        throw VoiceCleanupError.unreadable
+    }
+
+    func release() { go.signal() }
+}
+
+/// Record MP4 with its Voice cleanup held part way: what the screen, the menu panel and a quit do meanwhile, what a failure leaves, the
+/// setting off, and the next launch after a quit that did not wait for it.
+@MainActor
+func checkMP4VoiceCleanup(_ rec: SoundWorld, area: String) async throws {
+    section("Voice cleanup of a finished MP4")
+    let rw = rec.world, c = rw.coordinator
+    let held = HeldCleanup()
+    c.recording.cleanVoice = { try held.clean($0, $1) }
+    var phases: [RecordingController.Phase] = []
+    let onChange = c.recording.onChange
+    var shownAfterCleaning = false
+    c.recording.onChange = {
+        phases.append(c.recording.phase)
+        onChange()
+        if phases.contains(.cleaningVoice), c.controls.bar != nil || c.controls.dim != nil { shownAfterCleaning = true }
+    }
+    defer {
+        c.recording.onChange = onChange
+        c.recording.cleanVoice = AudioMux.cleanRecordingVoice
+        held.release()
+    }
+    let before = Set(rw.store.list().map(\.id))
+    check(c.handle(url: URL(string: "\(URLCommand.scheme)://record?\(area)&style=video")!), "an MP4 with a microphone starts")
+    _ = await waitUntil { c.recording.phase == .recording }
+    check(c.controls.bar != nil && c.controls.dim != nil, "and shows its bar and dimming")
+    _ = c.handle(url: URL(string: "\(URLCommand.scheme)://record/stop")!)
+    check(await waitUntil { c.recording.phase == .cleaningVoice }, "stopping it cleans its voice before it is mixed in", detail: "\(phases)")
+    check(c.controls.bar == nil && c.controls.dim == nil && c.controls.countdown == nil,
+          "the bar and the dimming close as cleaning starts, so only the menu bar says it is cleaning")
+    let menu = MenuPanelModel.make(settings: rw.settings.value, update: .idle, overlaysHidden: false, canRestoreOverlay: false, pins: [],
+                                   recording: c.recording.phase, recent: [])
+    let tile = menu.tiles.first { $0.item == .action(.recordScreen) }
+    check(tile?.isEnabled == false && !menu.focusRows.joined().contains(.action(.recordScreen)),
+          "the menu panel's Stop tile is disabled and the keyboard skips it, since nothing can be stopped", detail: "\(String(describing: tile))")
+
+    // What a quit that does not wait would leave: the silent video and its hidden sound, and a half-mixed file.
+    let saved = (try? FileManager.default.contentsOfDirectory(at: rw.saveDir, includingPropertiesForKeys: nil)) ?? []
+    let quit = rw.root.appendingPathComponent("quit", isDirectory: true)
+    try FileManager.default.createDirectory(at: quit, withIntermediateDirectories: true)
+    let listed = Set(rw.store.list().compactMap { $0.video?.file.lastPathComponent })
+    let film = saved.first { $0.pathExtension == "mp4" && !$0.lastPathComponent.hasPrefix(".") && !listed.contains($0.lastPathComponent) }
+    let hidden = saved.filter { $0.lastPathComponent.hasPrefix(".") }
+    for file in hidden + (film.map { [$0] } ?? []) { try FileManager.default.copyItem(at: file, to: quit.appendingPathComponent(file.lastPathComponent)) }
+    let quitFilm = film.map { quit.appendingPathComponent($0.lastPathComponent) }
+    if let quitFilm {
+        try Data("partial".utf8).write(to: quit.appendingPathComponent(".\(quitFilm.deletingPathExtension().lastPathComponent).mixing.mp4"))
+    }
+    check(quitFilm != nil && hidden.count == 2, "while it is cleaned the video and its two hidden sound files are on disk", detail: "\(saved.map(\.lastPathComponent))")
+
+    var answers: [Bool] = []
+    check(c.saveRecordingBeforeQuit(within: 0.2) { answers.append($0) }, "a quit while the voice is cleaned waits for the video")
+    check(await waitUntil(3) { answers == [false] }, "but never longer than its limit", detail: "\(answers)")
+    var listedAtQuit: Bool?
+    check(c.saveRecordingBeforeQuit(within: 30) { answers.append($0); listedAtQuit = rw.store.list().count > before.count }, "a second quit waits again")
+    // Its listing is held open, so a quit that went ahead before the video is listed would be seen.
+    var listingHeld = true
+    let makePoster = c.makePoster
+    c.makePoster = { finished in
+        while listingHeld { try? await Task.sleep(for: .milliseconds(10)) }
+        return await makePoster(finished)
+    }
+    defer { c.makePoster = makePoster }
+    held.release()
+    check(await waitUntil(15) { c.recording.phase == .idle }, "when cleaning fails the recording still ends", detail: "\(phases)")
+    try? await Task.sleep(for: .milliseconds(300))
+    check(answers == [false] && rw.store.list().count == before.count,
+          "while the ended recording is not yet listed the quit still waits", detail: "\(answers)")
+    listingHeld = false
+    check(await waitUntil(5) { rw.store.list().count > before.count }, "and the recording is listed once its listing goes on", detail: "\(phases)")
+    check(await waitUntil(2) { answers == [false, true] }, "and the waiting quit goes ahead once the video is saved", detail: "\(answers)")
+    check(listedAtQuit == true, "and only once the video is listed in History, so the quit never loses it",
+          detail: "listed when the quit went ahead: \(String(describing: listedAtQuit))")
+    check(!c.saveRecordingBeforeQuit(within: 30) { answers.append($0) }, "with nothing being saved a quit does not wait")
+    check(phases.firstIndex(of: .cleaningVoice).map { phases[$0...].last == .idle } == true, "the phase leaves cleaning and ends idle", detail: "\(phases)")
+    check(!shownAfterCleaning, "and the bar and the dimming never come back once cleaning starts", detail: "\(phases)")
+    check(c.hud.lastMessage == "Could not clean up the voice. The video has the microphone as recorded.", "and a notice says the voice was not cleaned",
+          detail: c.hud.lastMessage ?? "nil")
+    check(held.runs.count == 1 && held.runs.first?.input.lastPathComponent.hasSuffix(RecordingProjectFile.microphoneName) == true,
+          "the cleaner was handed the hidden microphone file, once", detail: "\(held.runs)")
+    if let file = rw.store.list().first(where: { !before.contains($0.id) })?.video?.file {
+        let facts = await soundFacts(file)
+        check(facts.tracks == 1 && facts.channels == 2, "the MP4 has its sound, the microphone as recorded", detail: "\(facts)")
+        let left = ((try? FileManager.default.contentsOfDirectory(atPath: rw.saveDir.path)) ?? []).filter { $0.hasPrefix(".") }
+        check(left.isEmpty, "and no hidden file is left beside it", detail: "\(left)")
+    } else { check(false, "the MP4 whose cleaning failed is listed") }
+
+    rw.settings.update { $0.recording.audio.voiceCleanup = false }
+    phases = []
+    let off = await recordOnce(rw, area + "&style=video")
+    var offFacts: SoundFacts?
+    if let file = off?.video?.file { offFacts = await soundFacts(file) }
+    check(held.runs.count == 1 && !phases.contains(.cleaningVoice) && offFacts?.tracks == 1,
+          "with Voice cleanup off nothing is cleaned and the MP4 has its sound", detail: "runs \(held.runs.count) phases \(phases) \(String(describing: offFacts))")
+    rw.settings.update { $0.recording.audio.voiceCleanup = true }
+
+    section("the launch after a quit while an MP4 was saved")
+    guard let quitFilm else { return check(false, "the quit left a video to recover") }
+    let journal = RecordingJournal(folder: rw.root.appendingPathComponent("unfinished", isDirectory: true))
+    let journaled = rw.env.recordingJournal
+    rw.env.recordingJournal = journal
+    defer { rw.env.recordingJournal = journaled }
+    check(journal.open(location: quitFilm, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360)) != nil,
+          "the quit left the recording's journal entry open")
+    check(await soundFacts(quitFilm).tracks == 0, "and its video silent")
+    await c.recoverRecordings()
+    let facts = await soundFacts(quitFilm)
+    check(journal.entries().isEmpty && facts.tracks == 1 && facts.channels == 2, "the next launch mixes the hidden sound back in, as recorded",
+          detail: "\(facts)")
+    let left = (try? FileManager.default.contentsOfDirectory(atPath: quit.path)) ?? []
+    check(left == [quitFilm.lastPathComponent], "and removes the hidden files and the half-mixed one", detail: "\(left)")
+}
+
+/// An MP4 with sound cut off by a crash while it records: the next launch finishes the video and mixes in its hidden sound as recorded,
+/// and doing it again changes nothing. Sound that cannot be mixed in is kept beside the silent video, never deleted.
+@MainActor
+func checkMP4CrashRecovery(area: String) async throws {
+    section("the launch after a crash while an MP4 with sound was recorded")
+    let rec = try SoundWorld(realtime: true)
+    let rw = rec.world, c = rw.coordinator
+    defer { rw.cleanup() }
+    rw.settings.update { $0.recording.audio.microphone = true; $0.recording.audio.systemAudio = true; $0.recording.showQuickAccess = false }
+    guard c.handle(url: URL(string: "\(URLCommand.scheme)://record?\(area)&style=video")!), await waitUntil(5, { c.recording.phase == .recording }) else {
+        return check(false, "an MP4 with a microphone and system sound starts")
+    }
+    // A crash leaves the bytes on disk as they are: the video and its two hidden sound files, each closed up to its last fragment.
+    let fragment = Data("moof".utf8)
+    func recorded() -> [URL] { ((try? FileManager.default.contentsOfDirectory(at: rw.saveDir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension != "json" } }
+    let fragmented = await waitUntil(8) {
+        let files = recorded()
+        return files.count == 3 && files.allSatisfy { (try? Data(contentsOf: $0))?.range(of: fragment) != nil }
+    }
+    let crashed = rw.root.appendingPathComponent("crashed", isDirectory: true)
+    try FileManager.default.createDirectory(at: crashed, withIntermediateDirectories: true)
+    for file in recorded() { try FileManager.default.copyItem(at: file, to: crashed.appendingPathComponent(file.lastPathComponent)) }
+    c.recording.stop()
+    _ = await waitUntil(15) { c.recording.phase == .idle && !rw.store.list().isEmpty }
+    let copied = (try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? []
+    guard fragmented, let film = copied.first(where: { !$0.hasPrefix(".") }).map({ crashed.appendingPathComponent($0) }) else {
+        return check(false, "the crash leaves the video and its two hidden sound files, fragmented", detail: "\(copied)")
+    }
+    check(await soundFacts(film).tracks == 0 && copied.count == 3, "the crash leaves a silent video and its two hidden sound files", detail: "\(copied)")
+
+    let journal = RecordingJournal(folder: rw.root.appendingPathComponent("unfinished", isDirectory: true))
+    rw.env.recordingJournal = journal
+    let listed = rw.store.list().count
+    func isListed(_ file: URL) -> Int { rw.store.list().filter { $0.video?.location.standardizedFileURL.path == file.standardizedFileURL.path }.count }
+    _ = journal.open(location: film, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360))
+    await c.recoverRecordings()
+    var facts = await soundFacts(film)
+    check(journal.entries().isEmpty && isListed(film) == 1 && facts.tracks == 1 && facts.channels == 2 && facts.duration > 0.9,
+          "the next launch lists it with its sound mixed in, as recorded", detail: "\(facts) listed \(isListed(film))")
+    var left = (try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? []
+    check(left == [film.lastPathComponent], "and removes the hidden sound files", detail: "\(left)")
+
+    _ = journal.open(location: film, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360))
+    await c.recoverRecordings()
+    facts = await soundFacts(film)
+    left = (try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? []
+    check(journal.entries().isEmpty && isListed(film) == 1 && rw.store.list().count == listed + 1 && facts.tracks == 1 && facts.channels == 2
+          && left == [film.lastPathComponent], "recovering it again keeps its sound and lists it once", detail: "\(facts) \(left)")
+
+    // Sound the mix cannot read: the video is recovered silent and the sound stays beside it for whoever wants it back.
+    let broken = crashed.appendingPathComponent("broken.mp4")
+    try FileManager.default.copyItem(at: rw.saveDir.appendingPathComponent(recorded().first { !$0.lastPathComponent.hasPrefix(".") }!.lastPathComponent), to: broken)
+    let unreadable = RecordingOutput.audioFile(.microphone, for: RecordedVideo(location: broken, format: .video, duration: 0))
+    try Data("not sound".utf8).write(to: unreadable)
+    _ = journal.open(location: broken, format: .video, kind: .area, area: CGRect(x: 0, y: 0, width: 640, height: 360))
+    await c.recoverRecordings()
+    check(journal.entries().isEmpty && isListed(broken) == 1, "a video whose sound cannot be mixed in is still recovered and listed")
+    check(FileManager.default.fileExists(atPath: unreadable.path), "and its hidden sound file is kept, not deleted",
+          detail: "\((try? FileManager.default.contentsOfDirectory(atPath: crashed.path)) ?? [])")
 }

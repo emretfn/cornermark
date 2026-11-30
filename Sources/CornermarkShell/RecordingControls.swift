@@ -19,6 +19,7 @@ struct RecordingStatus: Equatable {
         case .recording: return tr("Recording, {time}", ["time": timeText])
         case .starting: return tr("Preparing to record")
         case .stopping: return tr("Saving recording")
+        case .cleaningVoice: return tr("Cleaning up voice…")
         case .idle: return tr("Not recording")
         }
     }
@@ -88,7 +89,7 @@ struct RecordingBarLook: Equatable {
             return .init(stopSymbol: "stop.circle", stopIsDanger: true, timeIsMuted: false, showsResume: false, canPause: true, canDiscard: true, stopCancels: false, canStop: true)
         case .paused:
             return .init(stopSymbol: "stop.circle", stopIsDanger: false, timeIsMuted: true, showsResume: true, canPause: true, canDiscard: true, stopCancels: false, canStop: true)
-        case .idle, .stopping:
+        case .idle, .stopping, .cleaningVoice:
             return .init(stopSymbol: "stop.circle", stopIsDanger: false, timeIsMuted: true, showsResume: false, canPause: false, canDiscard: false, stopCancels: false, canStop: false)
         }
     }
@@ -438,7 +439,8 @@ final class RecordingControls {
                                      userInfo: [.announcement: s.spoken, .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
         }
-        if s.phase == .idle {
+        // Once the picture is filmed nothing on screen can act on it, so an MP4 whose voice is cleaned shows only the menu bar status.
+        if s.phase == .idle || s.phase == .cleaningVoice {
             tearDown()
         } else if let area = recording.area {
             showBar(area: area)

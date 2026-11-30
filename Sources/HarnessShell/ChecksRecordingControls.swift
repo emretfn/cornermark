@@ -221,7 +221,14 @@ func checkRecordingControls() async throws {
           "and back to the default when it no longer fits")
 
     section("bar looks")
-    let phases: [RecordingController.Phase] = [.idle, .starting, .countingDown(2), .recording, .paused, .stopping]
+    let phases: [RecordingController.Phase] = [.idle, .starting, .countingDown(2), .recording, .paused, .stopping, .cleaningVoice]
+    let cleaning = NSStatusBarButton()
+    applyStatusLabel(.idle, recording: RecordingStatus(phase: .cleaningVoice, seconds: 12), to: cleaning)
+    check(cleaning.title.hasSuffix("Cleaning up voice…") && cleaning.imagePosition == .imageLeading && cleaning.accessibilityLabel()?.hasSuffix("Cleaning up voice…") == true
+          && !RecordingBarLook.of(.cleaningVoice).canStop, "while an MP4's voice is cleaned the menu bar says so, and nothing can be stopped",
+          detail: "\(cleaning.title) \(String(describing: cleaning.accessibilityLabel()))")
+    applyStatusLabel(.idle, recording: RecordingStatus(phase: .idle, seconds: 0), to: cleaning)
+    check(!cleaning.title.contains("Cleaning"), "and stops saying so after", detail: cleaning.title)
     check(phases.filter { RecordingBarLook.of($0).stopIsDanger } == [.recording], "only a running recording is shown in the danger colour")
     check(phases.filter { RecordingBarLook.of($0).canDiscard } == [.recording, .paused], "restart and delete are offered only once frames are being kept")
     check(!RecordingBarLook.of(.paused).stopIsDanger && RecordingBarLook.of(.paused).showsResume && RecordingBarLook.of(.paused).timeIsMuted,
