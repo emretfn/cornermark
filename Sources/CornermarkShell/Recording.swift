@@ -155,6 +155,8 @@ final class RecordingController {
         case recording
         case paused
         case stopping
+        /// A finished MP4's microphone is being cleaned before it goes into the video.
+        case cleaningVoice
 
         /// A file is open and growing or held.
         var isRunning: Bool { self == .recording || self == .paused }
@@ -331,7 +333,7 @@ final class RecordingController {
 
     /// Changes the camera's look while recording. A click on the bubble toggles full screen through here too.
     func changeCamera(_ change: CameraChange) {
-        guard phase != .idle, phase != .stopping, let look = cameraLook else { return Log.shell.error("recording refused: no camera is showing") }
+        guard phase != .idle, phase != .stopping, phase != .cleaningVoice, let look = cameraLook else { return Log.shell.error("recording refused: no camera is showing") }
         look.update { b in
             if let shape = change.shape { b.shape = shape }
             if let size = change.size { b.size = size }
@@ -406,7 +408,7 @@ final class RecordingController {
         case .recording, .paused: Task { await finish() }
         case .starting: stopRequested = true
         case .countingDown: cancelRequested = true
-        case .idle, .stopping:
+        case .idle, .stopping, .cleaningVoice:
             Log.shell.error("recording refused: nothing is recording")
             env.recordingTestWindow?.close()
         }
@@ -425,7 +427,9 @@ final class RecordingController {
         do {
             let report = try await recorder.stop()
             logAudioFinished(report, recorder, request)
-            if destination.format == .video, !report.audio.isEmpty { await mixSound(report, into: destination.film) }
+            if destination.format == .video, !report.audio.isEmpty {
+                await mixSound(report, into: destination.film, cleaningVoice: request.preferences.audio(for: request.style).voiceCleanup)
+            }
             if destination.format == .project {
                 var project = report.project
                 project.edits.cursor.isVisible = request.preferences.showCursor
@@ -547,14 +551,22 @@ extension RecordingController {
         Log.shell.notice("recording audio finished \(tracks, privacy: .public) videoSeconds=\(String(format: "%.3f", report.project.source.duration), privacy: .public) devicesOpened=\(LiveMicrophoneSource.sessionsOpened, privacy: .public) accessRequests=\(MicrophoneAccess.requests, privacy: .public)")
     }
 
-    /// A finished video carries its sound in the file: the tracks are mixed into it and their hidden files removed. When that fails the
-    /// video stays without sound and a notice says so.
-    private func mixSound(_ report: RecordingReport, into film: URL) async {
+    /// A finished video carries its sound in the file: the tracks are mixed into it and their hidden files removed. With `cleaningVoice`
+    /// the microphone is cleaned first, while the menu bar says so; when that fails it goes in as recorded and a notice says so. When the
+    /// mix fails the video stays without sound and a notice says so.
+    private func mixSound(_ report: RecordingReport, into film: URL, cleaningVoice: Bool) async {
         let mixed = film.deletingLastPathComponent().appendingPathComponent(".\(film.deletingPathExtension().lastPathComponent).mixing.mp4")
+        let microphone = cleaningVoice ? report.audio.first { $0.kind == .microphone }?.url : nil
+        if microphone != nil { phase = .cleaningVoice }
+        defer { if phase == .cleaningVoice { phase = .stopping } }
         do {
-            try await AudioMux.mux(video: film, audio: report.audio.map(\.url), to: mixed)
+            let cleanup = try await AudioMux.mux(video: film, audio: report.audio.map(\.url), cleaning: microphone, to: mixed)
             _ = try FileManager.default.replaceItemAt(film, withItemAt: mixed)
-            Log.shell.notice("recording sound mixed file=\(film.lastPathComponent, privacy: .public) tracks=\(report.audio.count, privacy: .public)")
+            Log.shell.notice("recording sound mixed file=\(film.lastPathComponent, privacy: .public) tracks=\(report.audio.count, privacy: .public) voiceCleanup=\(String(describing: cleanup), privacy: .public)")
+            if cleanup == .failed {
+                Log.shell.error("recording voice not cleaned: the microphone went into the video as recorded")
+                onNotice(tr("Could not clean up the voice. The video has the microphone as recorded."))
+            }
         } catch {
             try? FileManager.default.removeItem(at: mixed)
             Log.shell.error("recording sound not mixed: \(String(describing: error), privacy: .public)")

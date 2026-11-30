@@ -65,6 +65,9 @@ struct AudioPreferences: Codable, Equatable {
     /// Mixes the microphone's channels into one, so a voice on one input of an interface plays from both sides. On by default, because a
     /// recording's microphone is nearly always one voice.
     var mono = true
+    /// Record MP4 cleans the microphone once the recording ends, before it goes into the video: every Voice cleanup step at the project
+    /// defaults. On by default, because a plain MP4 has no editor to turn it on in. A project has its own Voice cleanup.
+    var voiceCleanup = true
     var systemAudio = false
 
     init() {}
@@ -75,6 +78,7 @@ struct AudioPreferences: Codable, Equatable {
         microphone = (try? c.decodeIfPresent(Bool.self, forKey: .microphone)) ?? d.microphone
         microphoneID = (try? c.decodeIfPresent(String.self, forKey: .microphoneID)) ?? d.microphoneID
         mono = (try? c.decodeIfPresent(Bool.self, forKey: .mono)) ?? d.mono
+        voiceCleanup = (try? c.decodeIfPresent(Bool.self, forKey: .voiceCleanup)) ?? d.voiceCleanup
         systemAudio = (try? c.decodeIfPresent(Bool.self, forKey: .systemAudio)) ?? d.systemAudio
     }
 

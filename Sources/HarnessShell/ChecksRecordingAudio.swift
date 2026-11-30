@@ -61,20 +61,21 @@ final class SoundWorld {
 func checkRecordingAudio() async throws {
     section("audio settings model")
     let d = RecordingPreferences()
-    check(!d.audio.microphone && !d.audio.systemAudio && d.audio.mono && d.audio.microphoneID == nil,
-          "defaults: no microphone, no system audio, mono on, the system's default input")
+    check(!d.audio.microphone && !d.audio.systemAudio && d.audio.mono && d.audio.microphoneID == nil && d.audio.voiceCleanup,
+          "defaults: no microphone, no system audio, mono on, Voice cleanup on, the system's default input")
     var on = d
     on.audio.microphone = true
     on.audio.systemAudio = true
     check(on.options(for: .video).capturesSystemAudio && on.options(for: .editing).capturesSystemAudio && !on.options(for: .gif).capturesSystemAudio
           && on.audio(for: .gif).isEmpty, "a video and a project ask the stream for system sound, a GIF never records sound")
     let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"recording":{"fps":30,"audio":{"systemAudio":true}}}"#.utf8))
-    check(old.recording.fps == 30 && old.recording.audio.systemAudio && old.recording.audio.mono && !old.recording.audio.microphone,
-          "settings with part of the audio decode and keep the rest at defaults")
+    check(old.recording.fps == 30 && old.recording.audio.systemAudio && old.recording.audio.mono && !old.recording.audio.microphone
+          && old.recording.audio.voiceCleanup, "settings with part of the audio decode and keep the rest at defaults, Voice cleanup on")
     var s = Settings()
     s.recording = on
     s.recording.audio.microphoneID = "scripted.interface"
-    check(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)) == s, "the audio settings round-trip through JSON")
+    s.recording.audio.voiceCleanup = false
+    check(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)) == s, "the audio settings round-trip through JSON, Voice cleanup off too")
 
     section("Audio settings pane")
     let sound = try SoundWorld(realtime: true)
@@ -90,7 +91,8 @@ func checkRecordingAudio() async throws {
     let status = findView("audio.access", in: page) as? NSTextField, open = findView("audio.access.open", in: page) as? Button
     check(device?.itemTitles == ["System default", "Test Microphone", "Test Interface, input 1 of 2"] && device?.indexOfSelectedItem == 0,
           "the device menu lists the system default, chosen, then each microphone")
-    check(device?.isEnabled == false && (findView("audio.mono", in: page) as? NSControl)?.isEnabled == false && !pane.isListening,
+    check(device?.isEnabled == false && (findView("audio.mono", in: page) as? NSControl)?.isEnabled == false
+          && (findView("audio.voiceCleanup", in: page) as? NSButton).map { !$0.isEnabled && $0.state == .on } == true && !pane.isListening,
           "while the microphone is off its options are dimmed and nothing listens")
     check(status?.stringValue == "Not asked yet" && status?.textColor == DS.Color.textSecondary, "access reads Not asked yet, not as a problem")
     check(click("audio.microphone", in: page), "Record microphone clicked on")
@@ -113,6 +115,8 @@ func checkRecordingAudio() async throws {
     check(c.settings.value.recording.audio.microphoneID == "scripted.interface" && sound.micsMade.last == "scripted.interface" && pane.isListening,
           "choosing a device saves it and listens to that device instead")
     check(click("audio.mono", in: page) && !c.settings.value.recording.audio.mono, "Record in mono clicked off")
+    check(click("audio.voiceCleanup", in: page) && !c.settings.value.recording.audio.voiceCleanup, "Voice cleanup clicked off, and saved")
+    check(click("audio.voiceCleanup", in: page) && c.settings.value.recording.audio.voiceCleanup, "and on again")
     check(click("audio.system", in: page) && c.settings.value.recording.audio.systemAudio, "Record system audio clicked on")
     sw.select(pane: sw.panes[0])
     check(!pane.isListening && pane.meter.shown == 0, "leaving the pane stops listening and empties the meter")
