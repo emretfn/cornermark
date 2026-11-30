@@ -39,6 +39,13 @@ final class TransportBar: NSView {
     let cleanup = NSStackView()
     private let cleanupSpinner = NSProgressIndicator()
     private let cleanupText = NSTextField.label(CleanupNotice.text, style: DS.Text.caption, color: DS.Color.textSecondary)
+    /// What the preview plays while the cleaned microphone is made, nil while the warning is off.
+    private var cleanupTip: String?
+    /// The widths of the spinner, and of the spinner with its words, measured when the warning turns on, not on every frame. The words
+    /// are set once per bar, which is built again for a new language.
+    private var spinnerWidth: CGFloat = 0
+    private var cleanupWidth: CGFloat = 0
+    private var motionObserver: NSObjectProtocol?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -80,6 +87,10 @@ final class TransportBar: NSView {
         cleanup.alignment = .centerY
         cleanup.setAccessibilityIdentifier("video.voiceCleanup.preparing")
         cleanup.isHidden = true
+        // Reduce Motion turned on or off while the warning shows stops or starts its spinner.
+        motionObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.animateSpinner() } }
 
         // Play sits under the picture it plays; the edits and the view tools are the right group, a hairline between them.
         playback.setViews([startButton, playButton, pauseButton, endButton], in: .leading)
@@ -111,37 +122,58 @@ final class TransportBar: NSView {
 
     required init?(coder: NSCoder) { fatalError("TransportBar is created in code") }
 
+    deinit { if let motionObserver { NSWorkspace.shared.notificationCenter.removeObserver(motionObserver) } }
+
     private let playback = MediaControlStack()
     private var playbackLeading: NSLayoutConstraint!
 
     /// Centres the playback group on a whole point, so the buttons stay sharp whatever the bar's width. Where the cleanup words would
-    /// reach the playback group, only the spinner stays; its tooltip and VoiceOver still say what it is.
+    /// reach the playback group, only the spinner stays; its tooltip and VoiceOver still say what it is. Where even the spinner would,
+    /// the warning hides; the Audio section still says it.
     override func layout() {
         let centred = ((bounds.width - playback.fittingSize.width) / 2).rounded(.down)
         if playbackLeading.constant != centred { playbackLeading.constant = centred }
-        let room = centred - DS.Space.s12 - time.fittingSize.width - DS.Space.s12 - DS.Space.s12
-        let fits = cleanupSpinner.fittingSize.width + cleanup.spacing + cleanupText.fittingSize.width <= room
-        if cleanupText.isHidden == fits {
-            cleanupText.isHidden = !fits
-            cleanupSpinner.setAccessibilityElement(!fits)
+        if cleanupTip != nil {
+            let room = centred - DS.Space.s12 - time.fittingSize.width - DS.Space.s12 - DS.Space.s12
+            let fits = cleanupWidth <= room, spinnerFits = spinnerWidth <= room
+            if cleanupText.isHidden == fits {
+                cleanupText.isHidden = !fits
+                cleanupSpinner.setAccessibilityElement(!fits)
+            }
+            if cleanup.isHidden == spinnerFits { cleanup.isHidden = !spinnerFits }
         }
         super.layout()
     }
 
     /// Shows the cleanup warning with `tip`, what the preview plays meanwhile, or hides it when nil.
     func showCleanup(_ tip: String?) {
+        let turnsOn = cleanupTip == nil && tip != nil
+        cleanupTip = tip
         cleanup.isHidden = tip == nil
         for v in [cleanup, cleanupSpinner, cleanupText] as [NSView] { v.toolTip = tip }
         cleanupText.setAccessibilityHelp(tip)
         cleanupSpinner.setAccessibilityLabel(CleanupNotice.text)
         cleanupSpinner.setAccessibilityHelp(tip)
-        // A still spinner with Reduce Motion: the words say it is busy.
-        if tip != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if turnsOn {
+            spinnerWidth = cleanupSpinner.fittingSize.width
+            cleanupWidth = spinnerWidth + cleanup.spacing + cleanupText.fittingSize.width
+            // VoiceOver users hear it too, whatever has focus, since the sound they hear is about to change.
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+                .announcement: CleanupNotice.text,
+                .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            ])
+        }
+        animateSpinner()
+        needsLayout = true
+    }
+
+    /// A still spinner with Reduce Motion: the words say it is busy.
+    private func animateSpinner() {
+        if cleanupTip != nil, !DS.Motion.isReduced {
             cleanupSpinner.startAnimation(nil)
         } else {
             cleanupSpinner.stopAnimation(nil)
         }
-        needsLayout = true
     }
 
     /// Everything the row shows except the time, so a playing frame that changes only the time touches only the time.
