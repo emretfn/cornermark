@@ -351,8 +351,21 @@ func checkMP4VoiceCleanup(_ rec: SoundWorld, area: String) async throws {
     check(await waitUntil(3) { answers == [false] }, "but never longer than its limit", detail: "\(answers)")
     var listedAtQuit: Bool?
     check(c.saveRecordingBeforeQuit(within: 30) { answers.append($0); listedAtQuit = rw.store.list().count > before.count }, "a second quit waits again")
+    // Its listing is held open, so a quit that went ahead before the video is listed would be seen.
+    var listingHeld = true
+    let makePoster = c.makePoster
+    c.makePoster = { finished in
+        while listingHeld { try? await Task.sleep(for: .milliseconds(10)) }
+        return await makePoster(finished)
+    }
+    defer { c.makePoster = makePoster }
     held.release()
-    check(await waitUntil(15) { c.recording.phase == .idle && rw.store.list().count > before.count }, "when cleaning fails the recording still ends", detail: "\(phases)")
+    check(await waitUntil(15) { c.recording.phase == .idle }, "when cleaning fails the recording still ends", detail: "\(phases)")
+    try? await Task.sleep(for: .milliseconds(300))
+    check(answers == [false] && rw.store.list().count == before.count,
+          "while the ended recording is not yet listed the quit still waits", detail: "\(answers)")
+    listingHeld = false
+    check(await waitUntil(5) { rw.store.list().count > before.count }, "and the recording is listed once its listing goes on", detail: "\(phases)")
     check(await waitUntil(2) { answers == [false, true] }, "and the waiting quit goes ahead once the video is saved", detail: "\(answers)")
     check(listedAtQuit == true, "and only once the video is listed in History, so the quit never loses it",
           detail: "listed when the quit went ahead: \(String(describing: listedAtQuit))")

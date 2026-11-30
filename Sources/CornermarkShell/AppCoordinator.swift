@@ -42,6 +42,10 @@ final class AppCoordinator {
     private(set) var makingGifs: Set<UUID> = []
     /// Saved recordings not yet listed in History. A quit waits for them, so a saved video is never left off the list.
     private var listing = 0
+    /// Makes the picture a saved recording is listed with. A harness holds it to keep the listing open.
+    var makePoster: (FinishedRecording) async -> CGImage = { finished in
+        await VideoPoster.image(of: finished.video) ?? VideoPoster.placeholder(finished.pixelSize)
+    }
 
     init(env: AppEnvironment) {
         self.env = env
@@ -238,7 +242,7 @@ final class AppCoordinator {
     /// Lists the recording in history and shows its card. The video stays where the recorder saved it.
     func recordingFinished(_ finished: FinishedRecording) async {
         let name = finished.video.format == .project ? RecordingProjectFile.displayName(of: finished.video.location) : finished.video.location.lastPathComponent
-        let poster = await VideoPoster.image(of: finished.video) ?? VideoPoster.placeholder(finished.pixelSize)
+        let poster = await makePoster(finished)
         let record: CaptureRecord
         do {
             record = try env.store.addRecording(finished.video, poster: poster, kind: finished.kind, pixelSize: finished.pixelSize, now: env.clock())
