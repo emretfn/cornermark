@@ -47,6 +47,8 @@ struct MenuPanelModel: Equatable {
         /// Nil when the user switched the shortcut off.
         let shortcut: String?
         let accessibilityLabel: String
+        /// Off while it would do nothing, like Stop while a finished recording is saved.
+        var isEnabled = true
     }
 
     struct Recent: Equatable {
@@ -110,10 +112,11 @@ struct MenuPanelModel: Equatable {
             func spoken(_ action: String) -> String {
                 key.map { tr("{action}, {shortcut}", ["action": action, "shortcut": $0.spokenString]) } ?? action
             }
-            // While a recording runs, its tile stops it.
+            // While a recording runs, its tile stops it. While a finished one is saved, or its voice cleaned, nothing can be stopped.
             if spec.id == .recordScreen, recording != .idle {
                 return Tile(item: .action(spec.id), symbol: "stop.circle", title: tr("Stop"), shortcut: key?.displayString,
-                            accessibilityLabel: spoken(ActionTable.spec(.stopRecording).title))
+                            accessibilityLabel: spoken(ActionTable.spec(.stopRecording).title),
+                            isEnabled: recording != .stopping && recording != .cleaningVoice)
             }
             return Tile(item: .action(spec.id), symbol: spec.symbol, title: spec.tileTitle, shortcut: key?.displayString,
                         accessibilityLabel: spoken(spec.title))
@@ -224,7 +227,7 @@ struct MenuPanelModel: Equatable {
             case .update(let banner):
                 if let button = banner.button { rows.append([button]) }
             case .captures(let tiles):
-                let ids = tiles.map(\.item)
+                let ids = tiles.filter(\.isEnabled).map(\.item)
                 for start in stride(from: 0, to: ids.count, by: Self.columns) {
                     rows.append(Array(ids[start..<min(start + Self.columns, ids.count)]))
                 }

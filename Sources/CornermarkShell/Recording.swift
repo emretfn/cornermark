@@ -66,6 +66,11 @@ enum RecordingOutput {
         return destination.location.deletingLastPathComponent().appendingPathComponent(".\(base).\(project)")
     }
 
+    /// Where a video's sound is mixed into a copy of it, hidden beside it, before the copy replaces it.
+    static func mixingFile(for film: URL) -> URL {
+        film.deletingLastPathComponent().appendingPathComponent(".\(film.deletingPathExtension().lastPathComponent).mixing.mp4")
+    }
+
     /// Where a recording in `style` lands, with nothing created yet.
     static func destination(_ style: RecordingStyle, in folder: URL, for date: Date) -> RecordedVideo {
         let location: URL
@@ -196,6 +201,8 @@ final class RecordingController {
     var onCameraChange: () -> Void = {}
     /// Seconds between countdown numbers. The harness shortens it.
     var countdownTick: TimeInterval = 1
+    /// Cleans a finished MP4's microphone from the recorded file into the copy it is handed. The harness makes it wait or fail.
+    var cleanVoice: @Sendable (URL, URL) throws -> VoiceCleanupReport = AudioMux.cleanRecordingVoice
     var onSaved: (FinishedRecording) -> Void = { _ in }
     var onFailed: (String) -> Void = { _ in }
     var onNotice: (String) -> Void = { _ in }
@@ -555,16 +562,16 @@ extension RecordingController {
     /// the microphone is cleaned first, while the menu bar says so; when that fails it goes in as recorded and a notice says so. When the
     /// mix fails the video stays without sound and a notice says so.
     private func mixSound(_ report: RecordingReport, into film: URL, cleaningVoice: Bool) async {
-        let mixed = film.deletingLastPathComponent().appendingPathComponent(".\(film.deletingPathExtension().lastPathComponent).mixing.mp4")
+        let mixed = RecordingOutput.mixingFile(for: film)
         let microphone = cleaningVoice ? report.audio.first { $0.kind == .microphone }?.url : nil
         if microphone != nil { phase = .cleaningVoice }
         defer { if phase == .cleaningVoice { phase = .stopping } }
         do {
-            let cleanup = try await AudioMux.mux(video: film, audio: report.audio.map(\.url), cleaning: microphone, to: mixed)
+            let cleanup = try await AudioMux.mux(video: film, audio: report.audio.map(\.url), cleaning: microphone, to: mixed, clean: cleanVoice)
             _ = try FileManager.default.replaceItemAt(film, withItemAt: mixed)
             Log.shell.notice("recording sound mixed file=\(film.lastPathComponent, privacy: .public) tracks=\(report.audio.count, privacy: .public) voiceCleanup=\(String(describing: cleanup), privacy: .public)")
-            if cleanup == .failed {
-                Log.shell.error("recording voice not cleaned: the microphone went into the video as recorded")
+            if case .failed(let reason) = cleanup {
+                Log.shell.error("recording voice not cleaned, the microphone went into the video as recorded: \(reason, privacy: .public)")
                 onNotice(tr("Could not clean up the voice. The video has the microphone as recorded."))
             }
         } catch {

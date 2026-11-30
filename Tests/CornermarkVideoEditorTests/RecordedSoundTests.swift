@@ -128,13 +128,21 @@ final class RecordedSoundTests: XCTestCase {
         let raw = folder.appendingPathComponent("raw.mp4"), failed = folder.appendingPathComponent("failed.mp4")
         try await AudioMux.mux(video: video, audio: [mic], to: raw)
 
+        let seen = SeenCopy()
         let cleanup = try await AudioMux.mux(video: video, audio: [mic], cleaning: mic, to: failed) { _, cleaned in
+            seen.url = cleaned
             // Fails part way, with half a file written.
             try Data("partial".utf8).write(to: cleaned)
             throw VoiceCleanupError.unreadable
         }
 
-        XCTAssertEqual(cleanup, .failed, "the mix says the voice could not be cleaned, so the recording can tell the user")
+        let copy = seen.url
+        guard case .failed(let reason) = cleanup else { return XCTFail("the mix says the voice could not be cleaned, so the recording can tell the user: \(cleanup)") }
+        XCTAssertTrue(reason.contains("unreadable"), "and why, so the recording can log it: \(reason)")
+        XCTAssertEqual(copy?.deletingLastPathComponent().standardizedFileURL, FileManager.default.temporaryDirectory.standardizedFileURL,
+                       "the cleaned copy is made in the temporary folder, never beside the recording")
+        XCTAssertEqual(copy?.pathExtension, "caf", "as an uncompressed file, so the mix loses nothing")
+        XCTAssertFalse(copy.map { FileManager.default.fileExists(atPath: $0.path) } ?? true, "and removed again")
         XCTAssertEqual(try TestSound.read(failed).channels, try TestSound.read(raw).channels, "the MP4 still has the microphone, as recorded")
         XCTAssertEqual(try files(), ["Recording.mp4", ".Recording.microphone.m4a", "raw.mp4", "failed.mp4"], "the half-made cleaned copy is removed")
     }
@@ -158,3 +166,6 @@ final class RecordedSoundTests: XCTestCase {
         XCTAssertEqual(try files(), ["Recording.mp4", ".Recording.microphone.m4a", ".Recording.system.m4a", "raw.mp4", "clean.mp4"])
     }
 }
+
+/// The cleaned copy's place, as the cleaner was handed it. The cleaner runs off the test's thread, once, before the test reads it.
+private final class SeenCopy: @unchecked Sendable { var url: URL? }

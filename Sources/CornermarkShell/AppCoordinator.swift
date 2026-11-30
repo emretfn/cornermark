@@ -183,6 +183,27 @@ final class AppCoordinator {
         recording.start(target, style: style, preferences: settings.value.recording)
     }
 
+    /// A quit while a finished recording is being saved, its sound mixed in or its voice cleaned, waits for it so the video keeps its
+    /// sound. False when nothing is being saved. Else `done` is called once: true when the recording is saved, false at `limit`
+    /// seconds, so a quit never hangs. A recording the quit cuts off is finished at the next launch, its sound mixed in as recorded.
+    func saveRecordingBeforeQuit(within limit: TimeInterval, done: @escaping (Bool) -> Void) -> Bool {
+        guard recording.phase == .stopping || recording.phase == .cleaningVoice else { return false }
+        Log.shell.notice("quit waits for the recording to be saved limit=\(limit, privacy: .public)")
+        let deadline = Date().addingTimeInterval(limit)
+        // Polled on the main run loop in every mode, since a quit that waits runs it in the modal panel mode.
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                let saved = self.map { $0.recording.phase != .stopping && $0.recording.phase != .cleaningVoice } ?? true
+                guard saved || Date() >= deadline else { return }
+                timer.invalidate()
+                if !saved { Log.shell.error("quit stopped waiting for the recording: it is finished at the next launch") }
+                done(saved)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        return true
+    }
+
     /// Finishes every recording a crash cut off, lists it, and says so. A recording already listed is not listed twice.
     func recoverRecordings() async {
         guard let journal = env.recordingJournal else { return }

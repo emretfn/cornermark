@@ -439,7 +439,8 @@ final class RecordingControls {
                                      userInfo: [.announcement: s.spoken, .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
         }
-        if s.phase == .idle {
+        // Once the picture is filmed nothing on screen can act on it, so an MP4 whose voice is cleaned shows only the menu bar status.
+        if s.phase == .idle || s.phase == .cleaningVoice {
             tearDown()
         } else if let area = recording.area {
             showBar(area: area)

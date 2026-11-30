@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// A quit while a finished recording is saved waits for it, at most 20 seconds, so the video keeps its sound.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let waits = coordinator?.saveRecordingBeforeQuit(within: 20) { _ in sender.reply(toApplicationShouldTerminate: true) } ?? false
+        return waits ? .terminateLater : .terminateNow
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard coordinator != nil else { pendingURLs += urls; return }
         urls.forEach(open)

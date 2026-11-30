@@ -150,8 +150,8 @@ extension AudioMux {
         case off
         /// The Microphone track went in cleaned. Noise removal is the one step a Mac can lack; the others ran either way.
         case cleaned(noiseRemovalUnavailable: Bool)
-        /// Cleaning failed, so the Microphone track went in as recorded.
-        case failed
+        /// Cleaning failed, so the Microphone track went in as recorded. `reason` says why, for the log.
+        case failed(reason: String)
     }
 
     /// The Voice cleanup a plain MP4 recording gets: every step on at the project defaults, with no settings of its own.
@@ -162,37 +162,40 @@ extension AudioMux {
     /// recorded and the answer says so, so the recording keeps its sound; this throws only when the sound cannot be added at all.
     /// The cleaned copy is removed again; the recorded files are the caller's to remove.
     public static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL) async throws -> Cleanup {
-        try await mux(video: video, audio: audio, cleaning: microphone, to: output) { input, cleaned in
-            try VoiceCleanupRenderer.render(input, settings: recordingCleanup, to: cleaned)
-        }
+        try await mux(video: video, audio: audio, cleaning: microphone, to: output, clean: cleanRecordingVoice)
     }
 
-    /// `mux(video:audio:cleaning:to:)` with the cleaning done by `clean`, so a test can make it fail.
-    static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL,
-                    clean: @escaping @Sendable (URL, URL) throws -> VoiceCleanupReport) async throws -> Cleanup {
+    /// How a plain MP4 recording's microphone is cleaned: `recordingCleanup` from the recorded file into a new one.
+    public static let cleanRecordingVoice: @Sendable (URL, URL) throws -> VoiceCleanupReport = { input, cleaned in
+        try VoiceCleanupRenderer.render(input, settings: recordingCleanup, to: cleaned)
+    }
+
+    /// `mux(video:audio:cleaning:to:)` with the cleaning done by `clean`, from the recorded file into the copy it is handed, so a
+    /// recording or a test can make it fail.
+    public static func mux(video: URL, audio: [URL], cleaning microphone: URL?, to output: URL,
+                           clean: @escaping @Sendable (URL, URL) throws -> VoiceCleanupReport) async throws -> Cleanup {
         guard let microphone, audio.contains(microphone) else {
             try await mux(video: video, audio: audio, to: output)
             return .off
         }
-        let cleaned = microphone.deletingLastPathComponent()
-            .appendingPathComponent(".\(microphone.deletingPathExtension().lastPathComponent).cleaned.\(microphone.pathExtension)")
+        // Made in the temporary folder, uncompressed, so nothing is left beside the recording and the mix loses nothing.
+        let cleaned = VoiceCleanupRenderer.temporaryFile()
         defer { try? FileManager.default.removeItem(at: cleaned) }
         // The renderer works synchronously and for a while, so it runs off the caller's thread.
-        let report: VoiceCleanupReport?
+        let reason: String
         do {
-            report = try await Task.detached(priority: .userInitiated) { try clean(microphone, cleaned) }.value
-        } catch {
-            report = nil
-        }
-        if let report {
+            let report = try await Task.detached(priority: .userInitiated) { try clean(microphone, cleaned) }.value
             do {
                 try await mux(video: video, audio: audio.map { $0 == microphone ? cleaned : $0 }, to: output)
                 return .cleaned(noiseRemovalUnavailable: report.noiseRemovalUnavailable)
             } catch {
                 // A cleaned copy the mixer cannot read must not cost the recording its sound.
+                reason = "the cleaned microphone could not be mixed: \(error)"
             }
+        } catch {
+            reason = "the microphone could not be cleaned: \(error)"
         }
         try await mux(video: video, audio: audio, to: output)
-        return .failed
+        return .failed(reason: reason)
     }
 }
