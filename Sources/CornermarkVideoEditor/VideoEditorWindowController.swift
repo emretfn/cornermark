@@ -352,7 +352,9 @@ public final class VideoEditorWindowController: NSWindowController, NSWindowDele
     }
 
     private func wire() {
-        microphone.onPreparing = { [unowned self] in inspector.audioPanel.isPreparing = $0 }
+        microphone.onPreparing = { [unowned self] _ in showPreparing() }
+        // Panels and bars built again for a new language show what is under way now.
+        showPreparing()
         microphone.onNoiseRemovalUnavailable = { [unowned self] in noiseRemovalAvailable = false }
         inspector.onSelect = { [unowned self] in select($0) }
         inspector.onCursor = { [unowned self] in setCursor($0) }
@@ -1227,6 +1229,13 @@ public final class VideoEditorWindowController: NSWindowController, NSWindowDele
     private static func recordedMicrophone(of project: RecordingProject, in folder: URL) -> URL? {
         guard project.source.audioTracks.contains(.microphone), let name = project.source.file(for: .microphone) else { return nil }
         return folder.appendingPathComponent(name)
+    }
+
+    /// While the cleaned Microphone track is being made, the transport bar and the Audio section say so, and what plays meanwhile.
+    private func showPreparing() {
+        let tip = microphone.isPreparing ? CleanupNotice.tip(playsRecorded: microphone.playsRecorded) : nil
+        inspector.audioPanel.preparingTip = tip
+        transportBar.showCleanup(tip)
     }
 
     /// Waits for the cleaned Microphone track the preview asked for last, for a check to read the preview after it.

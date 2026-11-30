@@ -16,6 +16,8 @@ final class PreviewMicrophone {
         didSet { if isPreparing != oldValue { onPreparing(isPreparing) } }
     }
     var onPreparing: (Bool) -> Void = { _ in }
+    /// Whether the recorded file plays, not a cleaned copy: what plays while a copy is being made.
+    var playsRecorded: Bool { recorded != nil && file == recorded }
     /// A render for the preview could not run Noise removal on this Mac, so the panel greys it out.
     var onNoiseRemovalUnavailable: () -> Void = {}
 

@@ -2,7 +2,18 @@ import AppKit
 import CornermarkDesign
 import CornermarkL10n
 
-/// The row under the preview: the time on the left; go to start, a round play or pause and go to end centred under the picture;
+/// What the editor says while the cleaned Microphone track is being made: the same words in the transport bar and the Audio section.
+enum CleanupNotice {
+    static var text: String { tr("Cleaning up voice…") }
+    /// What the preview plays meanwhile: the recorded microphone, or the sound cleaned for the settings before.
+    static func tip(playsRecorded: Bool) -> String {
+        playsRecorded ? tr("The preview plays the original microphone until cleanup finishes.")
+            : tr("The preview plays the previous sound until cleanup finishes.")
+    }
+}
+
+/// The row under the preview: the time on the left, and beside it a spinner with Cleaning up voice… while the cleaned microphone is
+/// made; go to start, a round play or pause and go to end centred under the picture;
 /// the clip edits at the playhead, the volume and the preview-only switch on the right.
 final class TransportBar: NSView {
     enum Command { case start, toggle, end, split, delete, mute, previewOnly }
@@ -24,6 +35,10 @@ final class TransportBar: NSView {
     let fullButton = IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: tr("Full Screen Preview"))
     let exitFullButton = IconButton(symbol: "arrow.down.right.and.arrow.up.left", label: tr("Exit Full Screen Preview (Esc)"))
     let time = NSTextField.label(tr("{current} / {duration}", ["current": Timecode.text(0), "duration": Timecode.text(0)]), style: DS.Text.readout, color: DS.Color.textPrimary)
+    /// Beside the time, whatever section is open, so the preview's sound never changes without a word.
+    let cleanup = NSStackView()
+    private let cleanupSpinner = NSProgressIndicator()
+    private let cleanupText = NSTextField.label(CleanupNotice.text, style: DS.Text.caption, color: DS.Color.textSecondary)
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -53,6 +68,19 @@ final class TransportBar: NSView {
         time.alignment = .natural
         time.baseWritingDirection = .leftToRight
 
+        cleanupSpinner.style = .spinning
+        cleanupSpinner.controlSize = .small
+        cleanupSpinner.isIndeterminate = true
+        cleanupSpinner.isDisplayedWhenStopped = true
+        cleanupSpinner.setAccessibilityElement(false)
+        cleanupText.setAccessibilityIdentifier("video.voiceCleanup.preparing.text")
+        cleanupText.lineBreakMode = .byClipping
+        cleanup.setViews([cleanupSpinner, cleanupText], in: .leading)
+        cleanup.spacing = DS.Space.s4
+        cleanup.alignment = .centerY
+        cleanup.setAccessibilityIdentifier("video.voiceCleanup.preparing")
+        cleanup.isHidden = true
+
         // Play sits under the picture it plays; the edits and the view tools are the right group, a hairline between them.
         playback.setViews([startButton, playButton, pauseButton, endButton], in: .leading)
         playback.spacing = DS.Space.s8
@@ -64,7 +92,7 @@ final class TransportBar: NSView {
         right.setCustomSpacing(DS.Space.s8, after: deleteButton)
         right.setCustomSpacing(DS.Space.s8, after: divider)
         right.setCustomSpacing(DS.Space.s12, after: volume)
-        for v in [time, playback, right] as [NSView] {
+        for v in [time, cleanup, playback, right] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
         }
@@ -72,6 +100,8 @@ final class TransportBar: NSView {
             heightAnchor.constraint(equalToConstant: Self.height),
             time.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DS.Space.s12),
             time.centerYAnchor.constraint(equalTo: centerYAnchor),
+            cleanup.leadingAnchor.constraint(equalTo: time.trailingAnchor, constant: DS.Space.s12),
+            cleanup.centerYAnchor.constraint(equalTo: centerYAnchor),
             playbackLeading,
             playback.centerYAnchor.constraint(equalTo: centerYAnchor),
             right.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -DS.Space.s12),
@@ -84,11 +114,34 @@ final class TransportBar: NSView {
     private let playback = MediaControlStack()
     private var playbackLeading: NSLayoutConstraint!
 
-    /// Centres the playback group on a whole point, so the buttons stay sharp whatever the bar's width.
+    /// Centres the playback group on a whole point, so the buttons stay sharp whatever the bar's width. Where the cleanup words would
+    /// reach the playback group, only the spinner stays; its tooltip and VoiceOver still say what it is.
     override func layout() {
         let centred = ((bounds.width - playback.fittingSize.width) / 2).rounded(.down)
         if playbackLeading.constant != centred { playbackLeading.constant = centred }
+        let room = centred - DS.Space.s12 - time.fittingSize.width - DS.Space.s12 - DS.Space.s12
+        let fits = cleanupSpinner.fittingSize.width + cleanup.spacing + cleanupText.fittingSize.width <= room
+        if cleanupText.isHidden == fits {
+            cleanupText.isHidden = !fits
+            cleanupSpinner.setAccessibilityElement(!fits)
+        }
         super.layout()
+    }
+
+    /// Shows the cleanup warning with `tip`, what the preview plays meanwhile, or hides it when nil.
+    func showCleanup(_ tip: String?) {
+        cleanup.isHidden = tip == nil
+        for v in [cleanup, cleanupSpinner, cleanupText] as [NSView] { v.toolTip = tip }
+        cleanupText.setAccessibilityHelp(tip)
+        cleanupSpinner.setAccessibilityLabel(CleanupNotice.text)
+        cleanupSpinner.setAccessibilityHelp(tip)
+        // A still spinner with Reduce Motion: the words say it is busy.
+        if tip != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            cleanupSpinner.startAnimation(nil)
+        } else {
+            cleanupSpinner.stopAnimation(nil)
+        }
+        needsLayout = true
     }
 
     /// Everything the row shows except the time, so a playing frame that changes only the time touches only the time.

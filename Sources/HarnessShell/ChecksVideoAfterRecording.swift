@@ -308,7 +308,20 @@ func checkVideoAfterRecording() async throws {
           "the Low cut follows its slider", detail: "\(editor.state.project.edits.audio.voiceCleanup)")
     let preparing = editor.view(identifier: "video.audio.voiceCleanup.preparing")
     check(editor.isPreparingCleanup && preparing?.isHidden == false, "a Voice cleanup change says it is preparing the cleaned microphone")
+    // The transport bar says so too, whatever section is open, so the sound never changes without a word.
+    editor.select(.camera)
+    let warning = editor.view(identifier: "video.voiceCleanup.preparing")
+    let warningText = editor.view(identifier: "video.voiceCleanup.preparing.text") as? NSTextField
+    let warningTips = ["The preview plays the original microphone until cleanup finishes.", "The preview plays the previous sound until cleanup finishes."]
+    check(warning?.isHidden == false && warning?.superview is TransportBar && warningText?.isHidden == false && warningText?.stringValue == "Cleaning up voice…"
+          && warningTips.contains(warningText?.toolTip ?? "") && warningText?.accessibilityHelp() == warningText?.toolTip,
+          "while it prepares, the transport bar shows Cleaning up voice… in the Camera section too, and its tooltip and VoiceOver help say what plays meanwhile",
+          detail: "hidden \(warning?.isHidden.description ?? "missing") text \(warningText?.stringValue ?? "none") tip \(warningText?.toolTip ?? "none")")
+    check((preparing as? NSTextField)?.stringValue == warningText?.stringValue && (preparing as? NSTextField)?.toolTip == warningText?.toolTip,
+          "the Audio section's indicator uses the same words", detail: "\((preparing as? NSTextField)?.stringValue ?? "none")")
     await editor.voiceCleanupPrepared()
+    check(warning?.isHidden == true, "and the transport bar's warning goes once the cleaned sound is in")
+    editor.select(.audio)
     let cleaned = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasPrefix("voice-cleanup-") }
     check(!editor.isPreparingCleanup && preparing?.isHidden == true && cleaned.count == 1 && editor.previewMicrophone?.lastPathComponent == cleaned.first,
           "and stops once the cleaned copy for the latest settings is ready: the preview plays it, the only one kept",

@@ -17,10 +17,16 @@ final class AudioPanel: SettingsPanel {
     private var rows: [AudioTrack: TrackRows] = [:]
     private let cleanup = Checkbox(title: tr("Voice cleanup"))
     /// Beside the master switch, so showing it moves no control under the pointer.
-    private let preparing = NSTextField.label(tr("Preparing…"), style: DS.Text.caption, color: DS.Color.textSecondary)
+    private let preparing = NSTextField.label(CleanupNotice.text, style: DS.Text.caption, color: DS.Color.textSecondary)
     private var cleanupRow: NSStackView!
-    /// Whether the cleaned Microphone track for the current settings is being made; the preview plays the previous sound meanwhile.
-    var isPreparing = false { didSet { preparing.isHidden = !isPreparing } }
+    /// While the cleaned Microphone track for the current settings is being made, what the preview plays meanwhile; nil once it is in.
+    var preparingTip: String? {
+        didSet {
+            preparing.isHidden = preparingTip == nil
+            preparing.toolTip = preparingTip
+            preparing.setAccessibilityHelp(preparingTip)
+        }
+    }
 
     /// One Voice cleanup step's row: its checkbox, and the row with its one setting, if it has one.
     private struct StepRow {
@@ -85,7 +91,6 @@ final class AudioPanel: SettingsPanel {
         cleanup.target = self
         cleanup.action = #selector(cleanupToggled)
         preparing.setAccessibilityIdentifier("video.audio.voiceCleanup.preparing")
-        preparing.toolTip = tr("Preparing the cleaned microphone sound. The preview plays the previous sound until it is ready.")
         preparing.isHidden = true
         cleanupRow = NSStackView(views: [cleanup, preparing])
         cleanupRow.spacing = DS.Space.s8
