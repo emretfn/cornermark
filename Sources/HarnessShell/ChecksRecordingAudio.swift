@@ -149,9 +149,17 @@ func checkRecordingAudio() async throws {
     } else { check(false, "the video with sound is listed") }
     record = await recordOnce(rw, area)
     if let folder = record?.video?.location, let project = try? RecordingProjectFile.read(from: folder) {
-        let files = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
-        check(files == ["screen.mp4", "mic.m4a", "system.m4a", "project.json"] && project.source.microphone == "mic.m4a" && project.source.systemAudio == "system.m4a",
+        // The recording's end starts cleaning the microphone before any editor opens, so its copy lands beside the tracks.
+        var files: Set<String> = []
+        let cleanedAtEnd = await waitUntil(30) {
+            files = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            return files.contains { $0.hasPrefix("voice-cleanup-") } && !files.contains { $0.hasPrefix(".") }
+        }
+        let recorded = files.filter { !$0.hasPrefix("voice-cleanup-") }
+        check(recorded == ["screen.mp4", "mic.m4a", "system.m4a", "project.json"] && project.source.microphone == "mic.m4a" && project.source.systemAudio == "system.m4a",
               "a project keeps mic.m4a and system.m4a beside screen.mp4 and names them", detail: "\(files)")
+        check(cleanedAtEnd && project.edits.audio.voiceCleanup.isOn && files.count == recorded.count + 1,
+              "and with Voice cleanup on, its end makes the one cleaned microphone copy without an editor", detail: "\(files)")
         let mic = await soundFacts(folder.appendingPathComponent("mic.m4a")), system = await soundFacts(folder.appendingPathComponent("system.m4a"))
         check(mic.channels == 1 && system.channels == 2 && abs(mic.duration - project.source.duration) < 0.05 && abs(system.duration - project.source.duration) < 0.05,
               "the microphone is mono by default and both tracks last as long as the video", detail: "mic \(mic) system \(system) video \(project.source.duration)")

@@ -144,7 +144,8 @@ func checkVideoAfterRecording() async throws {
     guard let folder = await stage.record(), let original = try? RecordingProjectFile.read(from: folder) else {
         return check(false, "a project with a camera, keystrokes and sound is recorded")
     }
-    let files = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+    // Less the cleaned microphone the recording's end started, which may still be on its way.
+    let files = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.contains("voice-cleanup-") }
     check(files == ["screen.mp4", "camera.mp4", "mic.m4a", "system.m4a", "project.json"] && original.events.keys.count == 7,
           "the project holds the camera, both sound tracks and the seven keys of the tour", detail: "\(files.sorted()) keys \(original.events.keys.count)")
     let screenHash = sha256OrUnreadable(folder.appendingPathComponent("screen.mp4"))
