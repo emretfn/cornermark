@@ -87,6 +87,27 @@ final class VoiceCleanupRendersTests: XCTestCase {
         XCTAssertEqual(held.started, [100], "one render serves both")
     }
 
+    @MainActor
+    func testAnExportRightAfterRecordingWaitsForTheRenderTheRecordingsEndStarted() async throws {
+        let folder = microphone.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: microphone)
+        let held = HeldRender()
+        held.releaseLater()
+        let renders = VoiceCleanupRenders(render: held.render)
+        let project = RecordingProject.newRecording(source: .init(duration: 1, microphone: microphone.lastPathComponent))
+        VideoEditorWindowController.prepareVoiceCleanup(of: project, in: folder, renders: renders)
+        try await held.waitUntilStarted(1)
+
+        let export = Task { try await renders.cleaned(microphone, settings: project.edits.audio.voiceCleanup, keep: true) }
+        try await Task.sleep(nanoseconds: 20_000_000)
+        held.release()
+        let exported = try await export.value.url
+        XCTAssertEqual(exported.lastPathComponent, "clean-80.m4a", "the export gets the cleaned track")
+        XCTAssertEqual(held.started, [80], "from the render already under way, not a second one")
+    }
+
     func testAChangeDuringAnExportDoesNotCancelTheRenderTheExportWaitsFor() async throws {
         let held = HeldRender()
         let renders = VoiceCleanupRenders(render: held.render)

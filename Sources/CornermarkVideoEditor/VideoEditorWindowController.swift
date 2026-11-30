@@ -1208,6 +1208,21 @@ public final class VideoEditorWindowController: NSWindowController, NSWindowDele
         return VoiceCleanupRenders.shared.ready(recorded, settings: cleanup) ?? recorded
     }
 
+    /// Starts cleaning the Microphone track of the project just recorded into `folder`, when it has one and Voice cleanup is on, so
+    /// the editor opening it next often finds the cleaned sound ready. The editor's preview joins this render while it runs and plays
+    /// its copy once made; an export joins it the same way. It is neither kept nor leased: nothing else renders this file before an
+    /// editor opens, so nothing can cancel it or remove its copy, and the editor can still stop it, such as when Voice cleanup is turned
+    /// off. When no editor opens, the render runs to its end and its copy stays beside the recording, like the one an editor leaves.
+    public static func prepareVoiceCleanup(of project: RecordingProject, in folder: URL) {
+        prepareVoiceCleanup(of: project, in: folder, renders: .shared)
+    }
+
+    static func prepareVoiceCleanup(of project: RecordingProject, in folder: URL, renders: VoiceCleanupRenders) {
+        let cleanup = project.edits.audio.voiceCleanup
+        guard cleanup.isOn, let recorded = recordedMicrophone(of: project, in: folder), FileManager.default.fileExists(atPath: recorded.path) else { return }
+        _ = renders.request(recorded, settings: cleanup)
+    }
+
     /// The recording's Microphone track file, nil without one.
     private static func recordedMicrophone(of project: RecordingProject, in folder: URL) -> URL? {
         guard project.source.audioTracks.contains(.microphone), let name = project.source.file(for: .microphone) else { return nil }

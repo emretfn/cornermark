@@ -45,6 +45,10 @@ private final class Renders: @unchecked Sendable {
     var answers: [Result<VoiceCleanupReport, Error>] = []
     /// While true, a render runs until it is cancelled.
     var runsUntilCancelled = false
+    /// While true, a render waits for `release` before it answers.
+    var holds = false
+    private var released = false
+    func release() { lock.withLock { released = true } }
 
     func render(_ microphone: URL, settings: VoiceCleanup) throws -> VoiceCleanupRenders.Cleaned {
         let answer: Result<VoiceCleanupReport, Error> = lock.withLock {
@@ -56,6 +60,7 @@ private final class Renders: @unchecked Sendable {
             lock.withLock { stops += Task.isCancelled ? 1 : 0 }
             throw CancellationError()
         }
+        if holds { for _ in 0..<5_000 where !lock.withLock({ released }) { usleep(1_000) } }
         return (URL(fileURLWithPath: "/tmp/clean-\(Int(settings.lowCutFrequency)).m4a"), try answer.get())
     }
 }
@@ -82,6 +87,38 @@ final class PreviewMicrophoneTests: XCTestCase {
 
     private func microphone(_ player: Player, _ renders: Renders) -> PreviewMicrophone {
         PreviewMicrophone(recorded: recorded, playing: recorded, frames: player, renders: VoiceCleanupRenders(render: renders.render))
+    }
+
+    /// A new recording with its Microphone track in `folder`, so Voice cleanup is on.
+    private func recording() -> RecordingProject {
+        .newRecording(source: .init(pixelWidth: 2, pixelHeight: 2, pointWidth: 1, pointHeight: 1, duration: 1, microphone: recorded.lastPathComponent))
+    }
+
+    func testTheCleanedTrackStartedAtRecordingEndIsTheOneTheEditorPlaysWithoutASecondRender() async throws {
+        let player = Player(), renders = Renders()
+        renders.holds = true
+        let shared = VoiceCleanupRenders(render: renders.render)
+        let project = recording()
+        VideoEditorWindowController.prepareVoiceCleanup(of: project, in: folder, renders: shared)
+        for _ in 0..<2_000 where renders.calls == 0 { try await Task.sleep(nanoseconds: 1_000_000) }
+        XCTAssertEqual(renders.calls, 1, "the recording's end starts the cleaned track before any editor opens")
+
+        let microphone = PreviewMicrophone(recorded: recorded, playing: recorded, frames: player, renders: shared)
+        microphone.update(project.edits.audio.voiceCleanup)
+        XCTAssertTrue(microphone.isPreparing, "the editor opening while that render runs says it is still preparing")
+        renders.release()
+        await microphone.prepared()
+        XCTAssertEqual(microphone.file?.lastPathComponent, "clean-80.m4a", "the editor plays the copy the recording's end made")
+        XCTAssertEqual(renders.calls, 1, "the editor joined that render instead of starting a second one")
+    }
+
+    func testARecordingWithVoiceCleanupOffStartsNoRenderAtItsEnd() async throws {
+        let renders = Renders()
+        var project = recording()
+        project.edits.audio.voiceCleanup.isOn = false
+        VideoEditorWindowController.prepareVoiceCleanup(of: project, in: folder, renders: VoiceCleanupRenders(render: renders.render))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(renders.calls, 0)
     }
 
     func testWhenNeitherOfTwoNewFilesTakesOverTheFileThatPlaysStaysTheOneShown() async throws {

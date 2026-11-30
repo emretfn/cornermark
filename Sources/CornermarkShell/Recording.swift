@@ -432,6 +432,8 @@ final class RecordingController {
                 project.edits.clicks = request.preferences.clicks
                 project.edits.keystrokes = request.preferences.keystrokes
                 try RecordingProjectFile.write(project, to: destination.location)
+                // Under way before the editor opens, which joins it, so a short recording usually opens with its voice cleaned.
+                VideoEditorWindowController.prepareVoiceCleanup(of: project, in: destination.location)
             }
             // A GIF's journal entry stays open until the GIF is written, so a crash while it is made is recovered at the next launch.
             let entry = journalEntry
