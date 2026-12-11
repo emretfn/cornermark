@@ -3,9 +3,9 @@ name: Rust
 # The Rust port (spec #64) in rust/. Builds and tests on macOS and Windows x64, cross-compiles
 # Windows ARM64. Tests render headless Rune scenes on the runner's GPU (Metal on macOS, D3D12
 # WARP on Windows); none captures the screen, taps input or asks for a permission.
+# Pull requests only: the umbrella PR already runs on every push to feat/rust-port, and a push
+# trigger as well would queue every job twice.
 on:
-  push:
-    branches: [feat/rust-port]
   pull_request:
 
 permissions:
@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: true
+  # Let each run finish: macOS runners queue for a long time, and cancelling on every merge
+  # meant the macOS job never ran to the end.
+  cancel-in-progress: false
 
 env:
   CARGO_INCREMENTAL: "0"
