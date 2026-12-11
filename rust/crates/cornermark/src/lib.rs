@@ -15,6 +15,7 @@ mod links;
 pub mod menu;
 mod panel;
 pub mod permission;
+pub mod quick_access;
 pub mod settings;
 pub mod tray;
 pub mod updates;
@@ -154,13 +155,12 @@ pub fn run() {
     whats_new::live::install(&mut app, window_service);
     panel::install(&mut app);
     permission::install(&mut app);
-    capture::install(
-        &mut app,
-        store_for_capture,
-        capture::Services::live(std::sync::Arc::new(|| {
-            permission::open();
-        })),
-    );
+    let capture_services = capture::Services::live(std::sync::Arc::new(|| {
+        permission::open();
+    }));
+    let card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
+    quick_access::install(&mut app, store_for_capture, &capturer, card_services);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),
