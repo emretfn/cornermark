@@ -437,6 +437,17 @@ const IMAGE_EXTENSIONS: &[&str] = &[
 
 // MARK: URL pieces
 
+/// A debug build's `<scheme>://debug/<name>?…` link, cut as `URLComponents` cuts it: the name
+/// after `debug/` and the query items (first value of a key wins). `None` for any other link.
+pub(crate) fn debug_link(link: &str) -> Option<(String, Vec<(String, String)>)> {
+    let url = Url::split(link);
+    if !url.host.is_some_and(|h| h.eq_ignore_ascii_case("debug")) {
+        return None;
+    }
+    let query = Query::parse(url.query);
+    Some((url.path.trim_start_matches('/').to_owned(), query.0))
+}
+
 /// A link cut the way Foundation's `URLComponents` cuts it.
 struct Url<'a> {
     scheme: Option<&'a str>,

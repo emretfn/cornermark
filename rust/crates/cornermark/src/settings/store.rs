@@ -14,6 +14,12 @@ pub struct SettingsStore {
     value: Settings,
 }
 
+impl Default for SettingsStore {
+    fn default() -> SettingsStore {
+        SettingsStore::memory()
+    }
+}
+
 impl SettingsStore {
     /// A store that keeps nothing between runs (headless runs and tests).
     pub fn memory() -> SettingsStore {

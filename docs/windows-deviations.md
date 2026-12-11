@@ -12,3 +12,7 @@ Windows hardware before the acceptance pass).
 | Tray icon, panel | untested | | The tray item, its right-click menu and the panel's placement and keys have not run on real Windows. | S1 |
 | URL actions: file paths | platform | `open?path=`, `edit-recording?path=` and `record/test-window?editor=` take a path starting with `/` or a `file://` URL. | Also a drive or UNC path (`C:\…`, `file:///C:/…`); image and video types are judged by file extension, using the list macOS gives for `public.image` and MP4/QuickTime. | S4 |
 | URL actions | untested | | Links reach the app only once the installer registers the schemes (W*); parsing and dispatch are tested in CI, delivery is not. | S4 |
+| Settings storage | convention | `~/Library/Application Support/<name>/settings.json` (the Swift app's `cornermark.settings` JSON, unchanged). | `%APPDATA%\<name>\settings.json`, the same JSON. | S2 |
+| Settings > Permissions, Recording, Audio, Camera | platform | Screen Recording, Input Monitoring, microphone and camera status read from the system. | Desktop apps need no screen or input permission, so both read Allowed; microphone and camera read Allowed until the Windows recording sources (W*) read the privacy switches. | S2 |
+| Settings > General save folder | untested | | Choose… opens no folder picker until the Windows shell work (W*); Use Desktop works. | S2 |
+| Settings window | untested | | The window, its login item (Run key) and the Open System Settings links (`ms-settings:`) have not run on real Windows. | S2 |

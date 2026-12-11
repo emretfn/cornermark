@@ -137,8 +137,8 @@ fn stepper(t: Theme, key: &'static str, name: &str, value: i64, shown: String, r
             el().key(key).role("spin-button").label(name).a11y_value(shown).child(hstack(
                 0.0,
                 [
-                    arrow("chevron.down", tr("Decrease"), value - 1, value > range.0),
-                    arrow("chevron.up", tr("Increase"), value + 1, value < range.1),
+                    arrow("chevron.down", tr("Down Arrow"), value - 1, value > range.0),
+                    arrow("chevron.up", tr("Up Arrow"), value + 1, value < range.1),
                 ],
             )),
         ],

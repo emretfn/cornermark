@@ -4,6 +4,7 @@
 
 pub mod editor_keys;
 pub mod form;
+pub mod live;
 mod model;
 pub mod panes;
 pub mod recorder;

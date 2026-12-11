@@ -302,7 +302,7 @@ pub struct Select {
     width: Option<f32>,
     placement: Option<([f32; 4], bool)>,
     /// The menu's frame in window points and the window's width, for a menu drawn in a layer.
-    window_frame: Option<([f32; 4], f32)>,
+    window_frame: Option<([f32; 4], f32, f32)>,
     layer: Option<&'static str>,
     interaction: Interaction,
 }
@@ -370,7 +370,7 @@ impl Select {
             (([r[0] - field[0], r[1] - field[1], r[2], r[3]], above), r)
         });
         self.placement = placed.map(|(p, _)| p);
-        self.window_frame = placed.map(|(_, r)| (r, ww));
+        self.window_frame = placed.map(|(_, r)| (r, ww, wh));
         self
     }
 
@@ -564,11 +564,16 @@ impl Select {
                 }
             });
             match (layer_target, window_frame) {
-                (Some(target), Some((r, ww))) => {
+                (Some(target), Some((r, ww, wh))) => {
                     // The layer spans the window and mirrors in a right-to-left language, so
                     // the menu's inset is from the leading edge.
                     let x = if cornermark_l10n::is_right_to_left() { ww - r[0] - r[2] } else { r[0] };
-                    out = out.portal(target, menu.absolute(x, r[1]));
+                    let mut menu = menu.absolute(x, r[1]);
+                    // Taller than the window (the 41 languages), it scrolls, as an AppKit menu does.
+                    if r[3] > wh {
+                        menu = menu.h(wh).scroll(rune::ScrollSpec::default());
+                    }
+                    out = out.portal(target, menu);
                 }
                 _ => out = out.child(menu),
             }
