@@ -38,6 +38,10 @@ naga = { git = "https://github.com/anomalyco/rune", rev = "741829336b4fc71cc77e6
 
 [profile.dev]
 opt-level = 1
+# Line tables keep backtraces readable. Full debug info made each agent worktree's target
+# directory 5–11 GB.
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
