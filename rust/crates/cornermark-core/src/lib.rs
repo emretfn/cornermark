@@ -3,6 +3,10 @@
 //! unsafe code; the Swift sources named in each module are the reference.
 #![forbid(unsafe_code)]
 
+pub mod annotation_geometry;
+pub mod arrow_shape;
 pub mod document;
+pub mod document_json;
+pub mod edit;
 pub mod geometry;
 pub mod selection;
