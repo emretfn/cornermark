@@ -7,7 +7,9 @@ use std::sync::Arc;
 use cornermark_capture::{Bitmap, CaptureFailure, DisplaySnapshot, ScreenSource, WindowCaptureOptions, WindowSnapshot, area};
 use cornermark_core::document::CaptureKind;
 use cornermark_core::geometry::{Point, Rect};
-use cornermark_core::selection::{DisplayGeometry, Finish, Flow, Input, MachineConfig, OverlayState, SelectionMachine, Target};
+use cornermark_core::selection::{
+    DisplayGeometry, Finish, Flow, Input, Intent, MachineConfig, OverlayState, ScrollArea, SelectionMachine, Target,
+};
 
 /// A full-display capture (Swift `.fullscreen`, which opens no overlay): the display under the
 /// pointer as it is now, else the first display.
@@ -81,6 +83,23 @@ impl Session {
         self.source = Some(source);
         self.window_shadow = window_shadow;
         self
+    }
+
+    /// A scrolling capture over `displays` (Swift `.scrolling` → `present(flow: .immediate,
+    /// intent: .scrolling)`): releasing a drag starts polling the area under it.
+    pub fn scrolling(displays: Vec<DisplaySnapshot>, cursor: Point) -> Session {
+        let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
+        let mut config = MachineConfig::new(Flow::Immediate, geometry);
+        config.intent = Intent::Scrolling;
+        Session::start(config, displays, cursor)
+    }
+
+    /// The area a scrolling capture polls, once the machine scrolls.
+    pub fn scroll_area(&self) -> Option<&ScrollArea> {
+        match &self.machine.state {
+            OverlayState::ScrollingCapture(area, _) => Some(area),
+            _ => None,
+        }
     }
 
     pub fn machine(&self) -> &SelectionMachine {

@@ -13,6 +13,7 @@
 
 pub mod output;
 pub mod overlay;
+pub mod scrolling;
 pub mod self_test;
 pub mod session;
 
@@ -137,6 +138,7 @@ struct Inner {
     keys_on: Mutex<Option<u32>>,
     huds: Huds,
     last_selection: Mutex<Option<Rect>>,
+    scrolling: scrolling::Scrolling,
     delivered: Mutex<Vec<Delivered>>,
     me: OnceLock<Weak<Inner>>,
 }
@@ -173,6 +175,7 @@ impl Capturer {
             panes: Mutex::default(),
             keys_on: Mutex::default(),
             last_selection: Mutex::default(),
+            scrolling: scrolling::Scrolling::default(),
             delivered: Mutex::default(),
             me: OnceLock::new(),
         });
@@ -180,11 +183,11 @@ impl Capturer {
         Capturer(inner)
     }
 
-    /// Starts a capture in `mode` (Swift `beginCapture`): area and window captures open the
-    /// overlay, a full-display capture takes the display under the pointer at once. The other
-    /// modes arrive with C3, C5 and R1 and report not available.
+    /// Starts a capture in `mode` (Swift `beginCapture`): area, window and scrolling captures open
+    /// the overlay, a full-display capture takes the display under the pointer at once. The other
+    /// modes arrive with C3 and R1 and report not available.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
-        if !matches!(mode, CaptureMode::Area | CaptureMode::Window | CaptureMode::Fullscreen) {
+        if !matches!(mode, CaptureMode::Area | CaptureMode::Window | CaptureMode::Fullscreen | CaptureMode::Scrolling) {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
         let inner = &self.0;
@@ -269,6 +272,7 @@ impl Inner {
         self.serial.fetch_add(1, Ordering::SeqCst);
         self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
         self.hide_panes();
+        self.stop_scrolling();
     }
 
     fn hide_panes(&self) {
@@ -303,6 +307,7 @@ impl Inner {
         let key_display = displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
         let session = match mode {
             CaptureMode::Window => Session::window(displays.clone(), windows, cursor),
+            CaptureMode::Scrolling => Session::scrolling(displays.clone(), cursor),
             _ => Session::area(displays.clone(), cursor),
         };
         let shadow = lock(&self.settings).value().window_shadow;
@@ -379,6 +384,7 @@ impl Inner {
     fn heard(&self, notice: Notice) {
         match notice {
             Notice::Changed(from) => {
+                self.start_scrolling_if_picked();
                 for (id, pane) in self.panes.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                     if *id != from {
                         pane.update(|p, _| p.revision += 1);
@@ -403,10 +409,11 @@ impl Inner {
         let session = self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
         let serial = self.serial.fetch_add(1, Ordering::SeqCst) + 1;
         self.hide_panes();
+        let page = self.stop_scrolling();
         let Some(mut session) = session else { return };
         let me = self.me();
         std::thread::spawn(move || {
-            let outcome = session.resolve(&finish);
+            let outcome = if finish == Finish::Scrolled { scrolling::outcome(page) } else { session.resolve(&finish) };
             if let Some(rect) = session.last_selection() {
                 *me.last_selection.lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
             }

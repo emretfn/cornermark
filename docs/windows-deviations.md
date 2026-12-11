@@ -33,3 +33,4 @@ Windows hardware before the acceptance pass).
 | Area capture | untested | ScreenCaptureKit pictures every display, leaving Cornermark's own windows out. | No Windows screen source until W2 (Windows.Graphics.Capture): the shortcut and link answer "Capture failed". The overlay panes open on the primary display only until W2 maps displays to HMONITORs. | C1 |
 | Capture sound | platform | "Grab" (or the alert sound) after a capture when Play a sound is on. | No sound yet; W2 picks the Windows equivalent. | C1 |
 | Capture overlay keys and cursor | untested | | The overlay takes keys without activating the app (`WS_EX_NOACTIVATE` off, `request_keys`); never run on real Windows. | C1 |
+| Scrolling capture | untested | | Polls the area's display every 0.15 s like macOS, through the same screen source, so it waits for W2's Windows source; the border and HUD overlays have not run on real Windows. | C5 |
