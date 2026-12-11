@@ -17,10 +17,10 @@ cornermark-l10n.workspace = true
 cornermark-core.workspace = true
 cornermark-design.workspace = true
 rune-i18n.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 png.workspace = true
-serde_json.workspace = true
 
 [lints]
 workspace = true

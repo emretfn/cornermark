@@ -155,9 +155,14 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
     }
 }
 
-/// The live app's features. Nothing is ported yet, so every action reports "not available yet";
-/// each feature's ticket overrides its method here.
+/// The live app's features. Each feature's ticket overrides its method here; the rest report
+/// "not available yet". Settings opens its window (S2); in a headless run, which has none, it
+/// reports not available.
 #[derive(Debug, Default)]
 pub struct ShellFeatures;
 
-impl Features for ShellFeatures {}
+impl Features for ShellFeatures {
+    fn open_settings(&mut self) -> Outcome {
+        if crate::settings::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::Settings) }
+    }
+}

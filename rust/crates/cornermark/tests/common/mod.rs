@@ -51,6 +51,28 @@ pub fn assert_menu_matches_golden(name: &str, scene: &str, theme: &str) {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Renders the Settings window's `scene` (`settings-general`, …) headless in `theme` over a fake
+/// system and default settings, and compares it with its per-platform golden, as the menu does.
+pub fn assert_settings_matches_golden(name: &str, scene: &str, theme: &str) {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("cornermark-snapshot-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join(format!("{name}.png"));
+    let store = cornermark::settings::shared(cornermark::settings::SettingsStore::memory());
+    let system = std::sync::Arc::new(cornermark::settings::system::Fake::default());
+    let args = ["--snap", out.to_str().unwrap(), "--scene", scene, "--scale", "2", "--theme", theme, "--size", "760x560"];
+    cornermark::settings::window::app(store, system).args(args.map(String::from)).try_run().unwrap();
+    let platform_name = format!("{name}.{}", std::env::consts::OS);
+    if std::env::var_os("CORNERMARK_UPDATE_SNAPSHOTS").is_none() && !golden(&platform_name).exists() {
+        eprintln!("SKIPPED {name}: no golden {} on this platform", golden(&platform_name).display());
+    } else {
+        assert_matches_golden(&out, &platform_name);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 fn golden(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots").join(format!("{name}.png"))
 }

@@ -10,6 +10,7 @@ pub mod language;
 mod links;
 pub mod menu;
 mod panel;
+pub mod settings;
 pub mod tray;
 pub mod url_action;
 mod view;
@@ -34,29 +35,36 @@ pub struct Shell {
     pub language_revision: u64,
     /// Whether the window lays out right to left (Arabic, Hebrew, Persian).
     pub right_to_left: bool,
-    /// Every panel item run, in order. Items whose feature arrives in a later milestone (the
-    /// Settings window is S2, captures C1–C8, recording R1–R7) stop here for now.
+    /// Every panel item run, in order.
     pub performed: Vec<PanelItem>,
+    /// The settings, shared with the Settings window.
+    pub settings: settings::SharedStore,
 }
 
 impl Shell {
-    /// What the menu panel is made from now. Settings, updates, pins and history fill it in as
-    /// they arrive; until then it is the defaults.
+    /// What the menu panel is made from now: the shortcuts from Settings. Updates, pins and
+    /// history fill in the rest as they arrive.
     pub fn panel_inputs(&self) -> PanelInputs {
-        PanelInputs::default()
+        PanelInputs { shortcuts: settings::lock(&self.settings).value().shortcuts(), ..PanelInputs::default() }
     }
 
-    /// The Settings timer that `cornermark://timer` without `seconds` uses. Settings (S2) fills
-    /// it in; until then it is Swift's default.
+    /// The Settings timer that `cornermark://timer` without `seconds` uses.
     pub fn timer_seconds(&self) -> i64 {
-        5
+        settings::lock(&self.settings).value().timer_seconds
     }
 
-    /// Runs a panel item (Swift `AppCoordinator.perform(menu:)`).
+    /// Runs a panel item (Swift `AppCoordinator.perform(menu:)`): Quit quits, an action runs
+    /// through the same features links reach (Swift `perform(id:)`).
     pub fn perform(&mut self, item: PanelItem, tx: &mut Tx) {
         self.performed.push(item);
-        if item == PanelItem::Action(ActionId::Quit) {
-            tx.quit();
+        match item {
+            PanelItem::Action(ActionId::Quit) => tx.quit(),
+            PanelItem::Action(id) => {
+                if let Some(action) = url_action::AppAction::make(id, self.timer_seconds()) {
+                    dispatch::perform(&action, self.features.as_mut());
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -94,9 +102,14 @@ pub fn run() {
     if !cornermark_platform::claim_instance(id.bundle_id, &[id.url_scheme]) {
         return;
     }
-    language::set_at_launch();
+    let store = settings::shared(settings::open_for(id));
+    // Before anything is built, so every window and menu starts in the right language.
+    language::set_at_launch(settings::lock(&store).value().language);
     language::apply_to_rune(&cornermark_l10n::current());
     let mut app = app();
+    let shell_store = store.clone();
+    app.handle().update(move |s, _| s.settings = shell_store);
+    settings::live::install(&mut app, store);
     panel::install(&mut app);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {

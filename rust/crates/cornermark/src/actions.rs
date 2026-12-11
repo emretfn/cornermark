@@ -185,6 +185,15 @@ fn windows_modifiers(bits: u32) -> Vec<&'static str> {
         .collect()
 }
 
+/// The Carbon key code of the key named `name` on a US keyboard ("K", "2", "F5", "↩"), the
+/// reverse of [`HotKey::key_name`]; Space is 49.
+pub fn key_code_named(name: &str) -> Option<u32> {
+    if name == " " {
+        return Some(49);
+    }
+    (0..128).find(|code| key_name(*code) == Some(name))
+}
+
 fn key_name(code: u32) -> Option<&'static str> {
     Some(match code {
         0 => "A",

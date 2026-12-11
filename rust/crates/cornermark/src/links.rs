@@ -17,6 +17,16 @@ pub(crate) fn on_open_url(s: &mut Shell, link: &str, _: &mut rune::Tx) {
         log_to_file(link);
         s.last_link = Some(link.to_owned());
     }
+    // Swift DEBUG: `debug/…` links drive the Settings window for scripted checks.
+    if cfg!(debug_assertions)
+        && is_ours(link, scheme)
+        && let Some((name, query)) = url_action::debug_link(link)
+    {
+        if !crate::settings::live::debug(&name, &query, log) {
+            log(&format!("ignored URL {link}: unknown debug link"));
+        }
+        return;
+    }
     let report = match url_action::parse(link, scheme, s.timer_seconds()) {
         Ok(action) => match dispatch::perform(&action, s.features.as_mut()) {
             Outcome::Done => {
