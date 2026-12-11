@@ -1,6 +1,10 @@
 import Foundation
 
-// Dumps lookups from the Swift L10n runtime as the oracle for the Rust port (spec #64, F3).
+// Dumps lookups from the Swift L10n runtime as the oracle for the Rust port (spec #64, F3):
+// swift-lookups.json. Not part of the Swift package. From the repository root:
+//   swiftc -O -module-name Gen -o /tmp/gen Sources/CornermarkL10n/*.swift Sources/CornermarkL10n/Catalogs/*.swift \
+//     rust/crates/cornermark-l10n/tests/fixtures/swift-lookups.swift
+//   /tmp/gen . rust/crates/cornermark-l10n/tests/fixtures/swift-lookups.json
 let root = URL(fileURLWithPath: CommandLine.arguments[1])
 let en = try! JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("Localization/en.json"))) as! [String: Any]
 let keys = en.keys.sorted()
