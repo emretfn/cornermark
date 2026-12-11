@@ -63,7 +63,36 @@ enum CaptureFixtures {
         }
         out["displays.json"] = JSON.array(displayRows).data
         out["areas.json"] = JSON.array(rows).data
+        let source = FixtureScreenSource(displays: snapshots, windows: windows)
+        var windowRows: [JSON] = []
+        for window in windows {
+            for shadow in [false, true] {
+                let name = "window-\(window.id)" + (shadow ? "-shadow" : "")
+                out[name + ".png"] = Images.png(windowImage(source, window, includeShadow: shadow))
+                windowRows.append(["id": .int(Int(window.id)), "appName": .string(window.appName), "frame": Reflect.rect(window.frame),
+                                   "includeShadow": .bool(shadow), "image": .string(name + ".png")])
+            }
+        }
+        out["windows.json"] = JSON.array(windowRows).data
         return out
+    }
+
+    /// Windows `FixtureScreenSource` cuts from the displays: one on the 1x display, one on the 2x display.
+    static let windows = [
+        WindowSnapshot(id: 11, title: "Notes", appName: "Notes", frame: CGRect(x: 40, y: 60, width: 260, height: 200)),
+        WindowSnapshot(id: 12, title: "Terminal", appName: "Terminal", frame: CGRect(x: 650, y: 50, width: 120, height: 80)),
+    ]
+
+    /// `FixtureScreenSource.image(of:options:)`, waited for.
+    static func windowImage(_ source: FixtureScreenSource, _ window: WindowSnapshot, includeShadow: Bool) -> CGImage {
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var image: CGImage?
+        Task.detached {
+            image = try? await source.image(of: window, options: WindowCaptureOptions(includeShadow: includeShadow))
+            done.signal()
+        }
+        done.wait()
+        return image!
     }
 
     static let readme = """
@@ -73,6 +102,10 @@ enum CaptureFixtures {
     `inputs/` (top row first, `frame.size * scale` pixels). `areas.json` lists each selection rect, the
     composite's `pointScale` and its PNG (`null` when the rect lies on no display). This is
     `AreaCompositor.composite(rect:displays:)`; real capture is not exercised.
+
+    `windows.json` lists window captures of `FixtureScreenSource.image(of:options:)` over the same displays: the
+    window's frame cut from the display under its centre, and with `includeShadow` that cut drawn with the fixture's
+    drop shadow (24 pt margin, 0.55 black, 18 pt blur, 10 pt down, all times the display's scale).
 
     """
 }

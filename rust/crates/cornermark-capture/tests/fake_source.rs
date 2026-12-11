@@ -11,10 +11,14 @@ fn a_window_is_cut_from_the_display_under_its_centre_unless_it_has_its_own_pictu
     let mut source = synthetic::golden_source().with_windows(vec![window.clone()]);
     assert_eq!(source.windows().unwrap(), vec![window.clone()]);
 
-    let cut = source.window_image(&window, WindowCaptureOptions::default()).unwrap();
+    let cut = source.window_image(&window, WindowCaptureOptions { include_shadow: false }).unwrap();
     let displays = source.displays().unwrap();
     assert_eq!(cut, area::crop(&displays[1], &window.frame).unwrap());
     assert_eq!((cut.width(), cut.height()), (200, 160), "display 2 is 2x");
+    let shadowed = source.window_image(&window, WindowCaptureOptions::default()).unwrap();
+    assert_eq!((shadowed.width(), shadowed.height()), (200 + 96, 160 + 96), "a 24 pt margin for the shadow on each side");
+    assert_eq!(shadowed.pixel(48, 48), cut.pixel(0, 0), "the window sits in the margin");
+    assert_eq!(shadowed.pixel(0, 0)[3], 0, "the corner is clear");
 
     let own = Bitmap::filled(3, 2, [1, 2, 3, 255]);
     source.window_images.insert(7, own.clone());
