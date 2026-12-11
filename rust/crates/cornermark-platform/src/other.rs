@@ -38,3 +38,11 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     let _ = prompt;
     None
 }
+
+pub fn tray_is_light() -> bool {
+    false
+}
+
+pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
+    let _ = on_change;
+}

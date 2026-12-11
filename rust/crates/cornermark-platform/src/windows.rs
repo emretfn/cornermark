@@ -1,8 +1,18 @@
 //! Windows: every launch, including a `cornermark-dev://` link, starts a new process. The first
 //! one claims a named pipe (Rune's `single_instance`); later ones hand it their links and exit.
 
+use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
+
+use crate::windows_privacy::{self, ConsentStore, Device};
+
 pub fn claim_instance(app_id: &str) -> bool {
-    // The taskbar, tray and login item group the app under its id, not the executable's name.
+    // The taskbar, Start, toasts and the login item group the app under its id, not the
+    // executable's name. Before any window exists, as the API asks.
+    let id = ::windows::core::HSTRING::from(app_id);
+    // SAFETY: the HSTRING outlives the call, which copies it.
+    if let Err(e) = unsafe { ::windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&id) } {
+        eprintln!("cornermark: SetCurrentProcessExplicitAppUserModelID: {e}");
+    }
     rune::set_app_id(app_id);
     rune::single_instance(app_id)
 }
@@ -17,8 +27,7 @@ pub fn system_locale() -> Option<String> {
     String::from_utf16(&buffer[..len]).ok()
 }
 
-// Desktop apps need no screen or input permission on Windows. The microphone and camera privacy
-// switches are read with the Windows recording sources (W tickets); allowed until then.
+// Desktop apps need no screen or input permission on Windows.
 
 pub fn screen_capture_allowed() -> bool {
     true
@@ -28,12 +37,24 @@ pub fn input_monitoring_allowed() -> bool {
     true
 }
 
+/// The privacy switches for `device`, read from the registry (read access only; never prompts).
+fn consent(device: Device) -> ConsentStore {
+    let key = format!(r"{}\{}", windows_privacy::CONSENT_STORE, device.capability());
+    let string = |root: &windows_registry::Key, path: &str| root.open(path).and_then(|k| k.get_string("Value")).ok();
+    ConsentStore {
+        policy: LOCAL_MACHINE.open(windows_privacy::POLICY_KEY).and_then(|k| k.get_u32(device.policy_value())).ok(),
+        machine: string(LOCAL_MACHINE, &key),
+        user: string(CURRENT_USER, &key),
+        desktop_apps: string(CURRENT_USER, &format!(r"{key}\NonPackaged")),
+    }
+}
+
 pub fn microphone_access() -> super::DeviceAccess {
-    super::DeviceAccess::Allowed
+    windows_privacy::device_access(&consent(Device::Microphone))
 }
 
 pub fn camera_access() -> super::DeviceAccess {
-    super::DeviceAccess::Allowed
+    windows_privacy::device_access(&consent(Device::Camera))
 }
 
 /// `ms-settings:` links open the Settings app through the shell.
@@ -41,8 +62,93 @@ pub fn open_settings_link(url: &str) -> bool {
     std::process::Command::new("explorer.exe").arg(url).spawn().is_ok()
 }
 
-/// The folder chooser arrives with the Windows shell work (W tickets).
+/// Whether the taskbar (and so the tray) is light: Settings › Personalization › Colors, "Choose
+/// your default Windows mode" (`SystemUsesLightTheme`). Dark when unknown, Windows 11's default.
+pub fn tray_is_light() -> bool {
+    CURRENT_USER.open(PERSONALIZE).and_then(|k| k.get_u32("SystemUsesLightTheme")).is_ok_and(|v| v != 0)
+}
+
+const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
+/// Waits on the Personalize key (`RegNotifyChangeKeyValue`, which blocks until a value in it is
+/// written; no polling) and reports each change of the taskbar's mode.
+pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
+    use ::windows::Win32::System::Registry::{HKEY, REG_NOTIFY_CHANGE_LAST_SET, RegNotifyChangeKeyValue};
+    let spawned = std::thread::Builder::new().name("tray theme".into()).spawn(move || {
+        // Opened here: a registry key handle is not Send.
+        let Ok(key) = CURRENT_USER.open(PERSONALIZE) else { return };
+        let mut light = tray_is_light();
+        loop {
+            // SAFETY: `key` is an open registry key owned by this thread for the whole loop.
+            let waited = unsafe { RegNotifyChangeKeyValue(HKEY(key.as_raw()), false, REG_NOTIFY_CHANGE_LAST_SET, None, false) };
+            if waited.is_err() {
+                return;
+            }
+            let now = tray_is_light();
+            if now != light {
+                light = now;
+                on_change(now);
+            }
+        }
+    });
+    if let Err(e) = spawned {
+        eprintln!("cornermark: tray theme watch unavailable: {e}");
+    }
+}
+
+/// The shell's folder chooser (`IFileOpenDialog` with `FOS_PICKFOLDERS`), modal to the app's
+/// front window. It runs on the calling (UI) thread, whose modal loop keeps the app's windows
+/// painting, as `NSOpenPanel.runModal` does on macOS; on a thread that is not single-threaded
+/// COM it runs on a thread of its own and the caller waits.
 pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
-    let _ = prompt;
-    None
+    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    if init.is_err() {
+        // RPC_E_CHANGED_MODE: this thread is multithreaded COM; the dialog wants an STA.
+        let prompt = prompt.to_owned();
+        return std::thread::spawn(move || pick_folder(&prompt)).join().ok().flatten();
+    }
+    let picked = show_folder_dialog(prompt, front_window());
+    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+    unsafe { CoUninitialize() };
+    picked
+}
+
+fn show_folder_dialog(prompt: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+    use ::windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+    use ::windows::core::HSTRING;
+    // SAFETY: COM is initialised on this thread (STA). Every interface is used on it and released
+    // when dropped; the path string the shell allocates is freed with CoTaskMemFree.
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
+        let _ = dialog.SetOkButtonLabel(&HSTRING::from(prompt));
+        // Cancel comes back as ERROR_CANCELLED.
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const _));
+        path.map(std::path::PathBuf::from)
+    }
+}
+
+/// The foreground window when it is this process's (the Settings window whose button was
+/// clicked), so the dialog is modal to it.
+fn front_window() -> Option<::windows::Win32::Foundation::HWND> {
+    use ::windows::Win32::System::Threading::GetCurrentProcessId;
+    use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    // SAFETY: plain reads of window and process ids; the pid out-pointer is a local.
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_invalid() {
+            return None;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        (pid == GetCurrentProcessId()).then_some(hwnd)
+    }
 }

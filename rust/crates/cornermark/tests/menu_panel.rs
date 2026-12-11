@@ -163,3 +163,18 @@ fn an_update_arriving_while_open_adds_its_row_and_keeps_the_focus() {
     assert_eq!(rt.state.focus.current(), Some(A(ActionId::Area)));
     assert!(rt.state.model.focus_rows()[0] == [A(ActionId::CheckForUpdates)]);
 }
+
+#[test]
+fn with_windows_labels_shortcuts_read_ctrl_alt_and_win_and_no_mac_symbols() {
+    use cornermark::actions::{HotKey, modifiers};
+    let mut shortcuts = Shortcuts { dev: true, labels: KeyLabels::Windows, ..Shortcuts::default() };
+    // Area: the dev default (Control Option Shift 2); Window: one with the Windows key.
+    shortcuts.custom.insert(ActionId::Window, HotKey::new(19, modifiers::CONTROL | modifiers::COMMAND));
+    let rt = panel(PanelInputs { shortcuts, ..PanelInputs::default() });
+    let texts: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text).collect();
+    assert!(texts.iter().any(|t| t == "Ctrl+Alt+Shift+2"), "no Ctrl+Alt+Shift+2 in {texts:?}");
+    assert!(texts.iter().any(|t| t == "Ctrl+Win+2"), "no Ctrl+Win+2 in {texts:?}");
+    assert!(!texts.iter().any(|t| t.contains(['\u{2303}', '\u{2325}', '\u{21E7}', '\u{2318}'])), "a Mac symbol in {texts:?}");
+    let area = find(&rt, A(ActionId::Area)).label.unwrap_or_default();
+    assert!(area.ends_with("Control Alt Shift 2"), "spoken: {area}");
+}

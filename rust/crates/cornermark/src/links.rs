@@ -53,7 +53,7 @@ pub(crate) fn on_open_url(s: &mut Shell, link: &str, _: &mut rune::Tx) {
 }
 
 /// The app's log line (Swift `Log.shell`): standard error, and the dev build's link log.
-fn log(line: &str) {
+pub(crate) fn log(line: &str) {
     eprintln!("cornermark: {line}");
     log_to_file(line);
 }

@@ -42,13 +42,25 @@ pub fn title(id: Identity) -> &'static str {
 }
 
 pub(crate) fn spec(id: Identity) -> TraySpec {
-    TraySpec::new(id.bundle_id, id.name, icon()).tooltip(id.name).menu(menu()).menu_on_primary_click(false)
+    TraySpec::new(id.bundle_id, id.name, icon(cornermark_platform::tray_is_light()))
+        .tooltip(id.name)
+        .menu(menu())
+        .menu_on_primary_click(false)
 }
 
-/// A viewfinder: four corner brackets, black on transparent, 36 px for 18 pt. A template on
-/// macOS (the menu bar tints it), as the Swift app's `viewfinder` symbol is.
-fn icon() -> TrayIcon {
+/// The icon for a tray on a light (`true`) or dark taskbar.
+pub(crate) fn icon(light_tray: bool) -> TrayIcon {
+    let (n, px) = icon_rgba(light_tray);
+    TrayIcon::rgba(n, n, px).point_size(18.0, 18.0).template(cfg!(target_os = "macos"))
+}
+
+/// A viewfinder: four corner brackets on transparent, 36 px for 18 pt, and its side in pixels.
+/// Black on macOS, a template the menu bar tints, as the Swift app's `viewfinder` symbol is.
+/// Windows draws tray icons as they are, so the ink follows the taskbar: white on a dark one,
+/// black on a light one.
+pub fn icon_rgba(light_tray: bool) -> (u32, Vec<u8>) {
     let (n, arm, w) = (36u32, 11u32, 3u32);
+    let ink = if cfg!(target_os = "macos") || light_tray { [0, 0, 0, 255] } else { [255, 255, 255, 255] };
     let mut px = vec![0u8; (n * n * 4) as usize];
     let inset = 4u32;
     for y in 0..n {
@@ -58,9 +70,9 @@ fn icon() -> TrayIcon {
             let on = (cx < w && cy < arm) || (cy < w && cx < arm);
             if on {
                 let i = ((y * n + x) * 4) as usize;
-                px[i..i + 4].copy_from_slice(&[0, 0, 0, 255]);
+                px[i..i + 4].copy_from_slice(&ink);
             }
         }
     }
-    TrayIcon::rgba(n, n, px).point_size(18.0, 18.0).template(cfg!(target_os = "macos"))
+    (n, px)
 }
