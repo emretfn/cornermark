@@ -3,9 +3,11 @@
 //! [`app`] builds the Rune app (used as is by headless tests); [`run`] adds what only a real
 //! launch has (the single-instance claim, the tray icon) and runs it.
 
+pub mod actions;
 pub mod identity;
 pub mod language;
 mod links;
+pub mod menu;
 pub mod tray;
 mod view;
 

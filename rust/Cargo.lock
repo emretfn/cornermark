@@ -644,6 +644,8 @@ dependencies = [
 name = "cornermark"
 version = "0.6.0"
 dependencies = [
+ "cornermark-core",
+ "cornermark-design",
  "cornermark-l10n",
  "cornermark-platform",
  "png",
