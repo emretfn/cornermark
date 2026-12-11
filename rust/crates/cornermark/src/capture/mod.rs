@@ -26,7 +26,7 @@ use rune::{AppHandle, DisplayTarget, KeyPolicy, OverlayHandle, OverlayInput, Ove
 
 use crate::Shell;
 use crate::dispatch::{Feature, Outcome as Dispatched};
-use crate::hud::{Huds, Hud};
+use crate::hud::{Hud, Huds};
 use crate::settings::{SharedStore, lock};
 use crate::url_action::CaptureMode;
 use output::Outputs;
@@ -265,8 +265,7 @@ impl Inner {
             let f = &displays[0].geometry.frame;
             Point::new(f.mid_x(), f.mid_y())
         });
-        let key_display =
-            displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
+        let key_display = displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
         *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::area(displays.clone(), cursor));
         let shown: Vec<u32> = displays.iter().map(|d| d.geometry.id).collect();
         for display in displays {

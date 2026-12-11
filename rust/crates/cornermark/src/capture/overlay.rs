@@ -197,7 +197,13 @@ pub fn view(pane: &Pane, cx: &mut Cx<Pane>) -> El {
         })
         .on_key_up(on_key_up);
     if let Some(backdrop) = &pane.backdrop {
-        root = root.child(el().key("capture.backdrop").size(w as f32, h as f32).pin(Some(0.0), Some(0.0), None, None).pixels(backdrop).image_filter(ImageFilter::Nearest));
+        root = root.child(
+            el().key("capture.backdrop")
+                .size(w as f32, h as f32)
+                .pin(Some(0.0), Some(0.0), None, None)
+                .pixels(backdrop)
+                .image_filter(ImageFilter::Nearest),
+        );
     }
     if let Some(m) = machine {
         let picture = guard.as_ref().and_then(|s| s.display(pane.display.id)).map(|d| &d.image);

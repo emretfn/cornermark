@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cornermark_design::{Role, Theme, glyph, size, space, text as type_};
-use rune::{AppHandle, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput, OverlayOptions, OverlayPlacement, OverlaySpec, ScreenEdge, Tx};
+use rune::{
+    AppHandle, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput, OverlayOptions, OverlayPlacement, OverlaySpec, ScreenEdge, Tx,
+};
 
 pub use crate::capture::output::Hud;
 
@@ -72,10 +74,7 @@ impl Huds {
         overlay.update(move |s, _: &mut Tx| {
             s.hud = Some(hud);
             // 18% of the way up the pointer's display (Swift `area.minY + area.height * 0.18`).
-            let margin = rune::displays()
-                .iter()
-                .find(|d| d.primary)
-                .map_or(120.0, |d| d.size.1 as f32 / d.scale as f32 * 0.18);
+            let margin = rune::displays().iter().find(|d| d.primary).map_or(120.0, |d| d.size.1 as f32 / d.scale as f32 * 0.18);
             placed.set_placement(Some(OverlayPlacement::Edge { edge: ScreenEdge::Bottom, margin, align: rune::Align::Center, inset: 0.0 }));
             placed.show();
         });

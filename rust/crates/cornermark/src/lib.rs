@@ -13,6 +13,7 @@ pub mod language;
 mod links;
 pub mod menu;
 mod panel;
+pub mod permission;
 pub mod settings;
 pub mod tray;
 pub mod url_action;
@@ -115,11 +116,20 @@ pub fn run() {
     language::set_at_launch(settings::lock(&store).value().language);
     language::apply_to_rune(&cornermark_l10n::current());
     let shell_store = store.clone();
+    let store_for_capture = store.clone();
     // The global shortcuts register as soon as the app runs (Swift `installHotKeys`).
     let (mut app, hot_keys) = hot_keys::install(app(), store.clone());
     app.handle().update(move |s, _| s.settings = shell_store);
     settings::live::install(&mut app, store, hot_keys);
     panel::install(&mut app);
+    permission::install(&mut app);
+    capture::install(
+        &mut app,
+        store_for_capture,
+        capture::Services::live(std::sync::Arc::new(|| {
+            permission::open();
+        })),
+    );
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),
