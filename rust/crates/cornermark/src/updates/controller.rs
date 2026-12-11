@@ -9,7 +9,7 @@ use cornermark_core::update::{AppRelease, AppVersion};
 use cornermark_l10n::{tr, tr_args};
 use rune::{AppHandle, Tx};
 
-use super::{UpdateAlert, UpdateError, UpdateService, UpdateState};
+use super::{StagedUpdate, UpdateAlert, UpdateError, UpdateService, UpdateState};
 use crate::Shell;
 use crate::settings::lock;
 
@@ -100,15 +100,43 @@ impl Shell {
         }
     }
 
-    /// Asks, then installs. Installing arrives with M3; until then Install opens the release page,
-    /// and the update stays available.
+    /// Asks, then installs (Swift `confirmAndInstall`): the download and its checks run on a thread
+    /// of their own; then the update goes in place, the app relaunches and this copy quits. A
+    /// failure keeps the update available and offers the release page.
     fn confirm_and_install(&mut self, release: AppRelease, tx: &mut Tx) {
         let running = self.updates.service.current_version();
         if !self.updates.ui.confirm(&release, running) {
             return;
         }
-        eprintln!("cornermark: installing updates is not ported yet (M3); opening {}", release.page_url);
-        if let Err(e) = tx.open_url(&release.page_url) {
+        let Some(handle) = self.updates.handle.clone() else {
+            // Only a shell built outside `app()` has no handle; it cannot hear back.
+            return self.fail_install(release, UpdateError::RelaunchFailed, tx);
+        };
+        self.set_update_state(UpdateState::Installing(release.clone()));
+        self.updates.ui.notice(&tr_args("Downloading Cornermark {version}", &[("version", release.version.to_string().into())]));
+        let service = Arc::clone(&self.updates.service);
+        std::thread::spawn(move || {
+            let staged = service.stage(&release);
+            handle.update(move |s, tx| s.finish_install(release, staged, tx));
+        });
+    }
+
+    fn finish_install(&mut self, release: AppRelease, staged: Result<StagedUpdate, UpdateError>, tx: &mut Tx) {
+        // Swift closes open editors here; no editor is ported yet.
+        match staged.and_then(|staged| self.updates.service.install_and_relaunch(staged)) {
+            Ok(()) => tx.quit(),
+            Err(error) => self.fail_install(release, error, tx),
+        }
+    }
+
+    fn fail_install(&mut self, release: AppRelease, error: UpdateError, tx: &mut Tx) {
+        eprintln!("cornermark: update failed: {error:?}");
+        self.set_update_state(UpdateState::Available(release.clone()));
+        let alert =
+            UpdateAlert { title: tr("Cornermark could not install the update"), message: error.message(), offers_release_page: true };
+        if self.updates.ui.alert(&alert)
+            && let Err(e) = tx.open_url(&release.page_url)
+        {
             eprintln!("cornermark: could not open the release page: {e:?}");
         }
     }

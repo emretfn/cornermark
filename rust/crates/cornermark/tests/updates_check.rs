@@ -3,7 +3,7 @@
 //! HTTP seam: the feed answers with real responses recorded from GitHub, and every request is kept,
 //! so no test reaches the network.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cornermark::Shell;
@@ -14,9 +14,9 @@ use cornermark::menu::model::{self, PanelItem};
 use cornermark::settings::{self, SettingsStore};
 use cornermark::tray;
 use cornermark::updates::feed::{Feed, HISTORY_URL, LATEST_URL, RecordedHttp};
-use cornermark::updates::{FakeUi, UpdateState};
+use cornermark::updates::{FakeUi, StagedUpdate, UpdateError, UpdateService, UpdateState};
 use cornermark::url_action::AppAction;
-use cornermark_core::update::AppVersion;
+use cornermark_core::update::{AppRelease, AppVersion, ReleaseEntry};
 use rune::{AppHandle, Env, Runtime};
 
 const GITHUB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/golden/updates/github");
@@ -236,20 +236,132 @@ fn checking_shows_in_the_panel_and_choosing_it_again_meanwhile_does_nothing() {
     assert_eq!(w.http.requests().len(), 1);
 }
 
-#[test]
-fn choosing_install_asks_and_opens_the_release_page_until_the_installer_lands() {
+/// The feed's check, with installing as the test says: staging answers `stage` (after
+/// `delay`), and every install is kept.
+struct Installs {
+    feed: Feed,
+    stage: Mutex<Result<(), UpdateError>>,
+    install: Mutex<Result<(), UpdateError>>,
+    delay: Duration,
+    staged: Mutex<Vec<String>>,
+    installed: Mutex<Vec<String>>,
+}
+
+impl UpdateService for Installs {
+    fn current_version(&self) -> Option<AppVersion> {
+        self.feed.current_version()
+    }
+    fn latest_release(&self) -> Result<Option<AppRelease>, UpdateError> {
+        self.feed.latest_release()
+    }
+    fn release_history(&self) -> Result<Vec<ReleaseEntry>, UpdateError> {
+        self.feed.release_history()
+    }
+    fn stage(&self, release: &AppRelease) -> Result<StagedUpdate, UpdateError> {
+        std::thread::sleep(self.delay);
+        self.staged.lock().unwrap().push(release.version.to_string());
+        self.stage.lock().unwrap().clone().map(|()| StagedUpdate::fake(release.clone()))
+    }
+    fn install_and_relaunch(&self, staged: StagedUpdate) -> Result<(), UpdateError> {
+        self.installed.lock().unwrap().push(staged.release.version.to_string());
+        self.install.lock().unwrap().clone()
+    }
+}
+
+/// The shell at 0.5.0 with GitHub's 0.6.0 available, installing through `installs`.
+fn installing(stage: Result<(), UpdateError>, install: Result<(), UpdateError>, delay: Duration) -> (World, Arc<Installs>) {
     let mut w = world(v(0, 5, 0));
+    let installs = Arc::new(Installs {
+        feed: Feed::new(w.http.clone(), v(0, 5, 0)),
+        stage: Mutex::new(stage),
+        install: Mutex::new(install),
+        delay,
+        staged: Mutex::default(),
+        installed: Mutex::default(),
+    });
+    w.rt.state.updates.service = installs.clone();
     w.run(|s, _| s.check_for_updates_automatically());
     w.settle();
+    w.ui.notices.lock().unwrap().clear();
+    (w, installs)
+}
+
+#[test]
+fn declining_the_install_question_changes_nothing() {
+    let (mut w, installs) = installing(Ok(()), Ok(()), Duration::ZERO);
     w.run(|s, tx| s.perform_update(tx));
     assert_eq!(w.ui.confirmations().len(), 1, "an available update asks without a new check");
-    assert!(w.rt.take_url_requests().is_empty(), "declining opens nothing");
+    for _ in 0..10 {
+        w.rt.frame(1.0 / 60.0);
+    }
+    assert!(installs.staged.lock().unwrap().is_empty());
+    assert_eq!(w.version().as_deref(), Some("0.6.0"), "Later keeps it available");
+    assert!(w.rt.take_url_requests().is_empty());
+}
+
+#[test]
+fn install_downloads_while_the_menu_says_installing_then_installs_and_relaunches() {
+    let (mut w, installs) = installing(Ok(()), Ok(()), Duration::from_millis(300));
     *w.ui.confirm_answer.lock().unwrap() = true;
     w.run(|s, tx| s.perform_update(tx));
+    assert!(matches!(&w.rt.state.updates.state, UpdateState::Installing(r) if r.version.to_string() == "0.6.0"));
+    assert_eq!(w.rt.state.panel_inputs().update, model::UpdateState::Installing { version: "0.6.0".into() });
+    assert_eq!(w.ui.notices(), ["Downloading Cornermark 0.6.0"]);
+    w.run(|s, tx| s.perform_update(tx));
+    assert_eq!(w.ui.confirmations().len(), 1, "choosing it again while installing does nothing");
+
+    assert!(w.wait(|_| !installs.installed.lock().unwrap().is_empty()), "never installed");
+    assert_eq!(*installs.staged.lock().unwrap(), ["0.6.0"]);
+    assert_eq!(*installs.installed.lock().unwrap(), ["0.6.0"]);
+    assert!(w.ui.alerts().is_empty());
+    assert!(w.rt.take_url_requests().is_empty());
+}
+
+#[test]
+fn a_failed_download_keeps_the_update_available_and_offers_the_release_page() {
+    let (mut w, installs) = installing(Err(UpdateError::SignatureMismatch), Ok(()), Duration::ZERO);
+    *w.ui.confirm_answer.lock().unwrap() = true;
+    *w.ui.alert_answer.lock().unwrap() = true;
+    w.run(|s, tx| s.perform_update(tx));
+    assert!(w.wait(|s| matches!(s.updates.state, UpdateState::Available(_))), "the update must stay available");
+    assert!(installs.installed.lock().unwrap().is_empty(), "nothing installed");
+    let alerts = w.ui.alerts();
+    assert_eq!(alerts.len(), 1);
+    assert_eq!(alerts[0].title, "Cornermark could not install the update");
+    assert_eq!(alerts[0].message, "The downloaded app is not signed by the same certificate as this one, so it was not installed.");
+    assert!(alerts[0].offers_release_page);
     w.rt.frame(1.0 / 60.0);
     assert_eq!(w.rt.take_url_requests(), ["https://github.com/emretfn/cornermark/releases/tag/v0.6.0"]);
-    assert_eq!(w.http.requests().len(), 1);
-    assert_eq!(w.version().as_deref(), Some("0.6.0"));
+}
+
+#[test]
+fn a_failed_swap_says_where_and_cancel_opens_nothing() {
+    let path = "/Applications/Cornermark.app";
+    let (mut w, installs) = installing(Ok(()), Err(UpdateError::CannotReplace(path.into())), Duration::ZERO);
+    *w.ui.confirm_answer.lock().unwrap() = true;
+    w.run(|s, tx| s.perform_update(tx));
+    assert!(w.wait(|_| !installs.installed.lock().unwrap().is_empty()), "never tried to install");
+    assert!(w.wait(|s| matches!(s.updates.state, UpdateState::Available(_))));
+    assert_eq!(
+        w.ui.alerts()[0].message,
+        "Cornermark cannot replace itself at /Applications/Cornermark.app. Move it to the Applications folder, or install the update by hand."
+    );
+    w.rt.frame(1.0 / 60.0);
+    assert!(w.rt.take_url_requests().is_empty());
+}
+
+#[test]
+fn the_feed_installs_the_announced_release_s_own_manifest_and_needs_its_dmg() {
+    let http = RecordedHttp::new();
+    http.answer(LATEST_URL, 200, recorded("releases-latest.json"));
+    let feed = Feed::new(http, v(0, 5, 0));
+    let release = feed.latest_release().unwrap().unwrap();
+    assert_eq!(feed.manifest_url(&release), "https://github.com/emretfn/cornermark/releases/download/v0.6.0/latest.json");
+    // A feed with no installer (not running from a bundle) cannot tell a genuine update.
+    assert_eq!(feed.stage(&release).err(), Some(UpdateError::SelfNotReleaseSigned));
+    let mut no_dmg = release.clone();
+    no_dmg.dmg_url = None;
+    assert_eq!(feed.stage(&no_dmg).err(), Some(UpdateError::NoDownload));
 }
 
 #[test]

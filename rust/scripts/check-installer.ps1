@@ -41,6 +41,7 @@ foreach ($b in $builds) {
     $p = Start-Process -FilePath $b.Setup -ArgumentList "/S" -Wait -PassThru
     Check ($p.ExitCode -eq 0) "$($b.Name): setup /S exits 0"
 }
+Check (WaitFor { (Running "Cornermark").Count -eq 0 -and (Running "Cornermark Dev").Count -eq 0 } 5) "a silent install without /R opens nothing"
 
 # What each build registered; both side by side.
 $images = ".png", ".jpg", ".jpeg", ".heic"
@@ -92,6 +93,15 @@ Start-Process "cornermark://check-link"
 Check (WaitFor { (Running "Cornermark").Count -ge 1 } 90) "cornermark:// link starts Cornermark"
 Stop-Process -Name "Cornermark" -Force -ErrorAction SilentlyContinue
 Remove-Item Env:CORNERMARK_LINK_LOG
+
+# An update (M3): cargo-packager-updater runs the setup with /S /R over the installed app; /R
+# reopens it. Plain /S (above) does not.
+$rel = $builds[1]
+Check ((Running $rel.Name).Count -eq 0) "Cornermark is closed before the update"
+$p = Start-Process -FilePath $rel.Setup -ArgumentList "/S", "/R" -Wait -PassThru
+Check ($p.ExitCode -eq 0) "Cornermark: setup /S /R exits 0"
+Check (WaitFor { (Running $rel.Name).Count -ge 1 } 90) "setup /R reopens Cornermark"
+Stop-Process -Name $rel.Name -Force -ErrorAction SilentlyContinue
 
 # Uninstall. NSIS copies the uninstaller to %TEMP% and returns at once: wait for the files to go.
 foreach ($b in $builds) {
