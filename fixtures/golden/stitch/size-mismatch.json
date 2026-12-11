@@ -1,0 +1,26 @@
+{
+  "frames": ["size-mismatch/frame-0.png", "size-mismatch/frame-1.png", "size-mismatch/frame-2.png"],
+  "image": "size-mismatch.png",
+  "lineCount": 400,
+  "lineCountAfterEachFrame": [300, 300, 400],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "sizeMismatch"
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    }
+  ]
+}

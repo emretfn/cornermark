@@ -1,0 +1,199 @@
+[
+  {
+    "blurSamples": 8,
+    "blurred": "frames/cursor-smooth-t1.000-blurred.png",
+    "camera": null,
+    "height": 360,
+    "image": "frames/cursor-smooth-t1.000.png",
+    "project": "cursor-smooth",
+    "source": "frames/inputs/cursor-smooth-source.png",
+    "t": 1.0,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/cursor-smooth-t2.500-blurred.png",
+    "camera": null,
+    "height": 360,
+    "image": "frames/cursor-smooth-t2.500.png",
+    "project": "cursor-smooth",
+    "source": "frames/inputs/cursor-smooth-source.png",
+    "t": 2.5,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/clips-trimmed-t0.000-blurred.png",
+    "camera": null,
+    "height": 360,
+    "image": "frames/clips-trimmed-t0.000.png",
+    "project": "clips-trimmed",
+    "source": "frames/inputs/clips-trimmed-source.png",
+    "t": 0.0,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/clips-trimmed-t1.200-blurred.png",
+    "camera": null,
+    "height": 360,
+    "image": "frames/clips-trimmed-t1.200.png",
+    "project": "clips-trimmed",
+    "source": "frames/inputs/clips-trimmed-source.png",
+    "t": 1.2,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/clips-trimmed-t3.100-blurred.png",
+    "camera": null,
+    "height": 360,
+    "image": "frames/clips-trimmed-t3.100.png",
+    "project": "clips-trimmed",
+    "source": "frames/inputs/clips-trimmed-source.png",
+    "t": 3.1,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/overlays-t0.500-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t0.500.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 0.5,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/overlays-t0.850-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t0.850.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 0.85,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/overlays-t1.600-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t1.600.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 1.6,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/overlays-t2.450-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t2.450.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 2.45,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/overlays-t3.200-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t3.200.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 3.2,
+    "width": 640
+  },
+  {
+    "blurSamples": 1,
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t3.750.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 3.75,
+    "width": 640
+  },
+  {
+    "blurSamples": 8,
+    "blurred": "frames/overlays-t5.000-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/overlays-t5.000.png",
+    "project": "overlays",
+    "source": "frames/inputs/overlays-source.png",
+    "t": 5.0,
+    "width": 640
+  },
+  {
+    "blurSamples": 16,
+    "blurred": "frames/full-features-t0.000-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/full-features-t0.000.png",
+    "project": "full-features",
+    "source": "frames/inputs/full-features-source.png",
+    "t": 0.0,
+    "width": 582
+  },
+  {
+    "blurSamples": 16,
+    "blurred": "frames/full-features-t0.300-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/full-features-t0.300.png",
+    "project": "full-features",
+    "source": "frames/inputs/full-features-source.png",
+    "t": 0.3,
+    "width": 582
+  },
+  {
+    "blurSamples": 16,
+    "blurred": "frames/full-features-t1.000-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/full-features-t1.000.png",
+    "project": "full-features",
+    "source": "frames/inputs/full-features-source.png",
+    "t": 1.0,
+    "width": 582
+  },
+  {
+    "blurSamples": 16,
+    "blurred": "frames/full-features-t1.500-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/full-features-t1.500.png",
+    "project": "full-features",
+    "source": "frames/inputs/full-features-source.png",
+    "t": 1.5,
+    "width": 582
+  },
+  {
+    "blurSamples": 16,
+    "blurred": "frames/full-features-t2.600-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/full-features-t2.600.png",
+    "project": "full-features",
+    "source": "frames/inputs/full-features-source.png",
+    "t": 2.6,
+    "width": 582
+  },
+  {
+    "blurSamples": 16,
+    "blurred": "frames/full-features-t2.900-blurred.png",
+    "camera": "frames/inputs/camera.png",
+    "height": 360,
+    "image": "frames/full-features-t2.900.png",
+    "project": "full-features",
+    "source": "frames/inputs/full-features-source.png",
+    "t": 2.9,
+    "width": 582
+  }
+]

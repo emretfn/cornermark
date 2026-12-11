@@ -1,0 +1,39 @@
+{
+  "annotations" : [
+    {
+      "id" : "00000000-0000-0000-0000-000000000001",
+      "kind" : {
+        "text" : {
+          "fontSize" : 22,
+          "origin" : [
+            20,
+            20
+          ],
+          "string" : "Cornermark 42 é ğ",
+          "style" : "pill"
+        }
+      },
+      "stroke" : {
+        "color" : {
+          "a" : 1,
+          "b" : 0.9,
+          "g" : 0.3,
+          "r" : 0.1
+        },
+        "width" : 4
+      }
+    }
+  ],
+  "base" : "detail",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    260,
+    170
+  ],
+  "pointScale" : 1
+}

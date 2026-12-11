@@ -15,3 +15,5 @@
 *.heic binary
 *.jpg binary
 *.jpeg binary
+*.wav binary
+*.caf binary
