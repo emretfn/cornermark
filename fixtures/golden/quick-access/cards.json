@@ -1,0 +1,5330 @@
+[
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 64.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 84.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": -8.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 100.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 28.0,
+          "y": 26.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 82.0,
+      "width": 120.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 120.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 84.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 124.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 12.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 120.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 48.0,
+          "y": 38.0
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 109.0,
+      "width": 160.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 160.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 98.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "close": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 153.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "copy": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 26.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 134.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      },
+      "pin": {
+        "frame": {
+          "height": 22.0,
+          "width": 22.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 12.0
+      },
+      "save": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 62.5,
+          "y": 40.5
+        },
+        "glyph": 14.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 189.0
+    },
+    "metrics": {
+      "action": 28.0,
+      "actionGlyph": 14.0,
+      "corner": 22.0,
+      "cornerGlyph": 12.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 189.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 99.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 148.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 11.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 143.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 55.0,
+          "y": 44.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 129.0,
+      "width": 190.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 190.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 114.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 178.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 26.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 158.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 70.0,
+          "y": 47.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 150.0,
+      "width": 220.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 220.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 133.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "close": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 217.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "copy": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 45.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 177.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      },
+      "pin": {
+        "frame": {
+          "height": 28.0,
+          "width": 28.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 14.0
+      },
+      "save": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 89.5,
+          "y": 60.0
+        },
+        "glyph": 16.0
+      }
+    },
+    "cardSize": {
+      "height": 176.0,
+      "width": 259.0
+    },
+    "metrics": {
+      "action": 36.0,
+      "actionGlyph": 16.0,
+      "corner": 28.0,
+      "cornerGlyph": 14.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 259.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 134.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 210.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 30.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 186.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 82.0,
+          "y": 56.5
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 177.0,
+      "width": 260.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 260.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 154.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 250.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 50.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 206.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 102.0,
+          "y": 70.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 204.0,
+      "width": 300.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 300.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": false,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 400.0,
+      "width": 640.0
+    },
+    "rightToLeft": true,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": false,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 120.0,
+      "width": 1600.0
+    },
+    "rightToLeft": true,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": false,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 900.0,
+      "width": 200.0
+    },
+    "rightToLeft": true,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": false,
+    "width": 420.0
+  },
+  {
+    "buttons": {
+      "annotate": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 214.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "close": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 370.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "copy": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 110.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "ocr": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 266.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      },
+      "pin": {
+        "frame": {
+          "height": 36.0,
+          "width": 36.0,
+          "x": 14.0,
+          "y": 14.0
+        },
+        "glyph": 16.0
+      },
+      "save": {
+        "frame": {
+          "height": 44.0,
+          "width": 44.0,
+          "x": 162.0,
+          "y": 111.0
+        },
+        "glyph": 20.0
+      }
+    },
+    "cardSize": {
+      "height": 286.0,
+      "width": 420.0
+    },
+    "metrics": {
+      "action": 44.0,
+      "actionGlyph": 20.0,
+      "corner": 36.0,
+      "cornerGlyph": 16.0
+    },
+    "picture": {
+      "height": 2.0,
+      "width": 3.0
+    },
+    "rightToLeft": true,
+    "width": 420.0
+  }
+]

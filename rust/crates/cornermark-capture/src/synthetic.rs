@@ -63,3 +63,63 @@ pub fn pattern(id: u32, frame: Rect, scale: f64) -> DisplaySnapshot {
     }
     DisplaySnapshot { geometry: DisplayGeometry { id, frame, scale }, image: Bitmap::new(w, h, px) }
 }
+
+/// A tall page whose every row is different noise (a 64-bit LCG seeded with `seed`), so any
+/// stretch of it says exactly where it is. Opaque.
+pub fn page(width: u32, height: u32, seed: u64) -> Bitmap {
+    let mut state = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+    let mut px = Vec::with_capacity(width as usize * height as usize * 4);
+    for _ in 0..width as usize * height as usize {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        let [r, g, b, ..] = (state >> 32).to_le_bytes();
+        px.extend_from_slice(&[r, g, b, 255]);
+    }
+    Bitmap::new(width, height, px)
+}
+
+/// A scrolling window the test owns, drawn into a fake display's picture: `page` shows through
+/// the window's `frame` (global points) and moves up `step` pixels with every fresh capture of
+/// the display, until its end is in view. Nothing real is scrolled or pictured.
+#[derive(Clone, Debug)]
+pub struct ScrollingWindow {
+    pub display: DisplaySnapshot,
+    pub frame: Rect,
+    /// As wide as the window in pixels and at least as tall.
+    pub page: Bitmap,
+    pub step: u32,
+}
+
+impl ScrollingWindow {
+    /// The window's `[x, y, width, height]` in the display's pixels.
+    pub fn pixels(&self) -> [u32; 4] {
+        crate::area::pixel_rect(&self.frame, &self.display).expect("the window is on its display")
+    }
+
+    /// How far the page has scrolled at fresh capture `call`.
+    pub fn offset(&self, call: usize) -> u32 {
+        let [_, _, _, h] = self.pixels();
+        (call as u32).saturating_mul(self.step).min(self.page.height() - h)
+    }
+
+    /// The display's picture at fresh capture `call`.
+    pub fn picture(&self, call: usize) -> Bitmap {
+        let [x, y, w, h] = self.pixels();
+        assert_eq!(w, self.page.width(), "the page fills the window's width");
+        let offset = self.offset(call) as usize;
+        let screen = &self.display.image;
+        let stride = screen.width() as usize * 4;
+        let mut px = screen.rgba().to_vec();
+        for row in 0..h as usize {
+            let src = (offset + row) * w as usize * 4;
+            let dst = (y as usize + row) * stride + x as usize * 4;
+            px[dst..dst + w as usize * 4].copy_from_slice(&self.page.rgba()[src..src + w as usize * 4]);
+        }
+        Bitmap::new(screen.width(), screen.height(), px)
+    }
+
+    /// Live frames for [`FakeScreenSource::with_live_frames`]: the window's display scrolls,
+    /// every other display stays as it is.
+    pub fn live(self) -> crate::LiveFrame {
+        Box::new(move |id, call| (id == self.display.geometry.id).then(|| self.picture(call)))
+    }
+}

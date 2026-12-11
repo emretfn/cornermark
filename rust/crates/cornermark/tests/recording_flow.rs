@@ -146,7 +146,15 @@ fn a_record_link_counts_down_records_the_area_and_the_control_bar_stops_it() {
     let phases = run.phases.lock().unwrap().clone();
     assert_eq!(
         phases,
-        [Phase::Starting, Phase::CountingDown(3), Phase::CountingDown(2), Phase::CountingDown(1), Phase::Recording, Phase::Stopping, Phase::Idle],
+        [
+            Phase::Starting,
+            Phase::CountingDown(3),
+            Phase::CountingDown(2),
+            Phase::CountingDown(1),
+            Phase::Recording,
+            Phase::Stopping,
+            Phase::Idle
+        ],
         "countdown from 3, then recording until the stop button"
     );
     let (info, numbers) = frames(&path);

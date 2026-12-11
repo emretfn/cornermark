@@ -9,7 +9,7 @@ use std::sync::Arc;
 use cornermark_core::geometry::Rect;
 use cornermark_platform::media::{self, BgraFrame, MediaError};
 use cornermark_record::synthetic::{self, DISPLAY_FRAME, Pacing, SyntheticFrameSource};
-use cornermark_record::{RecordingError, RecordingOptions, Recorder, RecordingReport, SystemEncoders};
+use cornermark_record::{Recorder, RecordingError, RecordingOptions, RecordingReport, SystemEncoders};
 
 fn options(fps: u32) -> RecordingOptions {
     RecordingOptions { fps, ..RecordingOptions::default() }

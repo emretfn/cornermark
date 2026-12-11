@@ -47,6 +47,8 @@ impl VideoEncoder for System {
 
 impl Encoders for SystemEncoders {
     fn open(&self, path: &Path, settings: &VideoSettings) -> Result<Box<dyn VideoEncoder>, RecordingError> {
-        Mp4Writer::create(path, settings).map(|w| Box::new(System(w)) as Box<dyn VideoEncoder>).map_err(|e| RecordingError::Writer(e.to_string()))
+        Mp4Writer::create(path, settings)
+            .map(|w| Box::new(System(w)) as Box<dyn VideoEncoder>)
+            .map_err(|e| RecordingError::Writer(e.to_string()))
     }
 }

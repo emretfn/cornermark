@@ -182,7 +182,9 @@ impl Services {
         let (frame_source, folder, permission): (MakeSource, PathBuf, Arc<dyn Fn() -> bool + Send + Sync>) = match isolated {
             Some(root) => (Arc::new(isolated_source), root.join("saved"), Arc::new(|| true)),
             None => (
-                Arc::new(|target, options| Ok(Box::new(ScreenFrameSource::new(source_target(target), options.clone())) as Box<dyn FrameSource>)),
+                Arc::new(|target, options| {
+                    Ok(Box::new(ScreenFrameSource::new(source_target(target), options.clone())) as Box<dyn FrameSource>)
+                }),
                 home.join("Desktop"),
                 Arc::new(cornermark_platform::screen_capture_allowed),
             ),
@@ -429,7 +431,8 @@ impl Inner {
     fn failed_to_start(&self, e: RecordingError) {
         eprintln!("cornermark: recording failed to start: {e}");
         self.reset();
-        let message = if e == RecordingError::PermissionDenied { tr("Screen recording is not allowed") } else { tr("Could not start recording") };
+        let message =
+            if e == RecordingError::PermissionDenied { tr("Screen recording is not allowed") } else { tr("Could not start recording") };
         (self.services.notice)(Hud::warning(&message));
     }
 
@@ -510,12 +513,21 @@ pub fn install(
     }
     let shell = app.handle();
     let features = recordings.clone();
-    app.handle().update(move |s, _| {
-        s.features = Box::new(crate::dispatch::ShellFeatures {
-            capture: capturer,
-            recording: Some(features),
-            ..crate::dispatch::ShellFeatures::new(shell)
-        })
+    // Adds to the features other installs put in place (capture, Quick Access) without replacing them.
+    app.handle().update(move |s, _| match s.features.shell_features() {
+        Some(f) => {
+            f.recording = Some(features);
+            if f.capture.is_none() {
+                f.capture = capturer;
+            }
+        }
+        None => {
+            s.features = Box::new(crate::dispatch::ShellFeatures {
+                capture: capturer,
+                recording: Some(features),
+                ..crate::dispatch::ShellFeatures::new(shell)
+            })
+        }
     });
     recordings
 }

@@ -107,6 +107,7 @@ pub struct IconButton {
     selection: Selection,
     selected: Option<bool>,
     glyph_size: Option<f32>,
+    side: Option<f32>,
     marks_selection: bool,
     mark_backdrop: Role,
     slashes_glyph: bool,
@@ -130,6 +131,7 @@ impl IconButton {
             selection: Selection::Accent,
             selected: None,
             glyph_size: None,
+            side: None,
             marks_selection: false,
             mark_backdrop: Role::BgWindow,
             slashes_glyph: false,
@@ -165,6 +167,13 @@ impl IconButton {
         self
     }
 
+    /// Replaces the size's side, for a button whose context sets its frame (the Quick Access card's
+    /// buttons grow with the card, up to 44 points).
+    pub fn side(mut self, points: f32) -> Self {
+        self.side = Some(points);
+        self
+    }
+
     /// While selected, a small check over the bottom trailing corner, ringed in `backdrop` (the
     /// colour behind the button), so a toggle that is on says it in shape as well as fill.
     pub fn marks_selection(mut self, backdrop: Role) -> Self {
@@ -193,7 +202,7 @@ impl IconButton {
         // A button over a screenshot is always dark.
         let t = if self.tone == IconTone::Overlay { t.dark() } else { t };
         let i = self.interaction;
-        let side = self.size.height();
+        let side = self.side.unwrap_or(self.size.height());
         let (tone, selection, selected) = (self.tone, self.selection, self.selected.unwrap_or(false));
         let look = move |s: InteractionState| look::icon_button(tone, selected, selection, s);
         let point = self.glyph_size.unwrap_or(if tone == IconTone::Overlay { size::ICON_SMALL } else { self.size.icon_size() });

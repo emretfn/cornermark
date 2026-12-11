@@ -36,15 +36,7 @@ pub struct Recorder {
 
 impl Recorder {
     pub fn new(source: Box<dyn FrameSource>, encoders: Arc<dyn Encoders>, output: &Path, bits_per_pixel: f64) -> Recorder {
-        Recorder {
-            source,
-            encoders,
-            output: output.to_path_buf(),
-            bits_per_pixel,
-            stage: None,
-            writer: Mutex::new(None),
-            format: None,
-        }
+        Recorder { source, encoders, output: output.to_path_buf(), bits_per_pixel, stage: None, writer: Mutex::new(None), format: None }
     }
 
     /// Runs every frame through `stage` before it is written.
@@ -85,8 +77,13 @@ impl Recorder {
             Some(f) => f,
             None => self.source.prepare()?,
         };
-        let writer =
-            Arc::new(RecordingWriter::create(self.encoders.as_ref(), &self.output, format, self.source.delivers_in_real_time(), self.bits_per_pixel)?);
+        let writer = Arc::new(RecordingWriter::create(
+            self.encoders.as_ref(),
+            &self.output,
+            format,
+            self.source.delivers_in_real_time(),
+            self.bits_per_pixel,
+        )?);
         self.format = Some(format);
         *self.writer.lock().unwrap_or_else(|e| e.into_inner()) = Some(writer.clone());
         let stage = self.stage.clone();

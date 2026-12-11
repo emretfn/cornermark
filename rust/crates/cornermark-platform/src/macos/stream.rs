@@ -81,7 +81,8 @@ fn display_filter(content: &SCShareableContent, display: u32, filter: &Filter) -
         let d = content.displays().iter().find(|d| d.displayID() == display).ok_or(ScreenError::NoDisplay)?;
         let apps: Vec<Retained<SCRunningApplication>> =
             content.applications().iter().filter(|a| filter.excluded_pids.contains(&a.processID())).collect();
-        let excepted: Vec<Retained<SCWindow>> = content.windows().iter().filter(|w| filter.excepted_windows.contains(&w.windowID())).collect();
+        let excepted: Vec<Retained<SCWindow>> =
+            content.windows().iter().filter(|w| filter.excepted_windows.contains(&w.windowID())).collect();
         Ok(SCContentFilter::initWithDisplay_excludingApplications_exceptingWindows(
             SCContentFilter::alloc(),
             &d,
@@ -182,7 +183,13 @@ unsafe impl Send for Stream {}
 unsafe impl Sync for Stream {}
 
 impl Stream {
-    pub fn start(target: StreamTarget, c: StreamConfig, filter: &Filter, on_frame: OnFrame, on_stop: OnStop) -> Result<Stream, ScreenError> {
+    pub fn start(
+        target: StreamTarget,
+        c: StreamConfig,
+        filter: &Filter,
+        on_frame: OnFrame,
+        on_stop: OnStop,
+    ) -> Result<Stream, ScreenError> {
         let content = shareable()?;
         // SAFETY: ScreenCaptureKit calls with objects it handed out and a fresh configuration.
         unsafe {

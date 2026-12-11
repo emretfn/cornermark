@@ -73,7 +73,13 @@ pub struct Stream(super::os::stream::Stream);
 
 impl Stream {
     /// Starts filming `target`. `filter` applies to a display target.
-    pub fn start(target: StreamTarget, config: StreamConfig, filter: &Filter, on_frame: OnFrame, on_stop: OnStop) -> Result<Stream, ScreenError> {
+    pub fn start(
+        target: StreamTarget,
+        config: StreamConfig,
+        filter: &Filter,
+        on_frame: OnFrame,
+        on_stop: OnStop,
+    ) -> Result<Stream, ScreenError> {
         super::os::stream::Stream::start(target, config, filter, on_frame, on_stop).map(Stream)
     }
 

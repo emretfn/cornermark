@@ -12,7 +12,10 @@ use std::time::Duration;
 use cornermark_core::geometry::Rect;
 use cornermark_design::{Role, Theme, glyph, radius, size, space, text as type_};
 use cornermark_l10n::{tr, tr_args};
-use rune::{AppHandle, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec, Tx};
+use rune::{
+    AppHandle, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec,
+    Tx,
+};
 
 use super::{Phase, Recordings, Status};
 
@@ -183,7 +186,9 @@ pub fn dim_view(s: &Dim, cx: &mut Cx<Dim>) -> El {
     }
     // The outline sits just outside the area, so the recorded pixels are never touched by it.
     for (out, width, role) in [(1.5, 3.0, Role::SelectionHalo), (0.5, 1.0, Role::SelectionStroke)] {
-        root = root.child(at([x - out - width / 2.0, y - out - width / 2.0, w + 2.0 * out + width, h + 2.0 * out + width]).border(width, t.c(role)));
+        root = root.child(
+            at([x - out - width / 2.0, y - out - width / 2.0, w + 2.0 * out + width, h + 2.0 * out + width]).border(width, t.c(role)),
+        );
     }
     root
 }
@@ -211,12 +216,7 @@ fn placement_for(area: &Rect) -> (DisplayTarget, Rect) {
 
 /// A global rect (y up) in `display`'s points from its top-left.
 fn local(rect: &Rect, display: &Rect) -> [f32; 4] {
-    [
-        (rect.min_x() - display.min_x()) as f32,
-        (display.max_y() - rect.max_y()) as f32,
-        rect.width() as f32,
-        rect.height() as f32,
-    ]
+    [(rect.min_x() - display.min_x()) as f32, (display.max_y() - rect.max_y()) as f32, rect.width() as f32, rect.height() as f32]
 }
 
 /// What every recording control shares: never part of a screenshot or a recording, Cornermark's
@@ -280,7 +280,10 @@ impl Controls {
             .get_or_insert_with(|| {
                 self.app.overlay(|| {
                     let spec = OverlaySpec::new("recording-dim", (800.0, 600.0), dim_view)
-                        .options(OverlayOptions { placement: Some(OverlayPlacement::FullScreen), ..options(DisplayTarget::Primary, OverlayInput::None) })
+                        .options(OverlayOptions {
+                            placement: Some(OverlayPlacement::FullScreen),
+                            ..options(DisplayTarget::Primary, OverlayInput::None)
+                        })
                         .srgb_blend(true);
                     (spec, Dim::default())
                 })
@@ -319,7 +322,12 @@ impl Controls {
                 let [lx, ly, w, h] = local(&area, &frame);
                 let c = COUNTDOWN_SIZE;
                 countdown.set_display(display.clone());
-                countdown.set_placement(Some(OverlayPlacement::Rect { x: lx + w / 2.0 - c / 2.0, y: ly + h / 2.0 - c / 2.0, width: c, height: c }));
+                countdown.set_placement(Some(OverlayPlacement::Rect {
+                    x: lx + w / 2.0 - c / 2.0,
+                    y: ly + h / 2.0 - c / 2.0,
+                    width: c,
+                    height: c,
+                }));
                 countdown.update(move |s, _| s.remaining = n);
                 countdown.show();
             }

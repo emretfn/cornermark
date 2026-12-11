@@ -26,6 +26,8 @@ pub enum Feature {
     WhatsNew,
     /// The Quick Access cards (C2).
     QuickAccess,
+    /// Pinning a picture to the screen (C7).
+    Pins,
     /// Opening an image in the editor (E1–E4).
     ImageEditor,
     /// Opening, importing or exporting a recording in the video editor (V1–V6).
@@ -49,6 +51,7 @@ impl Feature {
             Feature::Updates => "updates",
             Feature::WhatsNew => "what's new",
             Feature::QuickAccess => "quick access",
+            Feature::Pins => "pins",
             Feature::ImageEditor => "image editor",
             Feature::VideoEditor => "video editor",
             Feature::Recording => "recording",
@@ -128,6 +131,10 @@ pub trait Features {
     fn film_video_editor(&mut self, _folder: &Path, _scene: &str) -> Outcome {
         Later(Feature::RecordingTestWindow)
     }
+    /// The live app's features, so an install can add its own without dropping the others'.
+    fn shell_features(&mut self) -> Option<&mut ShellFeatures> {
+        None
+    }
 }
 
 /// Runs `action` on `features`.
@@ -165,6 +172,8 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
 pub struct ShellFeatures {
     pub shell: Option<rune::AppHandle<crate::Shell>>,
     pub capture: Option<crate::capture::Capturer>,
+    /// The Quick Access cards `quick_access::install` puts here (C2).
+    pub quick_access: Option<crate::quick_access::QuickAccess>,
     pub recording: Option<crate::recording::Recordings>,
 }
 
@@ -176,13 +185,20 @@ impl ShellFeatures {
 
 impl std::fmt::Debug for ShellFeatures {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ShellFeatures").field("shell", &self.shell.is_some()).field("capture", &self.capture.is_some())
+        f.debug_struct("ShellFeatures")
+            .field("shell", &self.shell.is_some())
+            .field("capture", &self.capture.is_some())
+            .field("quick_access", &self.quick_access.is_some())
             .field("recording", &self.recording.is_some())
             .finish()
     }
 }
 
 impl Features for ShellFeatures {
+    fn shell_features(&mut self) -> Option<&mut ShellFeatures> {
+        Some(self)
+    }
+
     fn is_recording(&self) -> bool {
         self.recording.as_ref().is_some_and(crate::recording::Recordings::is_recording)
     }
@@ -206,6 +222,18 @@ impl Features for ShellFeatures {
             Some(capturer) => capturer.begin(mode),
             None => Outcome::NotAvailableYet(Feature::Capture),
         }
+    }
+
+    fn restore_last_overlay(&mut self) -> Outcome {
+        let Some(cards) = &self.quick_access else { return Outcome::NotAvailableYet(Feature::QuickAccess) };
+        cards.restore_last_overlay();
+        Outcome::Done
+    }
+
+    fn hide_overlays(&mut self) -> Outcome {
+        let Some(cards) = &self.quick_access else { return Outcome::NotAvailableYet(Feature::QuickAccess) };
+        cards.toggle_hidden();
+        Outcome::Done
     }
 
     fn open_settings(&mut self) -> Outcome {

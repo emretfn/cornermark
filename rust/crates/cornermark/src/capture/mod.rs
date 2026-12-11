@@ -1,4 +1,5 @@
-//! Area capture (C1; Swift `CaptureController` + `AppCoordinator.beginCapture/handleCaptured`).
+//! Area, window and full-display capture (C1, C4; Swift `CaptureController` +
+//! `AppCoordinator.beginCapture/handleCaptured`).
 //!
 //! The capture shortcut or `cornermark://capture-area` reaches [`Capturer::begin`] through
 //! [`crate::dispatch::ShellFeatures`]. Screen Recording is read without asking; without it the
@@ -12,6 +13,7 @@
 
 pub mod output;
 pub mod overlay;
+pub mod scrolling;
 pub mod self_test;
 pub mod session;
 
@@ -20,7 +22,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use cornermark_capture::{CaptureFailure, DisplaySnapshot, FakeScreenSource, ScreenSource, SystemSource};
+use cornermark_capture::{CaptureFailure, DisplaySnapshot, FakeScreenSource, ScreenSource, SystemSource, WindowSnapshot};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_core::selection::{DisplayGeometry, Finish};
 use rune::{AppHandle, DisplayTarget, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec};
@@ -136,6 +138,8 @@ struct Inner {
     keys_on: Mutex<Option<u32>>,
     huds: Huds,
     last_selection: Mutex<Option<Rect>>,
+    scrolling: scrolling::Scrolling,
+    delivered: Mutex<Vec<Delivered>>,
     /// Starts a recording the recording overlay chose (R1).
     on_record: Mutex<Option<RecordHook>>,
     me: OnceLock<Weak<Inner>>,
@@ -147,6 +151,10 @@ pub type RecordHook = Arc<dyn Fn(RecordingTarget, RecordingStyle) + Send + Sync>
 /// How long the overlay takes to leave the screen, so a recording's first frames never show it
 /// (Swift `settleDelay`).
 const SETTLE: std::time::Duration = std::time::Duration::from_millis(120);
+
+/// Hears a capture after [`output::deliver`] handled it: the picture and what was done. Runs on
+/// the capture's worker thread.
+pub type Delivered = Arc<dyn Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync>;
 
 /// The overlay name of display `id`'s pane: headless scripts select a pane by it.
 pub fn pane_name(id: u32) -> &'static str {
@@ -176,6 +184,8 @@ impl Capturer {
             panes: Mutex::default(),
             keys_on: Mutex::default(),
             last_selection: Mutex::default(),
+            scrolling: scrolling::Scrolling::default(),
+            delivered: Mutex::default(),
             on_record: Mutex::default(),
             me: OnceLock::new(),
         });
@@ -183,16 +193,13 @@ impl Capturer {
         Capturer(inner)
     }
 
-    /// Where the recording overlay sends what it chose (the recording controller).
-    pub fn on_record(&self, hook: RecordHook) {
-        *self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()) = Some(hook);
-    }
-
-    /// Opens the overlay for `mode` (Swift `beginCapture`). Area, and with a recording controller
-    /// the recording overlay (R1); the other modes arrive with C3–C5 and report not available.
+    /// Starts a capture in `mode` (Swift `beginCapture`): area, window and scrolling captures open
+    /// the overlay, a full-display capture takes the display under the pointer at once. The other
+    /// modes arrive with C3 and R1 and report not available.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
+        // The recording overlay needs a recording controller to hand its choice to (R1).
         let recording = mode == CaptureMode::Recording && self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()).is_some();
-        if mode != CaptureMode::Area && !recording {
+        if !recording && !matches!(mode, CaptureMode::Area | CaptureMode::Window | CaptureMode::Fullscreen | CaptureMode::Scrolling) {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
         let inner = &self.0;
@@ -204,18 +211,40 @@ impl Capturer {
         let serial = inner.serial.fetch_add(1, Ordering::SeqCst) + 1;
         let me = self.0.clone();
         std::thread::spawn(move || {
-            let result = me.services.source.displays();
-            // The recording overlay also lets a window be picked (Swift `wantsWindows`).
-            let windows = if recording { me.services.source.windows().unwrap_or_default() } else { Vec::new() };
-            let app = me.app.clone();
-            app.update(move |_, _| match result {
-                Ok(displays) if !displays.is_empty() && recording => me.present_recording(serial, displays, windows),
-                Ok(displays) if !displays.is_empty() => me.present(serial, displays),
-                Ok(_) => me.failed(serial, CaptureFailure::NoDisplay),
-                Err(e) => me.failed(serial, e),
+            let source = me.services.source.clone();
+            let result = source.displays().and_then(|displays| {
+                // Swift asks for the windows only when the overlay picks one, and fails without them.
+                let windows = match mode {
+                    CaptureMode::Window => source.windows()?,
+                    // The recording overlay can also pick a window; without the list it still records areas.
+                    CaptureMode::Recording => source.windows().unwrap_or_default(),
+                    _ => Vec::new(),
+                };
+                Ok((displays, windows))
             });
+            match result {
+                Ok((displays, _)) if mode == CaptureMode::Fullscreen => {
+                    if me.serial.load(Ordering::SeqCst) == serial {
+                        let pointer = (me.services.pointer)().unwrap_or(Point::new(0.0, 0.0));
+                        me.deliver(serial, session::fullscreen(&displays, pointer));
+                    }
+                }
+                result => {
+                    let app = me.app.clone();
+                    app.update(move |_, _| match result {
+                        Ok((displays, windows)) if !displays.is_empty() => me.present(serial, displays, windows, mode),
+                        Ok(_) => me.failed(serial, CaptureFailure::NoDisplay),
+                        Err(e) => me.failed(serial, e),
+                    });
+                }
+            }
         });
         Dispatched::Done
+    }
+
+    /// Where the recording overlay sends what it chose (the recording controller).
+    pub fn on_record(&self, hook: RecordHook) {
+        *self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()) = Some(hook);
     }
 
     /// Closes an open overlay as Escape would.
@@ -238,6 +267,17 @@ impl Capturer {
         self.0.huds.last()
     }
 
+    /// Calls `f` after each capture is delivered, in the order added: the Quick Access card (C2),
+    /// and later the history entry (C8) and the editor (E1).
+    pub fn on_delivered(&self, f: impl Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync + 'static) {
+        self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::new(f));
+    }
+
+    /// The app's HUD, shared with whatever else confirms things.
+    pub fn huds(&self) -> Huds {
+        self.0.huds.clone()
+    }
+
     /// The overlay windows' numbers (macOS `CGWindowID`s), for filters that must leave them out.
     pub fn overlay_window_numbers(&self) -> Vec<u32> {
         self.0.panes.lock().unwrap_or_else(|e| e.into_inner()).values().filter_map(OverlayHandle::window_number).collect()
@@ -254,6 +294,7 @@ impl Inner {
         self.serial.fetch_add(1, Ordering::SeqCst);
         self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
         self.hide_panes();
+        self.stop_scrolling();
     }
 
     fn hide_panes(&self) {
@@ -276,33 +317,27 @@ impl Inner {
         }
     }
 
-    fn cursor(&self, displays: &[DisplaySnapshot]) -> Point {
-        (self.services.pointer)().unwrap_or_else(|| {
-            let f = &displays[0].geometry.frame;
-            Point::new(f.mid_x(), f.mid_y())
-        })
-    }
-
-    /// The recording overlay (R1): adjustable, Record intent, the last area remembered.
-    fn present_recording(&self, serial: u64, displays: Vec<DisplaySnapshot>, windows: Vec<cornermark_core::selection::WindowSnapshot>) {
-        let remembered = *self.last_selection.lock().unwrap_or_else(|e| e.into_inner());
-        let session = Session::recording(displays.clone(), windows, self.cursor(&displays), remembered);
-        self.show(serial, displays, session);
-    }
-
     /// Shows the frozen displays with the selection chrome (Swift `present`). UI thread.
-    fn present(&self, serial: u64, displays: Vec<DisplaySnapshot>) {
-        let session = Session::area(displays.clone(), self.cursor(&displays));
-        self.show(serial, displays, session);
-    }
-
-    fn show(&self, serial: u64, displays: Vec<DisplaySnapshot>, session: Session) {
+    fn present(&self, serial: u64, displays: Vec<DisplaySnapshot>, windows: Vec<WindowSnapshot>, mode: CaptureMode) {
         if self.serial.load(Ordering::SeqCst) != serial {
             return;
         }
-        let cursor = self.cursor(&displays);
+        let cursor = (self.services.pointer)().unwrap_or_else(|| {
+            let f = &displays[0].geometry.frame;
+            Point::new(f.mid_x(), f.mid_y())
+        });
         let key_display = displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
-        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
+        let session = match mode {
+            CaptureMode::Window => Session::window(displays.clone(), windows, cursor),
+            CaptureMode::Scrolling => Session::scrolling(displays.clone(), cursor),
+            CaptureMode::Recording => {
+                let remembered = *self.last_selection.lock().unwrap_or_else(|e| e.into_inner());
+                Session::recording(displays.clone(), windows, cursor, remembered)
+            }
+            _ => Session::area(displays.clone(), cursor),
+        };
+        let shadow = lock(&self.settings).value().window_shadow;
+        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(session.with_source(self.services.source.clone(), shadow));
         let shown: Vec<u32> = displays.iter().map(|d| d.geometry.id).collect();
         for display in displays {
             let pane = self.pane(&display.geometry);
@@ -375,6 +410,7 @@ impl Inner {
     fn heard(&self, notice: Notice) {
         match notice {
             Notice::Changed(from) => {
+                self.start_scrolling_if_picked();
                 for (id, pane) in self.panes.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                     if *id != from {
                         pane.update(|p, _| p.revision += 1);
@@ -399,6 +435,7 @@ impl Inner {
         let session = self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
         let serial = self.serial.fetch_add(1, Ordering::SeqCst) + 1;
         self.hide_panes();
+        let page = self.stop_scrolling();
         let Some(mut session) = session else { return };
         let me = self.me();
         if let Finish::Record(target, style) = &finish {
@@ -418,22 +455,31 @@ impl Inner {
             return;
         }
         std::thread::spawn(move || {
-            let outcome = session.resolve(&finish);
+            let outcome = if finish == Finish::Scrolled { scrolling::outcome(page) } else { session.resolve(&finish) };
             if let Some(rect) = session.last_selection() {
                 *me.last_selection.lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
             }
-            match outcome {
-                Outcome::Captured(shot) => {
-                    let settings = lock(&me.settings).value().clone();
-                    let done = output::deliver(&shot.image, &settings, me.services.outputs.as_ref());
-                    if let Some(hud) = done.hud {
-                        me.huds.show(hud);
-                    }
-                }
-                Outcome::Cancelled => {}
-                Outcome::Failed(failure) => me.failed(serial, failure),
-            }
+            me.deliver(serial, outcome);
         });
+    }
+
+    /// Copies and saves a capture as the settings say, or reports why there is none. Any thread.
+    fn deliver(&self, serial: u64, outcome: Outcome) {
+        match outcome {
+            Outcome::Captured(shot) => {
+                let settings = lock(&self.settings).value().clone();
+                let done = output::deliver(&shot.image, &settings, self.services.outputs.as_ref());
+                if let Some(hud) = done.hud.clone() {
+                    self.huds.show(hud);
+                }
+                let listeners = self.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                for listener in listeners {
+                    listener(&shot, &done);
+                }
+            }
+            Outcome::Cancelled => {}
+            Outcome::Failed(failure) => self.failed(serial, failure),
+        }
     }
 }
 
@@ -446,7 +492,7 @@ fn recording_style(style: cornermark_core::selection::RecordingStyle) -> Recordi
     }
 }
 
-/// Adds area capture to `app`: links and shortcuts that capture now reach it.
+/// Adds capture to `app`: links and shortcuts that capture now reach it.
 pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, services: Services) -> Capturer {
     let capturer = Capturer::new(app.handle(), settings, services);
     let features = capturer.clone();

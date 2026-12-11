@@ -77,12 +77,7 @@ pub fn source_rect(area: &Rect, display_frame: &Rect) -> Option<Rect> {
     if clipped.is_null() || clipped.width() < 1.0 || clipped.height() < 1.0 {
         return None;
     }
-    Some(Rect::new(
-        clipped.min_x() - display_frame.min_x(),
-        display_frame.max_y() - clipped.max_y(),
-        clipped.width(),
-        clipped.height(),
-    ))
+    Some(Rect::new(clipped.min_x() - display_frame.min_x(), display_frame.max_y() - clipped.max_y(), clipped.width(), clipped.height()))
 }
 
 /// Where a display-local rect (top-left origin) lies in global points (y up).

@@ -15,6 +15,7 @@ mod links;
 pub mod menu;
 mod panel;
 pub mod permission;
+pub mod quick_access;
 pub mod recording;
 pub mod settings;
 pub mod tray;
@@ -155,19 +156,20 @@ pub fn run() {
     whats_new::live::install(&mut app, window_service);
     panel::install(&mut app);
     permission::install(&mut app);
+    let capture_services = capture::Services::live(std::sync::Arc::new(|| {
+        permission::open();
+    }));
+    let card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let store_for_recording = store_for_capture.clone();
-    let capturer = capture::install(
-        &mut app,
-        store_for_capture,
-        capture::Services::live(std::sync::Arc::new(|| {
-            permission::open();
-        })),
-    );
+    quick_access::install(&mut app, store_for_capture, &capturer, card_services);
     let huds = hud::Huds::new(app.handle());
-    let recording_services =
-        recording::Services::live(std::sync::Arc::new(|| {
+    let recording_services = recording::Services::live(
+        std::sync::Arc::new(|| {
             permission::open();
-        }), std::sync::Arc::new(move |h| huds.show(h)));
+        }),
+        std::sync::Arc::new(move |h| huds.show(h)),
+    );
     recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {

@@ -5,8 +5,8 @@
 //! the countdown and every other Cornermark window never appear in the video. The plan is looked at
 //! again every second while it can go stale (Notification Center may have had no window yet).
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -24,7 +24,10 @@ use crate::source::{FailureSink, FrameSink, FrameSource, Link, VideoFrame};
 pub enum RecordingTarget {
     Window(u32),
     /// `None` display: the one holding most of the area, else the main display. `None` area: all of it.
-    Display { display: Option<u32>, area: Option<Rect> },
+    Display {
+        display: Option<u32>,
+        area: Option<Rect>,
+    },
 }
 
 fn map(e: ScreenError) -> RecordingError {
@@ -59,7 +62,10 @@ pub fn pick_display(displays: &[screen::Display], id: Option<u32>, area: Option<
 }
 
 fn plan_filter(plan: &Plan) -> Filter {
-    Filter { excluded_pids: plan.excluded_apps.iter().copied().collect(), excepted_windows: plan.excepted_windows.iter().copied().collect() }
+    Filter {
+        excluded_pids: plan.excluded_apps.iter().copied().collect(),
+        excepted_windows: plan.excepted_windows.iter().copied().collect(),
+    }
 }
 
 fn snapshot() -> Option<(Vec<App>, Vec<Window>)> {

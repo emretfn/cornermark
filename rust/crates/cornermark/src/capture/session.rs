@@ -1,15 +1,28 @@
 //! One open overlay, without windows (Swift `CaptureSession` + `CaptureController.resolve` for
-//! the flows C1 opens): every input goes through the selection machine, and how the machine
+//! the area and window flows): every input goes through the selection machine, and how the machine
 //! ends becomes a picture cut from the displays as they were when the overlay opened.
 
-use cornermark_capture::{Bitmap, CaptureFailure, DisplaySnapshot, area};
+use std::sync::Arc;
+
+use cornermark_capture::{Bitmap, CaptureFailure, DisplaySnapshot, ScreenSource, WindowCaptureOptions, WindowSnapshot, area};
 use cornermark_core::document::CaptureKind;
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_core::selection::{
-    DisplayGeometry, Finish, Flow, Input, Intent, MachineConfig, OverlayState, SelectionMachine, SelectionSpace, Target, WindowSnapshot,
+    DisplayGeometry, Finish, Flow, Input, Intent, MachineConfig, OverlayState, ScrollArea, SelectionMachine, SelectionSpace, Target,
 };
 
 use crate::url_action::RecordingTarget;
+
+/// A full-display capture (Swift `.fullscreen`, which opens no overlay): the display under the
+/// pointer as it is now, else the first display.
+pub fn fullscreen(displays: &[DisplaySnapshot], pointer: Point) -> Outcome {
+    match displays.iter().find(|d| d.geometry.frame.contains(pointer)).or(displays.first()) {
+        Some(d) => {
+            Outcome::Captured(CaptureOutput { image: d.image.clone(), kind: CaptureKind::Fullscreen, point_scale: d.geometry.scale })
+        }
+        None => Outcome::Failed(CaptureFailure::NoDisplay),
+    }
+}
 
 /// A finished capture (Swift `CaptureOutput`).
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +46,10 @@ pub struct Session {
     frozen: Vec<DisplaySnapshot>,
     ended: bool,
     last_selection: Option<Rect>,
+    /// Pictures a picked window; without one, window targets fail.
+    source: Option<Arc<dyn ScreenSource>>,
+    /// The "Include window shadow" setting; Option at the click flips it.
+    window_shadow: bool,
 }
 
 impl std::fmt::Debug for Session {
@@ -46,9 +63,45 @@ impl Session {
     /// drag captures. `cursor` is the pointer in global points.
     pub fn area(displays: Vec<DisplaySnapshot>, cursor: Point) -> Session {
         let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
-        let mut machine = SelectionMachine::new(MachineConfig::new(Flow::Immediate, geometry));
+        Session::start(MachineConfig::new(Flow::Immediate, geometry), displays, cursor)
+    }
+
+    /// A window capture (Swift `.window` → `present(flow: .window)`): the window under the pointer
+    /// is highlighted, and pressing on it captures it. `windows` front to back.
+    pub fn window(displays: Vec<DisplaySnapshot>, windows: Vec<WindowSnapshot>, cursor: Point) -> Session {
+        let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
+        let config = MachineConfig { windows, ..MachineConfig::new(Flow::Window, geometry) };
+        Session::start(config, displays, cursor)
+    }
+
+    fn start(config: MachineConfig, displays: Vec<DisplaySnapshot>, cursor: Point) -> Session {
+        let mut machine = SelectionMachine::new(config);
         machine.send(Input::Begin { cursor });
-        Session { machine, frozen: displays, ended: false, last_selection: None }
+        Session { machine, frozen: displays, ended: false, last_selection: None, source: None, window_shadow: true }
+    }
+
+    /// Where a picked window is pictured from, and whether its shadow is included by default.
+    pub fn with_source(mut self, source: Arc<dyn ScreenSource>, window_shadow: bool) -> Session {
+        self.source = Some(source);
+        self.window_shadow = window_shadow;
+        self
+    }
+
+    /// A scrolling capture over `displays` (Swift `.scrolling` → `present(flow: .immediate,
+    /// intent: .scrolling)`): releasing a drag starts polling the area under it.
+    pub fn scrolling(displays: Vec<DisplaySnapshot>, cursor: Point) -> Session {
+        let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
+        let mut config = MachineConfig::new(Flow::Immediate, geometry);
+        config.intent = Intent::Scrolling;
+        Session::start(config, displays, cursor)
+    }
+
+    /// The area a scrolling capture polls, once the machine scrolls.
+    pub fn scroll_area(&self) -> Option<&ScrollArea> {
+        match &self.machine.state {
+            OverlayState::ScrollingCapture(area, _) => Some(area),
+            _ => None,
+        }
     }
 
     /// The recording overlay over `displays` (Swift `.recording` → `present(flow: .adjustable,
@@ -60,9 +113,7 @@ impl Session {
         config.intent = Intent::Record;
         config.windows = windows;
         config.remembered = remembered;
-        let mut machine = SelectionMachine::new(config);
-        machine.send(Input::Begin { cursor });
-        Session { machine, frozen: displays, ended: false, last_selection: None }
+        Session::start(config, displays, cursor)
     }
 
     /// What a finished recording overlay films (Swift `resolveRecording`): an area on the display
@@ -121,8 +172,9 @@ impl Session {
         self.last_selection
     }
 
-    /// Turns how the session ended into its outcome, from the frozen displays (Swift `resolve`
-    /// without a fresh capture: the timer (C3) and window captures (C4) take theirs from the source).
+    /// Turns how the session ended into its outcome (Swift `resolve`): areas and displays from the
+    /// frozen pictures, a window by itself from the source. Blocks on the source; call it off the
+    /// UI thread.
     pub fn resolve(&mut self, finish: &Finish) -> Outcome {
         match finish {
             Finish::Cancelled | Finish::Scrolled => Outcome::Cancelled,
@@ -142,9 +194,20 @@ impl Session {
                 Some(d) => Outcome::Captured(CaptureOutput { image: d.image.clone(), kind: *kind, point_scale: d.geometry.scale }),
                 None => Outcome::Failed(CaptureFailure::NoDisplay),
             },
-            Finish::Capture(Target::Window(..), _) | Finish::Record(..) => {
-                Outcome::Failed(CaptureFailure::Other("Window captures and recordings are not available yet".into()))
+            Finish::Capture(Target::Window(window, toggle_shadow), _) => {
+                let Some(source) = &self.source else { return Outcome::Failed(CaptureFailure::Other("No screen source".into())) };
+                let options = WindowCaptureOptions { include_shadow: self.window_shadow != *toggle_shadow };
+                match source.window_image(window, options) {
+                    Ok(image) => {
+                        let mid = Point::new(window.frame.mid_x(), window.frame.mid_y());
+                        let on = self.frozen.iter().find(|d| d.geometry.frame.contains(mid)).or(self.frozen.first());
+                        let point_scale = on.map_or(1.0, |d| d.geometry.scale);
+                        Outcome::Captured(CaptureOutput { image, kind: CaptureKind::Window, point_scale })
+                    }
+                    Err(failure) => Outcome::Failed(failure),
+                }
             }
+            Finish::Record(..) => Outcome::Failed(CaptureFailure::Other("Recordings are not available yet".into())),
         }
     }
 

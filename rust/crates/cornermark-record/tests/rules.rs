@@ -17,8 +17,16 @@ fn an_area_becomes_display_local_points_with_a_top_left_origin() {
     let main = Rect::new(0.0, 0.0, 1440.0, 900.0);
     assert_eq!(source_rect(&Rect::new(100.0, 50.0, 200.0, 100.0), &main), Some(Rect::new(100.0, 750.0, 200.0, 100.0)));
     let right = Rect::new(1440.0, -100.0, 1920.0, 1080.0);
-    assert_eq!(source_rect(&Rect::new(1500.0, 900.0, 100.0, 200.0), &right), Some(Rect::new(60.0, 0.0, 100.0, 80.0)), "clipped at its top edge");
-    assert_eq!(source_rect(&Rect::new(-50.0, -50.0, 100.0, 100.0), &main), Some(Rect::new(0.0, 850.0, 50.0, 50.0)), "clipped to the display");
+    assert_eq!(
+        source_rect(&Rect::new(1500.0, 900.0, 100.0, 200.0), &right),
+        Some(Rect::new(60.0, 0.0, 100.0, 80.0)),
+        "clipped at its top edge"
+    );
+    assert_eq!(
+        source_rect(&Rect::new(-50.0, -50.0, 100.0, 100.0), &main),
+        Some(Rect::new(0.0, 850.0, 50.0, 50.0)),
+        "clipped to the display"
+    );
     assert_eq!(source_rect(&Rect::new(3000.0, 0.0, 10.0, 10.0), &main), None, "off the display");
 }
 
@@ -36,8 +44,16 @@ fn the_settings_decide_the_frame_size() {
     assert_eq!(size(area, 2.0, RecordingOptions { density: PixelDensity::Standard, ..o() }), "1920x1080@60");
     let full_hd = Some((1920.0, 1080.0));
     assert_eq!(size(area, 2.0, RecordingOptions { limit: full_hd, ..o() }), "1920x1080@60", "a 1080p limit scales 4K down");
-    assert_eq!(size(Rect::new(0.0, 0.0, 1000.0, 2000.0), 2.0, RecordingOptions { limit: full_hd, ..o() }), "960x1920@60", "portrait fits the box turned");
-    assert_eq!(size(Rect::new(0.0, 0.0, 300.0, 200.0), 2.0, RecordingOptions { limit: Some((1280.0, 720.0)), ..o() }), "600x400@60", "never up");
+    assert_eq!(
+        size(Rect::new(0.0, 0.0, 1000.0, 2000.0), 2.0, RecordingOptions { limit: full_hd, ..o() }),
+        "960x1920@60",
+        "portrait fits the box turned"
+    );
+    assert_eq!(
+        size(Rect::new(0.0, 0.0, 300.0, 200.0), 2.0, RecordingOptions { limit: Some((1280.0, 720.0)), ..o() }),
+        "600x400@60",
+        "never up"
+    );
     assert_eq!(size(area, 1.0, RecordingOptions { fps: 30, limit: Some((3840.0, 2160.0)), ..o() }), "1920x1080@30");
     assert_eq!(FrameFormat::new(301, 151, 30), FrameFormat { width: 300, height: 150, fps: 30 }, "odd sides round down to even");
 }

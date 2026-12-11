@@ -22,7 +22,11 @@ fn only_a_running_recording_is_stopped_in_the_danger_colour() {
     let phases = [Phase::Idle, Phase::Starting, Phase::CountingDown(2), Phase::Recording, Phase::Stopping];
     assert_eq!(phases.into_iter().filter(|p| BarLook::of(*p).stop_is_danger).collect::<Vec<_>>(), [Phase::Recording]);
     let countdown = BarLook::of(Phase::CountingDown(2));
-    assert_eq!((countdown.stop_title(), countdown.stop_symbol), ("Cancel".to_string(), "xmark.circle"), "a countdown turns stop into cancel");
+    assert_eq!(
+        (countdown.stop_title(), countdown.stop_symbol),
+        ("Cancel".to_string(), "xmark.circle"),
+        "a countdown turns stop into cancel"
+    );
     assert!(!BarLook::of(Phase::Stopping).can_stop && !BarLook::of(Phase::Idle).can_stop, "saving cannot be stopped");
     assert_eq!(BarLook::of(Phase::Recording).stop_title(), "Stop");
 }

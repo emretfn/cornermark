@@ -68,7 +68,8 @@ pub fn run(report: PathBuf) {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(1200));
             let (number, exclusion) = (bar.window_number(), bar.capture_exclusion());
-            let verdict = std::panic::catch_unwind(move || check(number, exclusion)).unwrap_or_else(|_| "FAIL: the check panicked\n".to_owned());
+            let verdict =
+                std::panic::catch_unwind(move || check(number, exclusion)).unwrap_or_else(|_| "FAIL: the check panicked\n".to_owned());
             let _ = std::fs::write(&report, &verdict);
             eprintln!("{}", verdict.trim_end());
             handle.quit();
@@ -159,14 +160,16 @@ fn check(bar_number: Option<u32>, exclusion: OverlaySupport) -> String {
             }
         }
         if let Some(cpu) = cpu {
-            lines.push(format!("INFO recording CPU: {cpu:.1}% of one core for this process while a {}x{} window was recorded", own.frame[2], own.frame[3]));
+            lines.push(format!(
+                "INFO recording CPU: {cpu:.1}% of one core for this process while a {}x{} window was recorded",
+                own.frame[2], own.frame[3]
+            ));
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
     match bar_number {
-        Some(n) if windows.iter().any(|w| w.id == n && w.own) => {
-            lines.push(format!("PASS exclusion: the control bar's window {n} belongs to this app, which every display recording leaves out"))
-        }
+        Some(n) if windows.iter().any(|w| w.id == n && w.own) => lines
+            .push(format!("PASS exclusion: the control bar's window {n} belongs to this app, which every display recording leaves out")),
         _ => {
             ok = false;
             lines.push("FAIL exclusion: the control bar is not listed as this app's own window".into());
