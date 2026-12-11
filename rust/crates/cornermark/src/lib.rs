@@ -4,12 +4,14 @@
 //! launch has (the single-instance claim, the tray icon and its menu panel) and runs it.
 
 pub mod actions;
+pub mod dispatch;
 pub mod identity;
 pub mod language;
 mod links;
 pub mod menu;
 mod panel;
 pub mod tray;
+pub mod url_action;
 mod view;
 
 use rune::{App, AppSpec, Tray, Tx};
@@ -20,9 +22,13 @@ use crate::menu::model::{PanelInputs, PanelItem};
 /// The app's state.
 #[derive(Debug, Default)]
 pub struct Shell {
-    /// The last link on the app's scheme the system opened with it. URL actions dispatch from
-    /// here in milestone 2; until then the app only records it.
+    /// The last link on the app's scheme the system opened with it.
     pub last_link: Option<String>,
+    /// What became of that link when it did not run: "Not available yet: capture" for a feature
+    /// not ported yet, "Ignored: …" with the parse error. `None` when it ran.
+    pub last_link_report: Option<String>,
+    /// The features links and actions reach ([`dispatch::Features`]).
+    pub features: Box<dyn dispatch::Features>,
     /// [`cornermark_l10n::revision`] the view last saw; a language change bumps it, which
     /// re-renders the window in place.
     pub language_revision: u64,
@@ -38,6 +44,12 @@ impl Shell {
     /// they arrive; until then it is the defaults.
     pub fn panel_inputs(&self) -> PanelInputs {
         PanelInputs::default()
+    }
+
+    /// The Settings timer that `cornermark://timer` without `seconds` uses. Settings (S2) fills
+    /// it in; until then it is Swift's default.
+    pub fn timer_seconds(&self) -> i64 {
+        5
     }
 
     /// Runs a panel item (Swift `AppCoordinator.perform(menu:)`).
@@ -58,6 +70,18 @@ pub fn app() -> App<Shell> {
     let app = App::new(spec).windowless().accessory().on_open_url(links::on_open_url);
     language::follow(app.handle());
     app
+}
+
+impl Default for Box<dyn dispatch::Features> {
+    fn default() -> Self {
+        Box::new(dispatch::ShellFeatures)
+    }
+}
+
+impl std::fmt::Debug for dyn dispatch::Features {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Features")
+    }
 }
 
 fn shell() -> Shell {
