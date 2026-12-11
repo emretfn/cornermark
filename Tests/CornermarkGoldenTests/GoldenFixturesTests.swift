@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 import CornermarkGolden
 
@@ -83,5 +84,49 @@ final class GoldenFixturesTests: XCTestCase {
         let shiftSteps = try XCTUnwrap(shift["steps"] as? [[String: Any]])
         XCTAssertEqual(shiftSteps[2]["liveRect"] as? NSDictionary, ["x": 100, "y": 100, "width": 200, "height": 200] as NSDictionary)
         XCTAssertEqual(shiftSteps[3]["liveRect"] as? NSDictionary, ["x": 100, "y": 100, "width": 200, "height": 60] as NSDictionary)
+    }
+
+    func testRenderedDocumentsMatchTheRendererTests() throws {
+        let files = try Golden.generate(.render)
+        let shadow = try PNG(XCTUnwrap(files["render/background-solid-shadow.png"]))
+        XCTAssertEqual(shadow.size, [228, 228])
+        XCTAssertEqual(shadow[114, 114].r, 128, accuracy: 2)
+        XCTAssertGreaterThan(shadow[2, 2].r, 250)
+        XCTAssertLessThan(shadow[114, 172].r, shadow[114, 56].r - 15, "shadow falls below the content")
+        XCTAssertNotNil(files["render/background-solid-shadow.document.json"])
+        XCTAssertNotNil(files["render/inputs/gray-100.png"])
+        XCTAssertTrue(files.keys.contains { $0.hasPrefix("render/annotation-pixelate") })
+    }
+
+    func testAreaCapturesComposeAcrossDisplays() throws {
+        let files = try Golden.generate(.capture)
+        let both = try XCTUnwrap(try json(files, "capture/areas.json") as? [[String: Any]])
+        let across = try XCTUnwrap(both.first { $0["name"] as? String == "across-displays" })
+        XCTAssertEqual(across["pointScale"] as? Double, 2, "the sharper display sets the scale")
+        let png = try PNG(XCTUnwrap(files["capture/across-displays.png"]))
+        XCTAssertEqual(png.size, [400, 200])
+    }
+}
+
+/// A decoded PNG with its pixels in RGBA8, top row first.
+struct PNG {
+    let width: Int, height: Int
+    let bytes: [UInt8]
+    var size: [Int] { [width, height] }
+
+    init(_ data: Data) throws {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        width = image.width; height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let ctx = try XCTUnwrap(CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        self.bytes = bytes
+    }
+
+    subscript(x: Int, y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
+        let i = (y * width + x) * 4
+        return (Double(bytes[i]), Double(bytes[i + 1]), Double(bytes[i + 2]), Double(bytes[i + 3]))
     }
 }
