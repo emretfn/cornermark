@@ -43,6 +43,27 @@ fn verifies(data: &[u8], signature: &str, public: &str) -> bool {
     minisign::verify(&pk, &sig, std::io::Cursor::new(data), true, false, false).is_ok()
 }
 
+fn verify_cmd(file: &Path, public: &str) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_cornermark-update-manifest"))
+        .env("CORNERMARK_UPDATER_PUBKEY", public)
+        .arg("verify")
+        .arg(file)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn ci_can_prove_the_secret_key_and_the_app_s_public_key_belong_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = assets(dir.path());
+    let key = common::key();
+    assert!(tool(dir.path(), Some((&key.secret, &key.password)), &files).status.success());
+    let tarball = dir.path().join("Cornermark.app.tar.gz");
+    assert!(verify_cmd(&tarball, &key.public).status.success());
+    let out = verify_cmd(&tarball, &common::other_key().public);
+    assert!(!out.status.success(), "another public key must not verify");
+}
+
 #[test]
 fn the_release_tool_signs_every_asset_with_the_key_from_the_ci_secret_and_writes_the_manifest() {
     let dir = tempfile::tempdir().unwrap();

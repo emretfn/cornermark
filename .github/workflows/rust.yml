@@ -59,6 +59,48 @@ jobs:
         run: |
           scripts/bundle.sh --ad-hoc
           scripts/check-bundle.sh "target/bundle/Cornermark Dev.app"
+      # M3: the updater's minisign key. The release job (M4) signs with the secret; the app is built
+      # with the public key (repository variable). This proves the two belong together, once the
+      # maintainer has set them (port notes, "Maintainer setup"); until then it says so and passes.
+      - name: Updater key (secret) matches the app's public key
+        env:
+          CORNERMARK_UPDATER_KEY: ${{ secrets.CORNERMARK_UPDATER_KEY }}
+          CORNERMARK_UPDATER_KEY_PASSWORD: ${{ secrets.CORNERMARK_UPDATER_KEY_PASSWORD }}
+          CORNERMARK_UPDATER_PUBKEY: ${{ vars.CORNERMARK_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$CORNERMARK_UPDATER_KEY" ] || [ -z "$CORNERMARK_UPDATER_PUBKEY" ]; then
+            echo "skip: CORNERMARK_UPDATER_KEY (secret) or CORNERMARK_UPDATER_PUBKEY (variable) is not set"
+            exit 0
+          fi
+          dir="$RUNNER_TEMP/updater-key"
+          mkdir -p "$dir"
+          echo "probe" > "$dir/Cornermark.app.tar.gz"
+          cargo run --locked -q -p cornermark-updater --bin cornermark-update-manifest -- \
+            --version 0.0.0 --base-url https://example.invalid --out "$dir/latest.json" "$dir/Cornermark.app.tar.gz"
+          cargo run --locked -q -p cornermark-updater --bin cornermark-update-manifest -- verify "$dir/Cornermark.app.tar.gz"
+
+  # M3: the last Swift release installs the first Rust release. The Swift updater's own code runs
+  # against a fake release on 127.0.0.1 and installs the universal Rust app (in Cornermark.dmg)
+  # over a Swift release app in a scratch folder; both are signed with a scratch certificate in a
+  # temporary keychain, as the real releases share one certificate.
+  swift-update:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml) with the Intel target
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: macos-universal
+          cache-on-failure: true
+      - name: The Swift updater installs the Rust app
+        run: scripts/check-swift-update.sh
 
   windows:
     runs-on: windows-latest

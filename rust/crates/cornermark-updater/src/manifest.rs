@@ -15,6 +15,9 @@ use base64::engine::general_purpose::STANDARD;
 pub const KEY_ENV: &str = "CORNERMARK_UPDATER_KEY";
 /// The Actions secret holding that key's password (empty when it has none).
 pub const PASSWORD_ENV: &str = "CORNERMARK_UPDATER_KEY_PASSWORD";
+/// The public key the app is built with (base64 of the `.pub` file): a build-time variable of the
+/// release job, and what `verify` checks against.
+pub const PUBKEY_ENV: &str = "CORNERMARK_UPDATER_PUBKEY";
 /// The manifest's file name among the release assets.
 pub const MANIFEST_NAME: &str = "latest.json";
 /// The macOS update: `Cornermark.app`, tarred and gzipped (`tar -czf … -C <dir> Cornermark.app`).
@@ -119,4 +122,17 @@ pub fn manifest_json(version: &str, notes: &str, pub_date: Option<&str>, base_ur
         manifest["pub_date"] = date.into();
     }
     serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())
+}
+
+/// Whether `signature` (as the manifest holds it) signs `data` with the key whose public half is
+/// `public` (base64 of the `.pub` file), as cargo-packager-updater checks it.
+pub fn verify(data: &[u8], signature: &str, public: &str) -> Result<(), String> {
+    let text = |b64: &str, what: &str| {
+        STANDARD.decode(b64.trim()).ok().and_then(|b| String::from_utf8(b).ok()).ok_or_else(|| format!("the {what} is not base64 text"))
+    };
+    let pk = minisign::PublicKeyBox::from_string(&text(public, "public key")?)
+        .and_then(minisign::PublicKeyBox::into_public_key)
+        .map_err(|e| format!("not a minisign public key: {e}"))?;
+    let sig = minisign::SignatureBox::from_string(&text(signature, "signature")?).map_err(|e| format!("not a minisign signature: {e}"))?;
+    minisign::verify(&pk, &sig, Cursor::new(data), true, false, false).map_err(|e| format!("the signature does not verify: {e}"))
 }

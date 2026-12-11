@@ -14,11 +14,16 @@
 //! Makes a new key pair (maintainer setup, once): `<dir>/cornermark-updater.key` (the secret,
 //! base64) and `<dir>/cornermark-updater.key.pub` (the public key the app is built with). The
 //! password comes from `CORNERMARK_UPDATER_KEY_PASSWORD`.
+//!
+//!   cornermark-update-manifest verify <file>
+//!
+//! Checks `<file>.sig` against the public key in `CORNERMARK_UPDATER_PUBKEY` (the one the app is
+//! built with): CI uses it to prove the secret key and the public key belong together.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use cornermark_updater::manifest::{PASSWORD_ENV, SignedAsset, SigningKey, generate_key, manifest_json, platforms_of};
+use cornermark_updater::manifest::{PASSWORD_ENV, PUBKEY_ENV, SignedAsset, SigningKey, generate_key, manifest_json, platforms_of, verify};
 
 fn main() -> ExitCode {
     match run(std::env::args().skip(1).collect()) {
@@ -41,6 +46,18 @@ fn run(args: Vec<String>) -> Result<(), String> {
         std::fs::write(&secret, &key.secret).map_err(|e| e.to_string())?;
         std::fs::write(&public, &key.public).map_err(|e| e.to_string())?;
         println!("wrote {} and {}", secret.display(), public.display());
+        return Ok(());
+    }
+
+    if args.first().map(String::as_str) == Some("verify") {
+        let file = PathBuf::from(args.get(1).ok_or("usage: cornermark-update-manifest verify <file>")?);
+        let public = std::env::var(PUBKEY_ENV).map_err(|_| format!("{PUBKEY_ENV} is not set"))?;
+        let data = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let mut sig = file.clone().into_os_string();
+        sig.push(".sig");
+        let signature = std::fs::read_to_string(&sig).map_err(|e| format!("{}: {e}", PathBuf::from(&sig).display()))?;
+        verify(&data, &signature, &public)?;
+        println!("{}: signed by the updater key", file.display());
         return Ok(());
     }
 
