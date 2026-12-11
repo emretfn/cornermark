@@ -27,6 +27,20 @@ fn the_system_preference_picks_the_first_supported_language() {
 }
 
 #[test]
+fn plural_rules_need_the_forms_swift_needs_and_ignore_the_sign() {
+    // From Tests/CornermarkL10nTests (F1's fixtures pin categories, not the required sets).
+    assert_eq!(Language::Ar.required_plural_categories(), PluralCategory::ALL);
+    assert_eq!(Language::Ja.required_plural_categories(), [PluralCategory::Other]);
+    assert_eq!(
+        Language::Pl.required_plural_categories(),
+        [PluralCategory::One, PluralCategory::Few, PluralCategory::Many, PluralCategory::Other]
+    );
+    // Swift uses the magnitude; F1's fixtures have no negative counts.
+    assert_eq!(Language::Ru.plural_category(-21), PluralCategory::One);
+    assert_eq!(Language::En.plural_category(-1), PluralCategory::One);
+}
+
+#[test]
 fn every_language_has_a_name_in_its_own_script_and_three_read_right_to_left() {
     assert_eq!(Language::ALL.len(), 40);
     assert_eq!(Language::Tr.native_name(), "Türkçe");
@@ -66,5 +80,9 @@ fn each_sense_has_its_own_translation_and_english_is_unchanged() {
     assert_eq!(Localizer::new(Language::En).tr("Capture##button", &[]), "Capture");
     let pseudo = Localizer::pseudo(Language::Ar, |s| format!("‹{s}›"));
     assert_eq!(pseudo.tr("Capture##button", &[]), "‹Capture›");
+    // From Tests/CornermarkL10nTests (F1's fixtures have no pseudo language).
+    assert_eq!(pseudo.tr("Save", &[]), "‹Save›");
+    assert_eq!(pseudo.tr("Version {version}.", &[("version", "2".into())]), "‹Version 2.›");
+    assert_eq!(pseudo.tr_plural("{count} day", "{count} days", 1, &[]), "‹١ day›");
     assert_eq!(pseudo.tr_plural("{count} day", "{count} days", 3, &[]), "‹٣ days›");
 }
