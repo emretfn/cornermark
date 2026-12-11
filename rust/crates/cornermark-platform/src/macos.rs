@@ -5,3 +5,7 @@
 pub fn claim_instance(app_id: &str) -> bool {
     rune::single_instance(app_id)
 }
+
+pub fn system_locale() -> Option<String> {
+    Some(objc2_foundation::NSLocale::currentLocale().localeIdentifier().to_string())
+}

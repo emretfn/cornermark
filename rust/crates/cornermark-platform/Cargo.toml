@@ -9,6 +9,12 @@ publish.workspace = true
 [dependencies]
 rune.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSString"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Globalization"] }
+
 # Not `workspace = true`: this crate denies unsafe code at its root and allows it only inside
 # its per-OS modules (`macos`, `windows`). See src/lib.rs.
 [lints.rust]
