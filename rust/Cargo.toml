@@ -15,6 +15,7 @@ publish = false
 rune = { git = "https://github.com/anomalyco/rune", rev = "741829336b4fc71cc77e62ea8c88ac7074cdbec9" }
 cornermark-platform = { path = "crates/cornermark-platform" }
 png = "0.18"
+serde_json = "1"
 
 # Unsafe code is forbidden everywhere except the platform modules (crates/cornermark-platform
 # sets its own policy). Every other crate takes these lints with `[lints] workspace = true`.

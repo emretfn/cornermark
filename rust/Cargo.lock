@@ -650,6 +650,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cornermark-core"
+version = "0.6.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cornermark-platform"
 version = "0.6.0"
 dependencies = [
