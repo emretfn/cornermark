@@ -39,6 +39,11 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
+    let _ = (locale, utc);
+    super::iso_date(seconds)
+}
+
 pub fn tray_is_light() -> bool {
     false
 }

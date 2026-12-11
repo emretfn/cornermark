@@ -18,6 +18,7 @@ cornermark-core.workspace = true
 cornermark-design.workspace = true
 rune-i18n.workspace = true
 serde_json.workspace = true
+ureq.workspace = true
 
 [build-dependencies]
 # Windows only: the icon and version resource (build.rs), as Pano embeds them.

@@ -1,0 +1,192 @@
+[
+  {
+    "input": "{\n  \"tag_name\": \"v0.6.0\",\n  \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.6.0\",\n  \"body\": \"## [0.6.0](https://github.com/emretfn/cornermark/compare/v0.5.0...v0.6.0) (2026-11-30)\\n\\n\\n### New\\n\\n* Voice cleanup for the microphone track ([#55](https://github.com/emretfn/cornermark/issues/55)) ([#61](https://github.com/emretfn/cornermark/issues/61)) ([91e933e](https://github.com/emretfn/cornermark/commit/91e933ee41d2e4a0b495f9794920acbb5c5630c2)), closes [#56](https://github.com/emretfn/cornermark/issues/56) [#57](https://github.com/emretfn/cornermark/issues/57) [#58](https://github.com/emretfn/cornermark/issues/58) [#59](https://github.com/emretfn/cornermark/issues/59) [#60](https://github.com/emretfn/cornermark/issues/60) [#62](https://github.com/emretfn/cornermark/issues/62)\",\n  \"draft\": false,\n  \"prerelease\": false,\n  \"published_at\": \"2026-12-11T12:32:16Z\",\n  \"assets\": [\n    {\n      \"name\": \"Cornermark.dmg\",\n      \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.6.0/Cornermark.dmg\"\n    }\n  ]\n}",
+    "release": {
+      "dmg": "https://github.com/emretfn/cornermark/releases/download/v0.6.0/Cornermark.dmg",
+      "notes": "## [0.6.0](https://github.com/emretfn/cornermark/compare/v0.5.0...v0.6.0) (2026-11-30)\n\n\n### New\n\n* Voice cleanup for the microphone track ([#55](https://github.com/emretfn/cornermark/issues/55)) ([#61](https://github.com/emretfn/cornermark/issues/61)) ([91e933e](https://github.com/emretfn/cornermark/commit/91e933ee41d2e4a0b495f9794920acbb5c5630c2)), closes [#56](https://github.com/emretfn/cornermark/issues/56) [#57](https://github.com/emretfn/cornermark/issues/57) [#58](https://github.com/emretfn/cornermark/issues/58) [#59](https://github.com/emretfn/cornermark/issues/59) [#60](https://github.com/emretfn/cornermark/issues/60) [#62](https://github.com/emretfn/cornermark/issues/62)",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.6.0",
+      "summary": "New\n• Voice cleanup for the microphone track (#55) (#61) (91e933e), closes #56 #57 #58 #59 #60 #62",
+      "summary100": "New\n• Voice cleanup for the microphone track (#55) (#61) (91e933e), closes #56 #57 #58 #59 #60 #62",
+      "version": "0.6.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": "https://github.com/emretfn/cornermark/releases/download/v0.3.0/Cornermark.dmg",
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": null,
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/example.com\\/a.zip\",\"name\":\"Cornermark.zip\"},{\"browser_download_url\":\"https:\\/\\/example.com\\/b.dmg\",\"name\":\"cornermark.dmg\"},{\"browser_download_url\":\"https:\\/\\/example.com\\/c\",\"name\":\"Cornermark.dmg.sha256\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": null,
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"http:\\/\\/example.com\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": null,
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"file:\\/\\/\\/tmp\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": null,
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/\\/nohost.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": null,
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/example.com\\/a.zip\",\"name\":\"Cornermark.zip\"},{\"browser_download_url\":\"https:\\/\\/example.com\\/b.dmg\",\"name\":\"Cornermark.dmg\"},{\"browser_download_url\":\"https:\\/\\/example.com\\/c.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": "https://example.com/b.dmg",
+      "notes": "Notes",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": "https://github.com/emretfn/cornermark/releases/download/v0.3.0/Cornermark.dmg",
+      "notes": "",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "",
+      "summary100": "",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"## [0.2.1](https:\\/\\/github.com\\/emretfn\\/cornermark\\/compare\\/v0.2.0...v0.2.1) (2026-11-03)\\n\\n\\n### Bug Fixes\\n\\n* **settings:** show refused keys and held modifiers in ShortcutRecorderView ([#4](https:\\/\\/github.com\\/emretfn\\/cornermark\\/issues\\/4)) ([28cff43](https:\\/\\/github.com\\/emretfn\\/cornermark\\/commit\\/28cff436fd27128861701118d137af89))\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": "https://github.com/emretfn/cornermark/releases/download/v0.3.0/Cornermark.dmg",
+      "notes": "## [0.2.1](https://github.com/emretfn/cornermark/compare/v0.2.0...v0.2.1) (2026-11-03)\n\n\n### Bug Fixes\n\n* **settings:** show refused keys and held modifiers in ShortcutRecorderView ([#4](https://github.com/emretfn/cornermark/issues/4)) ([28cff43](https://github.com/emretfn/cornermark/commit/28cff436fd27128861701118d137af89))",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "Fixed\n• Show refused keys and held modifiers in ShortcutRecorderView",
+      "summary100": "Fixed\n• Show refused keys and held modifiers in ShortcutRecorderView",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"* change number 1\\n* change number 2\\n* change number 3\\n* change number 4\\n* change number 5\\n* change number 6\\n* change number 7\\n* change number 8\\n* change number 9\\n* change number 10\\n* change number 11\\n* change number 12\\n* change number 13\\n* change number 14\\n* change number 15\\n* change number 16\\n* change number 17\\n* change number 18\\n* change number 19\\n* change number 20\\n* change number 21\\n* change number 22\\n* change number 23\\n* change number 24\\n* change number 25\\n* change number 26\\n* change number 27\\n* change number 28\\n* change number 29\\n* change number 30\\n* change number 31\\n* change number 32\\n* change number 33\\n* change number 34\\n* change number 35\\n* change number 36\\n* change number 37\\n* change number 38\\n* change number 39\\n* change number 40\\n* change number 41\\n* change number 42\\n* change number 43\\n* change number 44\\n* change number 45\\n* change number 46\\n* change number 47\\n* change number 48\\n* change number 49\\n* change number 50\\n* change number 51\\n* change number 52\\n* change number 53\\n* change number 54\\n* change number 55\\n* change number 56\\n* change number 57\\n* change number 58\\n* change number 59\\n* change number 60\\n* change number 61\\n* change number 62\\n* change number 63\\n* change number 64\\n* change number 65\\n* change number 66\\n* change number 67\\n* change number 68\\n* change number 69\\n* change number 70\\n* change number 71\\n* change number 72\\n* change number 73\\n* change number 74\\n* change number 75\\n* change number 76\\n* change number 77\\n* change number 78\\n* change number 79\\n* change number 80\\n* change number 81\\n* change number 82\\n* change number 83\\n* change number 84\\n* change number 85\\n* change number 86\\n* change number 87\\n* change number 88\\n* change number 89\\n* change number 90\\n* change number 91\\n* change number 92\\n* change number 93\\n* change number 94\\n* change number 95\\n* change number 96\\n* change number 97\\n* change number 98\\n* change number 99\\n* change number 100\\n* change number 101\\n* change number 102\\n* change number 103\\n* change number 104\\n* change number 105\\n* change number 106\\n* change number 107\\n* change number 108\\n* change number 109\\n* change number 110\\n* change number 111\\n* change number 112\\n* change number 113\\n* change number 114\\n* change number 115\\n* change number 116\\n* change number 117\\n* change number 118\\n* change number 119\\n* change number 120\\n* change number 121\\n* change number 122\\n* change number 123\\n* change number 124\\n* change number 125\\n* change number 126\\n* change number 127\\n* change number 128\\n* change number 129\\n* change number 130\\n* change number 131\\n* change number 132\\n* change number 133\\n* change number 134\\n* change number 135\\n* change number 136\\n* change number 137\\n* change number 138\\n* change number 139\\n* change number 140\\n* change number 141\\n* change number 142\\n* change number 143\\n* change number 144\\n* change number 145\\n* change number 146\\n* change number 147\\n* change number 148\\n* change number 149\\n* change number 150\\n* change number 151\\n* change number 152\\n* change number 153\\n* change number 154\\n* change number 155\\n* change number 156\\n* change number 157\\n* change number 158\\n* change number 159\\n* change number 160\\n* change number 161\\n* change number 162\\n* change number 163\\n* change number 164\\n* change number 165\\n* change number 166\\n* change number 167\\n* change number 168\\n* change number 169\\n* change number 170\\n* change number 171\\n* change number 172\\n* change number 173\\n* change number 174\\n* change number 175\\n* change number 176\\n* change number 177\\n* change number 178\\n* change number 179\\n* change number 180\\n* change number 181\\n* change number 182\\n* change number 183\\n* change number 184\\n* change number 185\\n* change number 186\\n* change number 187\\n* change number 188\\n* change number 189\\n* change number 190\\n* change number 191\\n* change number 192\\n* change number 193\\n* change number 194\\n* change number 195\\n* change number 196\\n* change number 197\\n* change number 198\\n* change number 199\\n* change number 200\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": "https://github.com/emretfn/cornermark/releases/download/v0.3.0/Cornermark.dmg",
+      "notes": "* change number 1\n* change number 2\n* change number 3\n* change number 4\n* change number 5\n* change number 6\n* change number 7\n* change number 8\n* change number 9\n* change number 10\n* change number 11\n* change number 12\n* change number 13\n* change number 14\n* change number 15\n* change number 16\n* change number 17\n* change number 18\n* change number 19\n* change number 20\n* change number 21\n* change number 22\n* change number 23\n* change number 24\n* change number 25\n* change number 26\n* change number 27\n* change number 28\n* change number 29\n* change number 30\n* change number 31\n* change number 32\n* change number 33\n* change number 34\n* change number 35\n* change number 36\n* change number 37\n* change number 38\n* change number 39\n* change number 40\n* change number 41\n* change number 42\n* change number 43\n* change number 44\n* change number 45\n* change number 46\n* change number 47\n* change number 48\n* change number 49\n* change number 50\n* change number 51\n* change number 52\n* change number 53\n* change number 54\n* change number 55\n* change number 56\n* change number 57\n* change number 58\n* change number 59\n* change number 60\n* change number 61\n* change number 62\n* change number 63\n* change number 64\n* change number 65\n* change number 66\n* change number 67\n* change number 68\n* change number 69\n* change number 70\n* change number 71\n* change number 72\n* change number 73\n* change number 74\n* change number 75\n* change number 76\n* change number 77\n* change number 78\n* change number 79\n* change number 80\n* change number 81\n* change number 82\n* change number 83\n* change number 84\n* change number 85\n* change number 86\n* change number 87\n* change number 88\n* change number 89\n* change number 90\n* change number 91\n* change number 92\n* change number 93\n* change number 94\n* change number 95\n* change number 96\n* change number 97\n* change number 98\n* change number 99\n* change number 100\n* change number 101\n* change number 102\n* change number 103\n* change number 104\n* change number 105\n* change number 106\n* change number 107\n* change number 108\n* change number 109\n* change number 110\n* change number 111\n* change number 112\n* change number 113\n* change number 114\n* change number 115\n* change number 116\n* change number 117\n* change number 118\n* change number 119\n* change number 120\n* change number 121\n* change number 122\n* change number 123\n* change number 124\n* change number 125\n* change number 126\n* change number 127\n* change number 128\n* change number 129\n* change number 130\n* change number 131\n* change number 132\n* change number 133\n* change number 134\n* change number 135\n* change number 136\n* change number 137\n* change number 138\n* change number 139\n* change number 140\n* change number 141\n* change number 142\n* change number 143\n* change number 144\n* change number 145\n* change number 146\n* change number 147\n* change number 148\n* change number 149\n* change number 150\n* change number 151\n* change number 152\n* change number 153\n* change number 154\n* change number 155\n* change number 156\n* change number 157\n* change number 158\n* change number 159\n* change number 160\n* change number 161\n* change number 162\n* change number 163\n* change number 164\n* change number 165\n* change number 166\n* change number 167\n* change number 168\n* change number 169\n* change number 170\n* change number 171\n* change number 172\n* change number 173\n* change number 174\n* change number 175\n* change number 176\n* change number 177\n* change number 178\n* change number 179\n* change number 180\n* change number 181\n* change number 182\n* change number 183\n* change number 184\n* change number 185\n* change number 186\n* change number 187\n* change number 188\n* change number 189\n* change number 190\n* change number 191\n* change number 192\n* change number 193\n* change number 194\n* change number 195\n* change number 196\n* change number 197\n* change number 198\n* change number 199\n* change number 200",
+      "page": "https://github.com/emretfn/cornermark/releases/tag/v0.3.0",
+      "summary": "• Change number 1\n• Change number 2\n• Change number 3\n• Change number 4\n• Change number 5\n• Change number 6\n• Change number 7\n• Change number 8\n• Change number 9\n• Change number 10\n• Change number 11\n• Change number 12\n• Change number 13\n• Change number 14\n• Change number 15\n• Change number 16\n• Change number 17\n• Change number 18\n• Change number 19\n• Change number 20\n• Change number 21\n• Change number 22\n• Change number 23\n• Change number 24\n• Change number 25\n• Change number 26\n• Change number 27\n• Change number 28\n• Change number 29\n• Change number 30\n• Change number 31\n• Change number 32…",
+      "summary100": "• Change number 1\n• Change number 2\n• Change number 3\n• Change number 4\n• Change number 5…",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "error": "badResponse",
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/tag\\/v0.3.0\",\"tag_name\":\"nightly\"}"
+  },
+  {
+    "error": "badResponse",
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"http:\\/\\/github.com\\/x\",\"tag_name\":\"v0.3.0\"}"
+  },
+  {
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"HTTPS:\\/\\/github.com\\/x\",\"tag_name\":\"v0.3.0\"}",
+    "release": {
+      "dmg": "https://github.com/emretfn/cornermark/releases/download/v0.3.0/Cornermark.dmg",
+      "notes": "Notes",
+      "page": "HTTPS://github.com/x",
+      "summary": "• Notes",
+      "summary100": "• Notes",
+      "version": "0.3.0"
+    }
+  },
+  {
+    "error": "badResponse",
+    "input": "{\"assets\":[{\"browser_download_url\":\"https:\\/\\/github.com\\/emretfn\\/cornermark\\/releases\\/download\\/v0.3.0\\/Cornermark.dmg\",\"name\":\"Cornermark.dmg\"}],\"body\":\"Notes\",\"html_url\":\"not a url\",\"tag_name\":\"v0.3.0\"}"
+  },
+  {
+    "error": "badResponse",
+    "input": "<html>"
+  },
+  {
+    "error": "badResponse",
+    "input": "{}"
+  },
+  {
+    "error": "badResponse",
+    "input": "[]"
+  },
+  {
+    "input": "{\"tag_name\": \"v1.0.0\", \"html_url\": \"https://x.example/r\", \"assets\": [{\"name\": \"Cornermark.dmg\"}, {\"browser_download_url\": \"https://x.example/d\"}]}",
+    "release": {
+      "dmg": null,
+      "notes": "",
+      "page": "https://x.example/r",
+      "summary": "",
+      "summary100": "",
+      "version": "1.0.0"
+    }
+  },
+  {
+    "input": "{\"tag_name\": \"v1.0.0\", \"html_url\": \"https://x.example/r\", \"assets\": null, \"body\": null}",
+    "release": {
+      "dmg": null,
+      "notes": "",
+      "page": "https://x.example/r",
+      "summary": "",
+      "summary100": "",
+      "version": "1.0.0"
+    }
+  },
+  {
+    "error": "badResponse",
+    "input": "{\"tag_name\": 1, \"html_url\": \"https://x.example/r\"}"
+  },
+  {
+    "error": "badResponse",
+    "input": "{\"tag_name\": \"v1.0.0\", \"html_url\": \"https://x.example/r\", \"body\": 5}"
+  },
+  {
+    "error": "badResponse",
+    "input": "{\"tag_name\": \"v1.0.0\", \"html_url\": \"https://x.example/r\", \"assets\": [{\"name\": 3, \"browser_download_url\": \"https://x.example/d\"}]}"
+  }
+]

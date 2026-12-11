@@ -171,6 +171,6 @@ fn the_live_app_reports_features_that_are_not_ported_yet() {
     ];
     for (path, feature) in cases {
         let action = parse(&format!("cornermark-dev://{path}"), "cornermark-dev", 5).unwrap();
-        assert_eq!(perform(&action, &mut ShellFeatures), Outcome::NotAvailableYet(*feature), "{path}");
+        assert_eq!(perform(&action, &mut ShellFeatures::default()), Outcome::NotAvailableYet(*feature), "{path}");
     }
 }

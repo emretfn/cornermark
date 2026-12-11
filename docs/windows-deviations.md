@@ -25,3 +25,6 @@ Windows hardware before the acceptance pass).
 | Tray icon colour | convention | A template image the menu bar tints. | Windows shows tray icons as drawn: white on a dark taskbar, black on a light one, redrawn when the Windows mode changes. | W1 |
 | Dev build badge | platform | "DEV" beside the menu bar icon. | The tray has no text beside its icon: the dev build shows "Cornermark Dev" in its tooltip and the amber icon in Explorer, Start and Settings > Apps. | W1 |
 | App icon and identity | untested | | The executable carries the icon and version (`build.rs`) and sets its AppUserModelID to the bundle identifier at launch. Not looked at on a real taskbar. | W1 |
+| Update label | convention | "Update" / "Updating…" beside the menu bar icon; VoiceOver reads "{name}, update available". | Windows draws no text beside tray icons, so the tray tooltip reads "{name}, update available" while an update waits. | M2 |
+| What's New dates | convention | The version's date in the system formatter's long style, in the interface language, with the user's calendar (Swift `Date.FormatStyle(date: .long)`). | `GetDateFormatEx(DATE_LONGDATE)` for the interface language, in Windows' own long-date wording. | M2 |
+| Update check, What's New | untested | | The HTTP client and both windows are tested headless and against a local server in CI; neither has run on real Windows. | M2 |

@@ -2,10 +2,11 @@
 //! status item toggles the panel on either button), Windows adds a right-click menu that quits,
 //! as tray utilities there do (`docs/windows-deviations.md`).
 
-use cornermark_l10n::tr;
+use cornermark_l10n::{tr, tr_args};
 use rune::{TrayEvent, TrayIcon, TrayItem, TraySpec};
 
 use crate::identity::{self, Identity};
+use crate::menu::model::UpdateState;
 
 /// The menu item that quits, as the Swift app's panel calls it.
 pub(crate) const QUIT: &str = "quit";
@@ -39,6 +40,33 @@ pub fn click(event: &TrayEvent) -> Click {
 /// (Swift `AppVariant.statusBadge`). Updates and recording add theirs in later milestones.
 pub fn title(id: Identity) -> &'static str {
     if id == identity::DEV { "DEV" } else { "" }
+}
+
+/// The text beside the icon: the development badge, then the update label when there is one
+/// (Swift `statusTitle`; the recording timer is R2's). Empty when there is nothing to say.
+pub fn status_title(id: Identity, update: &UpdateState) -> String {
+    [title(id).to_owned(), update.status_label().unwrap_or_default()].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// What VoiceOver and Narrator say for the item: its name, and whether an update waits.
+pub fn accessibility_label(id: Identity, update: &UpdateState) -> String {
+    if update.status_label().is_none() { id.name.to_owned() } else { tr_args("{name}, update available", &[("name", id.name.into())]) }
+}
+
+/// Shows `update` on the live item. Windows draws no text beside tray icons, so there the label
+/// rides in the tooltip (`docs/windows-deviations.md`).
+pub(crate) fn show_update(update: &UpdateState) {
+    let id = identity::current();
+    if let Ok(guard) = crate::panel::TRAY.lock()
+        && let Some(t) = guard.as_ref()
+    {
+        t.set_title(status_title(id, update));
+        let label = accessibility_label(id, update);
+        t.set_accessibility_label(label.clone());
+        if !cfg!(target_os = "macos") {
+            t.set_tooltip(label);
+        }
+    }
 }
 
 pub(crate) fn spec(id: Identity) -> TraySpec {

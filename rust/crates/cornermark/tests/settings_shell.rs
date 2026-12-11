@@ -27,5 +27,5 @@ fn a_headless_run_has_no_settings_window_and_settings_reports_not_available() {
     use cornermark::dispatch::{Feature, Outcome, ShellFeatures, perform};
     use cornermark::url_action::AppAction;
     assert!(!cornermark::settings::live::open());
-    assert_eq!(perform(&AppAction::OpenSettings, &mut ShellFeatures), Outcome::NotAvailableYet(Feature::Settings));
+    assert_eq!(perform(&AppAction::OpenSettings, &mut ShellFeatures::default()), Outcome::NotAvailableYet(Feature::Settings));
 }

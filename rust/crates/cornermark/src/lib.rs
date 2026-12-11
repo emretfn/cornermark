@@ -14,8 +14,10 @@ pub mod menu;
 mod panel;
 pub mod settings;
 pub mod tray;
+pub mod updates;
 pub mod url_action;
 mod view;
+pub mod whats_new;
 
 use rune::{App, AppSpec, Tray, Tx};
 
@@ -42,13 +44,19 @@ pub struct Shell {
     pub performed: Vec<PanelItem>,
     /// The settings, shared with the Settings window.
     pub settings: settings::SharedStore,
+    /// The update check and what it found.
+    pub updates: updates::Updates,
 }
 
 impl Shell {
     /// What the menu panel is made from now: the shortcuts from Settings. Updates, pins and
     /// history fill in the rest as they arrive.
     pub fn panel_inputs(&self) -> PanelInputs {
-        PanelInputs { shortcuts: settings::lock(&self.settings).value().shortcuts(), ..PanelInputs::default() }
+        PanelInputs {
+            shortcuts: settings::lock(&self.settings).value().shortcuts(),
+            update: self.updates.state.panel(),
+            ..PanelInputs::default()
+        }
     }
 
     /// The Settings timer that `cornermark://timer` without `seconds` uses.
@@ -85,12 +93,17 @@ pub fn app() -> App<Shell> {
     // An accessory app on macOS: no Dock icon, launching takes no focus (Swift `.accessory`).
     let app = App::new(spec).windowless().accessory().on_open_url(links::on_open_url).on_open_files(launch::on_open_files);
     language::follow(app.handle());
+    let handle = app.handle();
+    app.handle().update(move |s, _| {
+        s.features = Box::new(dispatch::ShellFeatures::new(handle.clone()));
+        s.updates.handle = Some(handle);
+    });
     app
 }
 
 impl Default for Box<dyn dispatch::Features> {
     fn default() -> Self {
-        Box::new(dispatch::ShellFeatures)
+        Box::new(dispatch::ShellFeatures::default())
     }
 }
 
@@ -126,8 +139,15 @@ pub fn run() {
             app.handle().update(move |s, _| launch::open(s, &files));
         }
     }
-    app.handle().update(move |s, _| s.settings = shell_store);
+    let service = updates::live_service();
+    let window_service = service.clone();
+    app.handle().update(move |s, _| {
+        s.settings = shell_store;
+        s.updates.service = service;
+        s.updates.ui = std::sync::Arc::new(updates::LiveUi);
+    });
     settings::live::install(&mut app, store, hot_keys);
+    whats_new::live::install(&mut app, window_service);
     panel::install(&mut app);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
@@ -136,7 +156,7 @@ pub fn run() {
         tray::Click::Nothing => {}
     }) {
         Ok(t) => {
-            t.set_title(tray::title(id));
+            t.set_title(tray::status_title(id, &menu::model::UpdateState::Idle));
             *panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
             // Windows draws the icon as it is: redraw it when the taskbar turns light or dark.
             cornermark_platform::watch_tray_theme(|light| {
@@ -150,14 +170,17 @@ pub fn run() {
         }
         Err(e) => eprintln!("cornermark: menu bar item unavailable: {e:?}"),
     }
-    // The tray menu's labels follow a language change at once, even while it is closed.
-    let menu_language = cornermark_l10n::on_change(|_| {
+    // The tray menu's labels and the update label follow a language change at once.
+    let label_handle = app.handle();
+    let menu_language = cornermark_l10n::on_change(move |_| {
         if let Ok(guard) = panel::TRAY.lock()
             && let Some(t) = guard.as_ref()
         {
             t.set_menu(tray::menu());
         }
+        label_handle.update(|s, _| tray::show_update(&s.updates.state.panel()));
     });
+    updates::controller::start(&app.handle());
     app.run();
     drop(menu_language);
     drop(panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()).take());

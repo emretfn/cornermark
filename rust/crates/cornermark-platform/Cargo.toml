@@ -10,7 +10,7 @@ publish.workspace = true
 rune.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSString", "NSURL", "NSArray"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSString", "NSURL", "NSArray", "NSCalendar", "NSDate", "NSDateFormatter", "NSFormatter", "NSTimeZone"] }
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSResponder", "NSWorkspace", "NSApplication", "NSRunningApplication"] }
 objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat"] }
@@ -22,6 +22,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Com",
   "Win32_System_Registry",
   "Win32_System_Threading",
+  "Win32_System_Time",
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
