@@ -32,7 +32,8 @@ impl PanelItem {
     }
 }
 
-/// The updater's state as the panel sees it (Swift `UpdateState`; the updater is milestone 8).
+/// The updater's state as the panel sees it (Swift `UpdateState`; [`crate::updates::UpdateState`]
+/// is the updater's own).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum UpdateState {
     #[default]
@@ -54,7 +55,17 @@ impl UpdateState {
         matches!(self, UpdateState::Available { .. } | UpdateState::Installing { .. })
     }
 
-    fn menu_title(&self) -> String {
+    /// The short text beside the menu bar icon, none when there is nothing to point out.
+    pub fn status_label(&self) -> Option<String> {
+        match self {
+            UpdateState::Available { .. } => Some(tr("Update")),
+            UpdateState::Installing { .. } => Some(tr("Updating\u{2026}")),
+            UpdateState::Idle | UpdateState::Checking { .. } => None,
+        }
+    }
+
+    /// The panel row's title.
+    pub fn menu_title(&self) -> String {
         match self {
             UpdateState::Idle => tr("Check for Updates\u{2026}"),
             UpdateState::Checking { .. } => tr("Checking for Updates\u{2026}"),
@@ -65,7 +76,8 @@ impl UpdateState {
         }
     }
 
-    fn menu_enabled(&self) -> bool {
+    /// Whether the panel row can be chosen.
+    pub fn menu_enabled(&self) -> bool {
         matches!(self, UpdateState::Idle | UpdateState::Available { .. })
     }
 }

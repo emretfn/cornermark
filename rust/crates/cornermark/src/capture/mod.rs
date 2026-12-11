@@ -390,6 +390,9 @@ impl Inner {
 pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, services: Services) -> Capturer {
     let capturer = Capturer::new(app.handle(), settings, services);
     let features = capturer.clone();
-    app.handle().update(move |s, _| s.features = Box::new(crate::dispatch::ShellFeatures { capture: Some(features) }));
+    let shell = app.handle();
+    app.handle().update(move |s, _| {
+        s.features = Box::new(crate::dispatch::ShellFeatures { capture: Some(features), ..crate::dispatch::ShellFeatures::new(shell) })
+    });
     capturer
 }

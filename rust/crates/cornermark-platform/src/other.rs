@@ -39,6 +39,19 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
+    let _ = (locale, utc);
+    super::iso_date(seconds)
+}
+
+pub fn tray_is_light() -> bool {
+    false
+}
+
+pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
+    let _ = on_change;
+}
+
 pub fn local_now() -> [i32; 6] {
     super::utc_now()
 }

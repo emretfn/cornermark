@@ -1,0 +1,85 @@
+//! What the updater and What's New say, against the Swift app's words (fixtures/golden/updates):
+//! menu titles and the menu bar label per state in five languages, the release-notes text of the
+//! install question, and the date under each version in all 40 languages (macOS: the same system
+//! formatter Swift uses). One test: it switches the process-wide language.
+
+use cornermark::menu::model::UpdateState;
+use cornermark::tray;
+use cornermark::updates::{display_title, notes_summary, plain_text};
+use cornermark_core::update::{AppRelease, ReleaseNotes};
+use cornermark_l10n::Language;
+use serde_json::Value;
+
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/golden/updates");
+
+fn fixture(name: &str) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/{name}")).expect("fixture")).expect("json")
+}
+
+fn s(v: &Value) -> &str {
+    v.as_str().expect("a string")
+}
+
+fn state(name: &str) -> UpdateState {
+    match name {
+        "idle" => UpdateState::Idle,
+        "checkingManual" => UpdateState::Checking { manual: true },
+        "checkingAutomatic" => UpdateState::Checking { manual: false },
+        "available" => UpdateState::Available { version: "0.3.0".into() },
+        "installing" => UpdateState::Installing { version: "0.3.0".into() },
+        other => panic!("unknown state {other}"),
+    }
+}
+
+#[test]
+fn the_updater_s_words_match_swift() {
+    // States, in five languages.
+    for row in fixture("states.json").as_array().unwrap() {
+        let language = Language::from_code(s(&row["language"])).unwrap();
+        cornermark_l10n::set_language_in(language, "en_US");
+        let st = state(s(&row["state"]));
+        let at = format!("{} {}", s(&row["language"]), s(&row["state"]));
+        assert_eq!(st.menu_title(), s(&row["menuTitle"]), "{at}");
+        assert_eq!(st.menu_enabled(), row["menuEnabled"].as_bool().unwrap(), "{at}");
+        assert_eq!(st.status_label().as_deref(), row["statusLabel"].as_str(), "{at}");
+        assert_eq!(tray::status_title(cornermark::identity::RELEASE, &st), row["statusLabel"].as_str().unwrap_or(""), "{at}");
+        if st.status_label().is_some() {
+            assert_eq!(tray::accessibility_label(cornermark::identity::RELEASE, &st), s(&row["updateAvailable"]), "{at}");
+        }
+    }
+    cornermark_l10n::set_language_in(Language::En, "en_US");
+
+    // Section titles and the notes as plain text.
+    for row in fixture("notes.json").as_array().unwrap() {
+        let notes = ReleaseNotes::parse(s(&row["markdown"]));
+        assert_eq!(plain_text(&notes), s(&row["plainText"]), "{}", s(&row["markdown"]));
+        for (section, swift) in notes.sections.iter().zip(row["sections"].as_array().unwrap()) {
+            assert_eq!(display_title(&section.title), s(&swift["displayTitle"]));
+        }
+    }
+
+    // The notes in the install question, cut to fit.
+    for row in fixture("releases.json").as_array().unwrap() {
+        let Some(r) = row.get("release") else { continue };
+        let release = AppRelease::parse(s(&row["input"]).as_bytes(), false).unwrap();
+        assert_eq!(notes_summary(&release, 600), s(&r["summary"]), "{}", s(&row["input"]));
+        assert_eq!(notes_summary(&release, 100), s(&r["summary100"]), "{}", s(&row["input"]));
+    }
+
+    // The date under each version heading.
+    for row in fixture("dates.json").as_array().unwrap() {
+        let language = Language::from_code(s(&row["language"])).unwrap();
+        cornermark_l10n::set_language_in(language, "en_US");
+        let locale = cornermark_l10n::current().locale_tag().to_owned();
+        for d in row["dates"].as_array().unwrap() {
+            let ours = cornermark_platform::long_date(d["at"].as_f64().unwrap(), &locale, true);
+            if cfg!(target_os = "macos") {
+                assert_eq!(ours, s(&d["text"]), "{} ({locale}, Swift {})", s(&row["language"]), s(&row["locale"]));
+            } else {
+                // Windows writes its own long date (docs/windows-deviations.md); it must say something.
+                assert!(!ours.is_empty());
+            }
+        }
+    }
+    cornermark_l10n::set_language_in(Language::En, "en_US");
+}

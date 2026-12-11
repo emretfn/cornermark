@@ -96,6 +96,15 @@ fn show() {
     });
 }
 
+/// Shows changed inputs in the panel while it is open (an update found while it shows).
+pub(crate) fn refresh(inputs: PanelInputs) {
+    if OPEN.load(Ordering::Acquire)
+        && let Some(p) = PANEL.get()
+    {
+        p.update(move |s, _| s.refresh(inputs));
+    }
+}
+
 /// The panel's host `close`: hides the overlay.
 fn hide() {
     if !OPEN.swap(false, Ordering::AcqRel) {

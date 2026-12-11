@@ -21,8 +21,11 @@ serde_json.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 cornermark-capture.workspace = true
 png.workspace = true
+ureq.workspace = true
 
-[dev-dependencies]
+[build-dependencies]
+# Windows only: the icon and version resource (build.rs), as Pano embeds them.
+embed-resource = "3"
 
 [lints]
 workspace = true

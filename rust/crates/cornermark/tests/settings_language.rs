@@ -112,6 +112,14 @@ fn picking_a_language_switches_every_open_window_in_place() {
                     (w.starts_with('‹') && w.ends_with('›')) || (w.chars().count() <= 3 && w.chars().all(|c| c.is_ascii_alphanumeric()))
                 })
             })
+            // A shortcut in Windows form ("Ctrl+Alt+Shift+1"): key names joined by '+'.
+            .filter(|t| {
+                !(t.contains('+')
+                    && t.split('+').all(|k| {
+                        matches!(k, "Ctrl" | "Alt" | "Shift" | "Win")
+                            || (k.chars().count() <= 3 && k.chars().all(|c| c.is_ascii_alphanumeric()))
+                    }))
+            })
             .filter(|t| !names.contains(&t.as_str()) && t != "PNG" && t != "JPEG")
             .filter(|t| !t.starts_with('/') && !t.contains("Desktop"))
             .filter(|t| t.chars().any(char::is_alphabetic))

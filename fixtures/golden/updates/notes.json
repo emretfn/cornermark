@@ -1,0 +1,306 @@
+[
+  {
+    "markdown": "## [0.2.1](https://github.com/emretfn/cornermark/compare/v0.2.0...v0.2.1) (2026-11-03)\n\n\n### Bug Fixes\n\n* **settings:** show refused keys and held modifiers in ShortcutRecorderView ([#4](https://github.com/emretfn/cornermark/issues/4)) ([28cff43](https://github.com/emretfn/cornermark/commit/28cff436fd27128861701118d137af89))",
+    "plainText": "Fixed\n• Show refused keys and held modifiers in ShortcutRecorderView",
+    "sections": [
+      {
+        "displayTitle": "Fixed",
+        "items": ["Show refused keys and held modifiers in ShortcutRecorderView"],
+        "title": "Fixed"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.3.0](https://github.com/emretfn/cornermark/compare/v0.2.1...v0.3.0) (2026-11-10)\n\n### Features\n\n* **editor:** add a **blur** tool ([#9](https://github.com/emretfn/cornermark/issues/9)) ([abcdef0](https://github.com/emretfn/cornermark/commit/abcdef0))\n- see [the guide](https://example.com/guide) for more\n\n### Bug Fixes\n\n* stop the crop handle from jumping\n\n### Performance Improvements\n\n* open History faster",
+    "plainText": "New\n• Add a blur tool\n• See the guide for more\n\nFixed\n• Stop the crop handle from jumping\n\nPerformance Improvements\n• Open History faster",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Add a blur tool", "See the guide for more"],
+        "title": "New"
+      },
+      {
+        "displayTitle": "Fixed",
+        "items": ["Stop the crop handle from jumping"],
+        "title": "Fixed"
+      },
+      {
+        "displayTitle": "Performance Improvements",
+        "items": ["Open History faster"],
+        "title": "Performance Improvements"
+      }
+    ]
+  },
+  {
+    "markdown": "### New\n* a\n### Fixed\n* b\n### Fixed\n* c",
+    "plainText": "New\n• A\n\nFixed\n• B\n• C",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["A"],
+        "title": "New"
+      },
+      {
+        "displayTitle": "Fixed",
+        "items": ["B", "C"],
+        "title": "Fixed"
+      }
+    ]
+  },
+  {
+    "markdown": "* before any heading\n\n### Fixed\n* after",
+    "plainText": "• Before any heading\n\nFixed\n• After",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Before any heading"],
+        "title": ""
+      },
+      {
+        "displayTitle": "Fixed",
+        "items": ["After"],
+        "title": "Fixed"
+      }
+    ]
+  },
+  {
+    "markdown": "### Fixed\n\n### New\n* kept",
+    "plainText": "New\n• Kept",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Kept"],
+        "title": "New"
+      }
+    ]
+  },
+  {
+    "markdown": "## Heads up\n\nThis one rewrites the **editor**.\nIt is faster.\n\nSee [notes](https://example.com).\n",
+    "plainText": "• This one rewrites the editor. It is faster.\n• See notes.",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["This one rewrites the editor. It is faster.", "See notes."],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "",
+    "plainText": "",
+    "sections": []
+  },
+  {
+    "markdown": " \n\n\t\n",
+    "plainText": "",
+    "sections": []
+  },
+  {
+    "markdown": "## [0.1.0](https://example.com) (2026-01-01)",
+    "plainText": "",
+    "sections": []
+  },
+  {
+    "markdown": "### Features\r\n\r\n* one\r\n* two\r\n",
+    "plainText": "New\n• One\n• Two",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["One", "Two"],
+        "title": "New"
+      }
+    ]
+  },
+  {
+    "markdown": "# v1.2 notes\n* item",
+    "plainText": "• Item",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Item"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "### **Bold** [heading](https://x)\n* thing",
+    "plainText": "Bold heading\n• Thing",
+    "sections": [
+      {
+        "displayTitle": "Bold heading",
+        "items": ["Thing"],
+        "title": "Bold heading"
+      }
+    ]
+  },
+  {
+    "markdown": "####### seven\n* a",
+    "plainText": "• A",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["A"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "#nospace\n* a",
+    "plainText": "• A",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["A"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "### \n* untitled heading",
+    "plainText": "• Untitled heading",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Untitled heading"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "* **ui:**  two spaces after scope\n* **a:b:** colon inside scope\n* **unclosed scope\n* ** \n* ([#1](https://x)) only links",
+    "plainText": "• Two spaces after scope\n• Colon inside scope\n• Unclosed scope\n• (#1) only links",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Two spaces after scope", "Colon inside scope", "Unclosed scope", "(#1) only links"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "* trailing ([#12](https://x/12)) ([0123abc](https://x/c))  \n* not trailing ([#12](https://x/12)) then text\n* sha too short ([abc12](https://x))\n* upper SHA ([ABCDEF0](https://x))",
+    "plainText": "• Trailing\n• Not trailing (#12) then text\n• Sha too short (abc12)\n• Upper SHA (ABCDEF0)",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Trailing", "Not trailing (#12) then text", "Sha too short (abc12)", "Upper SHA (ABCDEF0)"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "* nested [a [b] c](https://x) link\n* [empty]() link\n* [no close](https://x\n* ßtraße first letter\n* éclair\n* 1. numbered",
+    "plainText": "• Nested [a [b] c](https://x) link\n• Empty link\n• [no close](https://x\n• SStraße first letter\n• Éclair\n• 1. numbered",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Nested [a [b] c](https://x) link", "Empty link", "[no close](https://x", "SStraße first letter", "Éclair", "1. numbered"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "*no space bullet\n-  two spaces\n+ plus bullet\n   * indented bullet\n\t- tab bullet",
+    "plainText": "• Two spaces\n• Indented bullet\n• Tab bullet",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Two spaces", "Indented bullet", "Tab bullet"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "Para one\nstill one\n\n\n\nPara two\n## Heading ends\nPara three",
+    "plainText": "• Para one still one\n• Para two\n• Para three",
+    "sections": [
+      {
+        "displayTitle": "",
+        "items": ["Para one still one", "Para two", "Para three"],
+        "title": ""
+      }
+    ]
+  },
+  {
+    "markdown": "### Fixed\nprose after heading\n* item",
+    "plainText": "Fixed\n• Item",
+    "sections": [
+      {
+        "displayTitle": "Fixed",
+        "items": ["Item"],
+        "title": "Fixed"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.6.0](https://github.com/emretfn/cornermark/compare/v0.5.0...v0.6.0) (2026-11-30)\n\n\n### New\n\n* Voice cleanup for the microphone track ([#55](https://github.com/emretfn/cornermark/issues/55)) ([#61](https://github.com/emretfn/cornermark/issues/61)) ([91e933e](https://github.com/emretfn/cornermark/commit/91e933ee41d2e4a0b495f9794920acbb5c5630c2)), closes [#56](https://github.com/emretfn/cornermark/issues/56) [#57](https://github.com/emretfn/cornermark/issues/57) [#58](https://github.com/emretfn/cornermark/issues/58) [#59](https://github.com/emretfn/cornermark/issues/59) [#60](https://github.com/emretfn/cornermark/issues/60) [#62](https://github.com/emretfn/cornermark/issues/62)",
+    "plainText": "New\n• Voice cleanup for the microphone track (#55) (#61) (91e933e), closes #56 #57 #58 #59 #60 #62",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Voice cleanup for the microphone track (#55) (#61) (91e933e), closes #56 #57 #58 #59 #60 #62"],
+        "title": "New"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.5.0](https://github.com/emretfn/cornermark/compare/v0.4.0...v0.5.0) (2026-11-09)\n\n\n### New\n\n* **l10n:** show the interface in 40 languages and switch without a restart ([#53](https://github.com/emretfn/cornermark/issues/53)) ([dcee256](https://github.com/emretfn/cornermark/commit/dcee25670152769a1f7263bc93eb1110af68f64a))",
+    "plainText": "New\n• Show the interface in 40 languages and switch without a restart",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Show the interface in 40 languages and switch without a restart"],
+        "title": "New"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.4.0](https://github.com/emretfn/cornermark/compare/v0.3.0...v0.4.0) (2026-11-06)\n\n\n### New\n\n* record the screen and edit recordings ([#40](https://github.com/emretfn/cornermark/issues/40)) ([7e027b8](https://github.com/emretfn/cornermark/commit/7e027b81979e8310f2dadf453871a4fc0c34724a))\n\n\n### Fixed\n\n* **build:** give development builds their own identity ([#39](https://github.com/emretfn/cornermark/issues/39)) ([a456b8b](https://github.com/emretfn/cornermark/commit/a456b8bddb1f941fc2d9ad2d09ac4f93c03cc84f))",
+    "plainText": "New\n• Record the screen and edit recordings\n\nFixed\n• Give development builds their own identity",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Record the screen and edit recordings"],
+        "title": "New"
+      },
+      {
+        "displayTitle": "Fixed",
+        "items": ["Give development builds their own identity"],
+        "title": "Fixed"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.3.0](https://github.com/emretfn/cornermark/compare/v0.2.1...v0.3.0) (2026-11-04)\n\n\n### New\n\n* **menu:** open a panel with capture tiles and recent captures from the menu bar ([#7](https://github.com/emretfn/cornermark/issues/7)) ([a935a42](https://github.com/emretfn/cornermark/commit/a935a427b531d5ba0b167dbae99b497f18b9e366))\n* update Cornermark from the menu bar and see what's new ([#6](https://github.com/emretfn/cornermark/issues/6)) ([22f4452](https://github.com/emretfn/cornermark/commit/22f4452fd263e927a37e6fc561c6901460fd3a57))",
+    "plainText": "New\n• Open a panel with capture tiles and recent captures from the menu bar\n• Update Cornermark from the menu bar and see what's new",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Open a panel with capture tiles and recent captures from the menu bar", "Update Cornermark from the menu bar and see what's new"],
+        "title": "New"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.2.1](https://github.com/emretfn/cornermark/compare/v0.2.0...v0.2.1) (2026-11-03)\n\n\n### Bug Fixes\n\n* **settings:** show refused keys and held modifiers in ShortcutRecorderView ([#4](https://github.com/emretfn/cornermark/issues/4)) ([28cff43](https://github.com/emretfn/cornermark/commit/28cff436fd27128861701118d137af89775bbcd5))",
+    "plainText": "Fixed\n• Show refused keys and held modifiers in ShortcutRecorderView",
+    "sections": [
+      {
+        "displayTitle": "Fixed",
+        "items": ["Show refused keys and held modifiers in ShortcutRecorderView"],
+        "title": "Fixed"
+      }
+    ]
+  },
+  {
+    "markdown": "## [0.2.0](https://github.com/emretfn/cornermark/compare/v0.1.0...v0.2.0) (2026-11-03)\n\n\n### Features\n\n* publish a styled DMG with release-please ([#1](https://github.com/emretfn/cornermark/issues/1)) ([b60d6ae](https://github.com/emretfn/cornermark/commit/b60d6aedbb1c1096f40291a1d72f25417e0ea5d3))",
+    "plainText": "New\n• Publish a styled DMG with release-please",
+    "sections": [
+      {
+        "displayTitle": "New",
+        "items": ["Publish a styled DMG with release-please"],
+        "title": "New"
+      }
+    ]
+  }
+]
