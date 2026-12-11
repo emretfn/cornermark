@@ -161,3 +161,7 @@ pub mod stream {
         }
     }
 }
+
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    None
+}

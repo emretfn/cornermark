@@ -254,5 +254,15 @@ pub mod stream {
     }
 }
 
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let (mut created, mut exited, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+    // SAFETY: the current process's pseudo handle and four writable FILETIMEs.
+    unsafe { GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user) }.ok()?;
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    Some(std::time::Duration::from_nanos((ticks(kernel) + ticks(user)) * 100))
+}
+
 /// H.264 MP4 through Media Foundation.
 pub mod media;

@@ -13,6 +13,7 @@
 //! Only `style=video` records here. A project (R7) and a GIF (R6) report "not available yet".
 
 pub mod controls;
+pub mod self_test;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};

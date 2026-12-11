@@ -219,16 +219,14 @@ fn local(rect: &Rect, display: &Rect) -> [f32; 4] {
     ]
 }
 
+/// What every recording control shares: never part of a screenshot or a recording, Cornermark's
+/// own or another app's; never the keys; at the status bar's level (Swift `RecordingPanel`).
+pub fn overlay_options() -> OverlayOptions {
+    OverlayOptions { keys: KeyPolicy::None, exclude_from_capture: true, level: OverlayLevel::Status, ..Default::default() }
+}
+
 fn options(display: DisplayTarget, input: OverlayInput) -> OverlayOptions {
-    OverlayOptions {
-        display,
-        input,
-        keys: KeyPolicy::None,
-        // Never part of a screenshot or a recording, Cornermark's own or another app's.
-        exclude_from_capture: true,
-        level: OverlayLevel::Status,
-        ..Default::default()
-    }
+    OverlayOptions { display, input, ..overlay_options() }
 }
 
 /// The overlays, made on first use and kept, hidden, for the next recording.

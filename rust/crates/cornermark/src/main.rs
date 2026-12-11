@@ -14,6 +14,11 @@ fn main() {
         cornermark::capture::self_test::run(report);
         return;
     }
+    if let Some(i) = args.iter().position(|a| a == "--record-self-test") {
+        let report = args.get(i + 1).map_or_else(|| std::env::temp_dir().join("cornermark-record-self-test.txt"), Into::into);
+        cornermark::recording::self_test::run(report);
+        return;
+    }
     if headless && args.iter().any(|a| a == "--menu-panel") {
         cornermark::menu::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--menu-panel")).run();
     } else if headless && args.iter().any(|a| a == "--capture-overlay") {
