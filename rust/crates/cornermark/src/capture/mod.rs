@@ -12,6 +12,7 @@
 
 pub mod output;
 pub mod overlay;
+pub mod scrolling;
 pub mod self_test;
 pub mod session;
 
@@ -136,6 +137,7 @@ struct Inner {
     keys_on: Mutex<Option<u32>>,
     huds: Huds,
     last_selection: Mutex<Option<Rect>>,
+    scrolling: scrolling::Scrolling,
     me: OnceLock<Weak<Inner>>,
 }
 
@@ -167,16 +169,17 @@ impl Capturer {
             panes: Mutex::default(),
             keys_on: Mutex::default(),
             last_selection: Mutex::default(),
+            scrolling: scrolling::Scrolling::default(),
             me: OnceLock::new(),
         });
         inner.me.set(Arc::downgrade(&inner)).ok();
         Capturer(inner)
     }
 
-    /// Opens the overlay for `mode` (Swift `beginCapture`). Area only for now: the other modes
-    /// arrive with C3–C5 and R1 and report not available.
+    /// Opens the overlay for `mode` (Swift `beginCapture`). Area and scrolling for now: the other modes
+    /// arrive with C3, C4 and R1 and report not available.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
-        if mode != CaptureMode::Area {
+        if !matches!(mode, CaptureMode::Area | CaptureMode::Scrolling) {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
         let inner = &self.0;
@@ -191,7 +194,7 @@ impl Capturer {
             let result = me.services.source.displays();
             let app = me.app.clone();
             app.update(move |_, _| match result {
-                Ok(displays) if !displays.is_empty() => me.present(serial, displays),
+                Ok(displays) if !displays.is_empty() => me.present(serial, mode, displays),
                 Ok(_) => me.failed(serial, CaptureFailure::NoDisplay),
                 Err(e) => me.failed(serial, e),
             });
@@ -235,6 +238,7 @@ impl Inner {
         self.serial.fetch_add(1, Ordering::SeqCst);
         self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
         self.hide_panes();
+        self.stop_scrolling();
     }
 
     fn hide_panes(&self) {
@@ -258,7 +262,7 @@ impl Inner {
     }
 
     /// Shows the frozen displays with the selection chrome (Swift `present`). UI thread.
-    fn present(&self, serial: u64, displays: Vec<DisplaySnapshot>) {
+    fn present(&self, serial: u64, mode: CaptureMode, displays: Vec<DisplaySnapshot>) {
         if self.serial.load(Ordering::SeqCst) != serial {
             return;
         }
@@ -267,7 +271,12 @@ impl Inner {
             Point::new(f.mid_x(), f.mid_y())
         });
         let key_display = displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
-        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::area(displays.clone(), cursor));
+        let session = if mode == CaptureMode::Scrolling {
+            Session::scrolling(displays.clone(), cursor)
+        } else {
+            Session::area(displays.clone(), cursor)
+        };
+        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
         let shown: Vec<u32> = displays.iter().map(|d| d.geometry.id).collect();
         for display in displays {
             let pane = self.pane(&display.geometry);
@@ -340,6 +349,7 @@ impl Inner {
     fn heard(&self, notice: Notice) {
         match notice {
             Notice::Changed(from) => {
+                self.start_scrolling_if_picked();
                 for (id, pane) in self.panes.lock().unwrap_or_else(|e| e.into_inner()).iter() {
                     if *id != from {
                         pane.update(|p, _| p.revision += 1);
@@ -364,10 +374,11 @@ impl Inner {
         let session = self.session.lock().unwrap_or_else(|e| e.into_inner()).take();
         let serial = self.serial.fetch_add(1, Ordering::SeqCst) + 1;
         self.hide_panes();
+        let page = self.stop_scrolling();
         let Some(mut session) = session else { return };
         let me = self.me();
         std::thread::spawn(move || {
-            let outcome = session.resolve(&finish);
+            let outcome = if finish == Finish::Scrolled { scrolling::outcome(page) } else { session.resolve(&finish) };
             if let Some(rect) = session.last_selection() {
                 *me.last_selection.lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
             }
