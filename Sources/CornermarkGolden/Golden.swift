@@ -9,6 +9,7 @@ public enum Golden {
         case selection
         case render
         case capture
+        case stitch
     }
 
     /// Files by path relative to the fixture root, such as `url-actions/parses.json`.
@@ -20,6 +21,7 @@ public enum Golden {
         case .selection: files = SelectionFixtures.files()
         case .render: files = RenderFixtures.files()
         case .capture: files = CaptureFixtures.files()
+        case .stitch: files = StitchFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
     }

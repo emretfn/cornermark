@@ -106,6 +106,16 @@ final class GoldenFixturesTests: XCTestCase {
         let png = try PNG(XCTUnwrap(files["capture/across-displays.png"]))
         XCTAssertEqual(png.size, [400, 200])
     }
+    func testScrollStitchesRecordOutcomesAndTheStitchedPage() throws {
+        let files = try Golden.generate(.stitch)
+        let clean = try XCTUnwrap(try json(files, "stitch/overlapping-slices.json") as? [String: Any])
+        let outcomes = try XCTUnwrap(clean["outcomes"] as? [NSDictionary])
+        XCTAssertEqual(outcomes, [["case": "started"], ["case": "appended", "lines": 140], ["case": "appended", "lines": 160],
+                                  ["case": "appended", "lines": 90], ["case": "appended", "lines": 210], ["case": "appended", "lines": 100]])
+        XCTAssertEqual(clean["lineCount"] as? Int, 1000)
+        XCTAssertEqual(try PNG(XCTUnwrap(files["stitch/overlapping-slices.png"])).size, [60, 1000])
+        XCTAssertNotNil(files["stitch/overlapping-slices/frame-0.png"])
+    }
 }
 
 /// A decoded PNG with its pixels in RGBA8, top row first.
