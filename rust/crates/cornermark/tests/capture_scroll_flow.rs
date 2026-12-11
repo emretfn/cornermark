@@ -15,6 +15,7 @@ use cornermark::hot_keys;
 use cornermark::settings::{AfterCapture, SettingsStore, SharedStore, lock, shared};
 use cornermark_capture::synthetic::{self, ScrollingWindow};
 use cornermark_capture::{Bitmap, FakeScreenSource};
+use cornermark_core::document::CaptureKind;
 use cornermark_core::geometry::{Point, Rect};
 
 #[derive(Default)]
@@ -42,6 +43,8 @@ struct Run {
     outputs: Arc<Recorded>,
     capturer: Capturer,
     source: Arc<FakeScreenSource>,
+    /// The kind and size of every capture delivered (what the Quick Access card hears).
+    delivered: Arc<Mutex<Vec<(CaptureKind, u32, u32)>>>,
 }
 
 /// A 200×150 pt window at x 100, top 50 of display 1 (600×400 @1x), whose 600 px page moves up
@@ -70,11 +73,14 @@ fn run(name: &str, events: &str) -> Run {
         ask_permission: Arc::new(|| panic!("the permission is granted")),
     };
     let capturer = capture::install(&mut app, store, services);
+    let delivered = Arc::new(Mutex::new(Vec::new()));
+    let heard = delivered.clone();
+    capturer.on_delivered(move |shot, _| heard.lock().unwrap().push((shot.kind, shot.image.width(), shot.image.height())));
     let script = dir.join("script.json");
     std::fs::write(&script, events).unwrap();
     let args = ["--script", script.to_str().unwrap(), "--realtime", "--size", "600x400"];
     app.args(args.map(String::from)).try_run().unwrap();
-    Run { dir, outputs, capturer, source }
+    Run { dir, outputs, capturer, source, delivered }
 }
 
 fn wait_for(path: &Path) -> bool {
@@ -114,6 +120,7 @@ fn a_scrolling_capture_of_a_test_owned_window_saves_one_stitched_png() {
     assert_eq!(copied.len(), 1, "one picture copied");
     assert_eq!(Bitmap::decode_png(&copied[0]).unwrap(), page);
     assert!(!run.capturer.is_open(), "the overlay closed");
+    assert_eq!(*run.delivered.lock().unwrap(), [(CaptureKind::Scrolling, 200, 600)], "delivered once, as a scrolling capture");
     let calls = run.source.calls();
     assert_eq!(calls.first().map(String::as_str), Some("displays"));
     assert!(calls[1..].iter().all(|c| c == "display 1"), "only the area's display is polled: {calls:?}");
@@ -137,6 +144,7 @@ fn escape_in_the_scrolling_hud_cancels_and_stops_polling() {
     std::thread::sleep(Duration::from_millis(400));
     assert_eq!(run.source.calls().len(), polls, "polling stopped");
     assert!(run.outputs.copied.lock().unwrap().is_empty(), "nothing captured");
+    assert!(run.delivered.lock().unwrap().is_empty(), "nothing delivered");
     assert!(!run.dir.join("Desktop").exists(), "nothing saved");
     std::fs::remove_dir_all(&run.dir).unwrap();
 }
