@@ -22,6 +22,8 @@ mod other;
 #[cfg(not(any(target_os = "macos", windows)))]
 use other as os;
 
+pub mod media;
+pub mod stream;
 pub mod windows_privacy;
 
 /// Prepares this process to be the app's one running instance, before any window or tray icon

@@ -121,7 +121,9 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
     let _ = on_change;
 }
 
+pub mod media;
 pub mod screen;
+pub mod stream;
 
 #[repr(C)]
 struct Tm {
