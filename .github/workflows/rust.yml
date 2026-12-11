@@ -44,6 +44,9 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Port of the Swift L10nCheck: the Rust code's strings against the 40 shared catalogs.
+      - name: L10n check
+        run: cargo run --locked -p l10n-check
       - name: Test (headless snapshots on Metal)
         run: cargo test --workspace --locked --no-fail-fast
       - name: Build for Intel
@@ -69,6 +72,9 @@ jobs:
           cache-on-failure: true
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Port of the Swift L10nCheck: the Rust code's strings against the 40 shared catalogs.
+      - name: L10n check
+        run: cargo run --locked -p l10n-check
       - name: Test (D3D12 WARP)
         run: cargo test --workspace --locked --no-fail-fast
       - name: Build (release)

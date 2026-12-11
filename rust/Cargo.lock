@@ -644,9 +644,12 @@ dependencies = [
 name = "cornermark"
 version = "0.6.0"
 dependencies = [
+ "cornermark-l10n",
  "cornermark-platform",
  "png",
  "rune",
+ "rune-i18n",
+ "serde_json",
 ]
 
 [[package]]
@@ -1564,6 +1567,14 @@ dependencies = [
  "euclid",
  "polycool",
  "smallvec",
+]
+
+[[package]]
+name = "l10n-check"
+version = "0.6.0"
+dependencies = [
+ "cornermark-l10n",
+ "serde_json",
 ]
 
 [[package]]
