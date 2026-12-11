@@ -168,3 +168,14 @@ fn right_to_left_turns_glyphs_that_point_along_the_line() {
     assert_eq!(directional("checkmark", true), "checkmark");
     assert_eq!(directional("rotate.right", true), "rotate.right");
 }
+
+#[test]
+fn every_key_symbol_a_swift_shortcut_label_writes_is_an_icon() {
+    use cornermark_design::glyph::key_symbol;
+    // HotKey.keyNames, EditorShortcuts and the modifier symbols, plus Enter and Escape.
+    for c in "⌘⌥⌃⇧↩⏎⎋⌫⌦⇥←→↑↓↖↘⇞⇟␣".chars() {
+        let name = key_symbol(c).unwrap_or_else(|| panic!("no key glyph for {c}"));
+        assert!(named(name).is_some(), "{c}: {name} is not drawn");
+    }
+    assert_eq!(key_symbol('A'), None);
+}

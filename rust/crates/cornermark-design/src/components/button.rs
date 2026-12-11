@@ -83,7 +83,8 @@ impl Button {
         }
         b = b.child(ink(text(self.title).font(style).a11y_hidden(), t, i, text_role));
         if let Some(keys) = self.shortcut {
-            b = b.child(ink(text(keys).font(type_::READOUT).ml(space::S8).a11y_hidden(), t, i, text_role));
+            // Key symbols are drawn from the icon set, not the font (`key_label`).
+            b = b.child(crate::key_label(t, &keys, type_::READOUT, text_role(i.state())).ml(space::S8));
         }
         finish(press(b, t, i), i)
     }

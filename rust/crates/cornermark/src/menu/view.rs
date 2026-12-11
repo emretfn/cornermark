@@ -210,11 +210,10 @@ fn tile_view(tile: &Tile, t: Theme) -> El {
         .child(el().w_full().h(size::ICON_LARGE).center().child(glyph::glyph(tile.symbol, size::ICON_LARGE, t.c(ink))))
         .child(line(&tile.title, text::CAPTION, ink).mt(5.0));
     if let Some(shortcut) = &tile.shortcut {
-        // Keys read left to right in every language, as AppKit lays out a string with no
-        // right-to-left letters in it.
-        c = c.child(
-            line(shortcut, text::READOUT, if enabled { Role::TextSecondary } else { Role::TextDisabled }).mt(2.0).dir(Direction::Ltr),
-        );
+        // Key symbols are icons (`key_label`), left to right in every language.
+        let role = if enabled { Role::TextSecondary } else { Role::TextDisabled };
+        let keys = cornermark_design::key_label(t, shortcut, text::READOUT, role);
+        c = c.child(row().w_full().h(text::READOUT.line_height).mt(2.0).justify_center().center_y().child(keys));
     }
     e.child(c)
 }

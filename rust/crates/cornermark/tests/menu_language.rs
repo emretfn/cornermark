@@ -30,12 +30,14 @@ fn the_open_panel_follows_the_language_and_every_string_goes_through_the_catalog
     l10n::set_pseudo_language(Language::En, |s| format!("‹{s}›"));
     rt.frame(4.0 / 60.0);
     rt.frame(5.0 / 60.0);
-    // Pin titles are the user's data; shortcuts are key caps.
+    // Pin titles are the user's data; shortcuts are keys.
     let bare: Vec<_> = texts(&rt)
         .into_iter()
         .filter(|(_, t)| !(t.starts_with('‹') && t.ends_with('›')))
         .filter(|(_, t)| !t.starts_with("Pin ") && !t.chars().any(|c| matches!(c, '\u{2303}' | '\u{2325}' | '\u{21E7}' | '\u{2318}' | '+')))
         .filter(|(_, t)| !t.starts_with("Ctrl"))
+        // A shortcut's key name beside its symbol icons: "2", "K", "F5".
+        .filter(|(_, t)| !(t.chars().count() <= 3 && t.chars().all(|c| c.is_ascii_alphanumeric())))
         .collect();
     assert!(bare.is_empty(), "strings that skip the catalogs: {bare:?}");
     l10n::set_language(Language::En);
