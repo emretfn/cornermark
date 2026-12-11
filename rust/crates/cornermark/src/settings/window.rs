@@ -16,6 +16,7 @@ use super::recorder::Recorder;
 use super::system::System;
 use super::{Settings, SharedStore, lock, panes};
 use crate::actions::ActionId;
+use crate::hot_keys::{self, Detached, HotKeys, SharedHotKeys};
 use crate::language;
 
 /// The window's key: headless tools reach it with `--window settings`.
@@ -80,8 +81,7 @@ impl Pane {
     }
 }
 
-/// How a global shortcut's registration went (Swift `HotKeyStatus`). The registration itself
-/// arrives with the global shortcuts (S3); until then nothing is registered.
+/// How a global shortcut's registration went (Swift `HotKeyStatus`); [`hot_keys`] registers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HotKeyStatus {
     Unassigned,
@@ -99,14 +99,15 @@ pub struct SettingsWindow {
     pub recorder: Recorder,
     /// Why the login item could not be changed, shown under its row.
     pub login_error: Option<String>,
-    /// How each global shortcut's registration went.
-    pub hot_keys: HashMap<ActionId, HotKeyStatus>,
+    /// The global shortcuts' registrations: re-applied when a shortcut changes, read for how
+    /// each went.
+    pub hot_keys: SharedHotKeys,
     /// [`cornermark_l10n::revision`] the view last saw; a change re-renders in place.
     pub language_revision: u64,
 }
 
 impl SettingsWindow {
-    pub fn new(store: SharedStore, system: Arc<dyn System>) -> SettingsWindow {
+    pub fn new(store: SharedStore, system: Arc<dyn System>, hot_keys: SharedHotKeys) -> SettingsWindow {
         SettingsWindow {
             store,
             system,
@@ -114,9 +115,19 @@ impl SettingsWindow {
             menus: BTreeMap::new(),
             recorder: Recorder::default(),
             login_error: None,
-            hot_keys: HashMap::new(),
+            hot_keys,
             language_revision: cornermark_l10n::revision(),
         }
+    }
+
+    /// How `id`'s global shortcut registration went.
+    pub fn hot_key_status(&self, id: ActionId) -> HotKeyStatus {
+        hot_keys::lock(&self.hot_keys).status(id)
+    }
+
+    /// Every global shortcut's status (Swift `hotKeyStatus()`).
+    pub fn hot_key_statuses(&self) -> HashMap<ActionId, HotKeyStatus> {
+        hot_keys::lock(&self.hot_keys).statuses()
     }
 
     /// The settings now.
@@ -125,10 +136,14 @@ impl SettingsWindow {
     }
 
     /// Changes the settings, then does what a change asks of the app (Swift
-    /// `AppCoordinator.settingsChanged`): the login item and the interface language.
+    /// `AppCoordinator.settingsChanged`): the global shortcuts, the login item and the interface
+    /// language.
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
         let changed = lock(&self.store).update(f);
         if let Some((old, new)) = changed {
+            if old.custom_shortcuts != new.custom_shortcuts || old.disabled_shortcuts != new.disabled_shortcuts {
+                hot_keys::lock(&self.hot_keys).apply(&new.shortcuts());
+            }
             if old.launch_at_login != new.launch_at_login {
                 self.apply_login_item(new.launch_at_login);
             }
@@ -230,23 +245,33 @@ fn on_key(s: &mut SettingsWindow, e: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
+type Context = (SharedStore, Arc<dyn System>, SharedHotKeys);
+
 thread_local! {
     /// What the next window made on this thread starts from: [`AppSpec`] takes a plain `fn` to
     /// make the state, so [`app`] leaves the store and the system here for it.
-    static CONTEXT: RefCell<Option<(SharedStore, Arc<dyn System>)>> = const { RefCell::new(None) };
+    static CONTEXT: RefCell<Option<Context>> = const { RefCell::new(None) };
 }
 
 fn init() -> SettingsWindow {
     let context = CONTEXT.with(|c| c.borrow().clone());
-    let (store, system) = context.unwrap_or_else(|| (super::shared(super::SettingsStore::memory()), Arc::new(super::system::Live)));
-    SettingsWindow::new(store, system)
+    let (store, system, hot_keys) = context.unwrap_or_else(|| {
+        (super::shared(super::SettingsStore::memory()), Arc::new(super::system::Live), hot_keys::shared(HotKeys::new(Box::new(Detached))))
+    });
+    SettingsWindow::new(store, system, hot_keys)
 }
 
-/// The window as an app of its own: what headless tests and `--window settings` render, and
-/// what [`spec`] wraps for the running app.
+/// The window as an app of its own, with no global shortcuts registered: what headless tools
+/// render.
 pub fn app(store: SharedStore, system: Arc<dyn System>) -> App<SettingsWindow> {
+    app_with(store, system, hot_keys::shared(HotKeys::new(Box::new(Detached))))
+}
+
+/// The window over the app's global shortcut registrations `hot_keys`: what [`spec`] wraps for
+/// the running app, and what tests drive with a fake registrar.
+pub fn app_with(store: SharedStore, system: Arc<dyn System>, hot_keys: SharedHotKeys) -> App<SettingsWindow> {
     cornermark_design::register_fonts();
-    CONTEXT.with(|c| *c.borrow_mut() = Some((store, system)));
+    CONTEXT.with(|c| *c.borrow_mut() = Some((store, system, hot_keys)));
     let app = App::new(AppSpec {
         families: cornermark_design::FAMILIES,
         on_key: Some(on_key),
@@ -263,8 +288,8 @@ pub fn app(store: SharedStore, system: Arc<dyn System>) -> App<SettingsWindow> {
 }
 
 /// The window for the running app: created hidden, opened from the menu panel or a link.
-pub fn spec(store: SharedStore, system: Arc<dyn System>) -> rune::WindowSpec<SettingsWindow> {
-    rune::WindowSpec::from_app(KEY, app(store, system).windowless())
+pub fn spec(store: SharedStore, system: Arc<dyn System>, hot_keys: SharedHotKeys) -> rune::WindowSpec<SettingsWindow> {
+    rune::WindowSpec::from_app(KEY, app_with(store, system, hot_keys).windowless())
 }
 
 /// Keeps the window on the current language: its title, sidebar and pages rebuild in place.

@@ -8,12 +8,14 @@ use rune::{App, AppHandle, WindowHandle};
 
 use super::system::Live;
 use super::{SettingsWindow, SharedStore, window};
+use crate::hot_keys::SharedHotKeys;
 
 static WINDOW: OnceLock<(AppHandle<SettingsWindow>, WindowHandle)> = OnceLock::new();
 
 /// Adds the Settings window to `app`, hidden until opened, on the app's settings `store`.
-pub(crate) fn install<S: 'static>(app: &mut App<S>, store: SharedStore) {
-    let handles = app.window(window::spec(store, Arc::new(Live)));
+/// The window re-applies and reads the app's global shortcut registrations, `hot_keys`.
+pub(crate) fn install<S: 'static>(app: &mut App<S>, store: SharedStore, hot_keys: SharedHotKeys) {
+    let handles = app.window(window::spec(store, Arc::new(Live), hot_keys));
     WINDOW.set(handles).ok();
 }
 
