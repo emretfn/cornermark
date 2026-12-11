@@ -16,8 +16,9 @@ RUNS="${1:-3}"
 OUT=build/perf
 mkdir -p "$OUT"
 
-swift build -c release --product HarnessExport >/dev/null
-BIN="$(swift build -c release --show-bin-path)/HarnessExport"
+# HarnessExport uses @testable imports, so its release build needs testing enabled; the export code is still optimized.
+swift build -c release -Xswiftc -enable-testing --product HarnessExport >/dev/null
+BIN="$(swift build -c release -Xswiftc -enable-testing --show-bin-path)/HarnessExport"
 if [ ! -x "$OUT/make-movie" ] || [ scripts/perf/make-movie.swift -nt "$OUT/make-movie" ]; then
     swiftc -O scripts/perf/make-movie.swift -o "$OUT/make-movie"
 fi
