@@ -4,8 +4,10 @@
 //! launch has (the single-instance claim, the tray icon and its menu panel) and runs it.
 
 pub mod actions;
+pub mod capture;
 pub mod dispatch;
 pub mod hot_keys;
+pub mod hud;
 pub mod identity;
 pub mod language;
 mod links;
@@ -88,7 +90,7 @@ pub fn app() -> App<Shell> {
 
 impl Default for Box<dyn dispatch::Features> {
     fn default() -> Self {
-        Box::new(dispatch::ShellFeatures)
+        Box::new(dispatch::ShellFeatures::default())
     }
 }
 

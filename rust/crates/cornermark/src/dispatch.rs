@@ -157,11 +157,20 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
 
 /// The live app's features. Each feature's ticket overrides its method here; the rest report
 /// "not available yet". Settings opens its window (S2); in a headless run, which has none, it
-/// reports not available.
+/// reports not available. Captures go to the capturer `capture::install` puts here (C1).
 #[derive(Debug, Default)]
-pub struct ShellFeatures;
+pub struct ShellFeatures {
+    pub capture: Option<crate::capture::Capturer>,
+}
 
 impl Features for ShellFeatures {
+    fn capture(&mut self, mode: CaptureMode) -> Outcome {
+        match &self.capture {
+            Some(capturer) => capturer.begin(mode),
+            None => Outcome::NotAvailableYet(Feature::Capture),
+        }
+    }
+
     fn open_settings(&mut self) -> Outcome {
         if crate::settings::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::Settings) }
     }

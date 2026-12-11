@@ -317,6 +317,15 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Where captures are saved: the chosen folder with `~` expanded, else `fallback` (Swift
+    /// `resolvedSaveFolder(default:)`).
+    pub fn resolved_save_folder(&self, fallback: &std::path::Path) -> std::path::PathBuf {
+        match &self.save_folder {
+            Some(folder) => std::path::PathBuf::from(expand_tilde(folder)),
+            None => fallback.to_path_buf(),
+        }
+    }
+
     /// The choices of the Close automatically popup: `None` is Never (Swift `autoCloseChoices`).
     pub const AUTO_CLOSE_CHOICES: [Option<f64>; 6] = [None, Some(3.0), Some(5.0), Some(8.0), Some(15.0), Some(30.0)];
 
@@ -579,4 +588,15 @@ fn recording_json(r: &RecordingPreferences) -> Value {
         },
         "audio": Value::Object(audio),
     })
+}
+
+/// `~/x` as the full path (Swift `expandingTildeInPath`).
+pub fn expand_tilde(path: &str) -> String {
+    match path.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+            let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
+            format!("{home}{rest}")
+        }
+        _ => path.to_owned(),
+    }
 }

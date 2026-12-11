@@ -18,9 +18,11 @@ cornermark-core.workspace = true
 cornermark-design.workspace = true
 rune-i18n.workspace = true
 serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+cornermark-capture.workspace = true
+png.workspace = true
 
 [dev-dependencies]
-png.workspace = true
 
 [lints]
 workspace = true

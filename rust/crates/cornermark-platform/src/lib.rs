@@ -91,6 +91,12 @@ pub fn local_now() -> [i32; 6] {
     os::local_now()
 }
 
+/// Where the pointer is, in global AppKit points (y up), or `None` where it is not read yet
+/// (Windows: W2). A read; no permission involved.
+pub fn pointer_location() -> Option<(f64, f64)> {
+    os::pointer_location()
+}
+
 /// The sound after a capture: macOS plays "Grab" (or the alert sound when the system has no
 /// such sound), as the Swift app does. Windows plays nothing yet (docs/windows-deviations.md).
 pub fn play_capture_sound() {

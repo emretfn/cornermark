@@ -55,6 +55,10 @@ pub fn local_now() -> [i32; 6] {
 
 pub fn play_capture_sound() {}
 
+pub fn pointer_location() -> Option<(f64, f64)> {
+    None
+}
+
 /// Screen capture on this system arrives with its own ticket (Windows: W2).
 pub mod screen {
     use crate::screen::{Display, Image, ScreenError, Window};

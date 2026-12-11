@@ -177,7 +177,7 @@ fn general(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
         .collect();
 
     let folder = match &v.save_folder {
-        Some(f) => expand_tilde(f),
+        Some(f) => super::model::expand_tilde(f),
         None => s.system.default_save_folder().display().to_string(),
     };
     let folder_buttons = hstack(
@@ -252,17 +252,6 @@ fn general(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
             )],
         ),
     ]
-}
-
-/// `~/x` as the full path (Swift `resolvedSaveFolder`).
-fn expand_tilde(path: &str) -> String {
-    match path.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
-            let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
-            format!("{home}{rest}")
-        }
-        _ => path.to_owned(),
-    }
 }
 
 // MARK: Shortcuts

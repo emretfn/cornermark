@@ -123,3 +123,8 @@ pub fn play_capture_sound() {
         None => NSBeep(),
     }
 }
+
+pub fn pointer_location() -> Option<(f64, f64)> {
+    let p = objc2_app_kit::NSEvent::mouseLocation();
+    Some((p.x, p.y))
+}
