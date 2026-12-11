@@ -73,9 +73,25 @@ impl Session {
     }
 
     fn start(config: MachineConfig, displays: Vec<DisplaySnapshot>, cursor: Point) -> Session {
+        Session::new(displays, config, cursor)
+    }
+
+    /// A session over `displays` that runs `config` (Swift `present`): the all-in-one overlay
+    /// (`Flow::Adjustable`), the timer (`Flow::TimedFullscreen`), and so on. The machine has begun
+    /// with the pointer at `cursor`; a timed flow is already counting down.
+    pub fn new(displays: Vec<DisplaySnapshot>, config: MachineConfig, cursor: Point) -> Session {
         let mut machine = SelectionMachine::new(config);
         machine.send(Input::Begin { cursor });
-        Session { machine, frozen: displays, ended: false, last_selection: None, source: None, window_shadow: true }
+        let ended = matches!(machine.state, OverlayState::Finished(_));
+        Session { machine, frozen: displays, ended, last_selection: None, source: None, window_shadow: true }
+    }
+
+    /// The seconds still to count, while the timer runs.
+    pub fn countdown(&self) -> Option<i32> {
+        match self.machine.state {
+            OverlayState::Countdown { remaining, .. } => Some(remaining),
+            _ => None,
+        }
     }
 
     /// Where a picked window is pictured from, and whether its shadow is included by default.
@@ -179,8 +195,62 @@ impl Session {
         }
     }
 
+    /// [`Session::resolve`], except that a timed capture pictures its displays afresh from
+    /// `source`, as they are when the countdown ends (Swift `resolve` with `fresh`). Blocks: call
+    /// it off the UI thread, once the overlay has left the screen.
+    pub fn resolve_with(&mut self, finish: &Finish, source: &dyn ScreenSource) -> Outcome {
+        let Finish::Capture(target, kind @ CaptureKind::Timed) = finish else { return self.resolve(finish) };
+        match target {
+            Target::Area(selection) => {
+                let mut touched: Vec<u32> = self
+                    .frozen
+                    .iter()
+                    .filter(|d| !d.geometry.frame.intersection(&selection.rect).is_empty())
+                    .map(|d| d.geometry.id)
+                    .collect();
+                touched.sort_unstable();
+                let mut fresh = Vec::with_capacity(touched.len());
+                for id in touched {
+                    match source.display(id) {
+                        Ok(d) => fresh.push(d),
+                        Err(e) => return Outcome::Failed(e),
+                    }
+                }
+                match area::composite(&selection.rect, &fresh) {
+                    Some(shot) => {
+                        self.last_selection = Some(selection.rect);
+                        Outcome::Captured(CaptureOutput { image: shot.image, kind: *kind, point_scale: shot.point_scale })
+                    }
+                    None => Outcome::Failed(CaptureFailure::Other("The selection is empty".into())),
+                }
+            }
+            Target::Fullscreen(display) => match source.display(display.id) {
+                Ok(d) => Outcome::Captured(CaptureOutput { image: d.image, kind: *kind, point_scale: d.geometry.scale }),
+                Err(e) => Outcome::Failed(e),
+            },
+            Target::Window(..) => self.resolve(finish),
+        }
+    }
+
     /// Geometry of every display, for the overlay panes.
     pub fn geometry(&self) -> Vec<DisplayGeometry> {
         self.frozen.iter().map(|d| d.geometry.clone()).collect()
     }
+}
+
+/// The part of `previous` still on `displays`, or `None` when none of it is (Swift
+/// `PreviousSelection.recapturable`): a display that went away just adds nothing.
+pub fn recapturable(previous: &Rect, displays: &[DisplaySnapshot]) -> Option<Rect> {
+    let screen = displays.iter().fold(Rect::NULL, |acc, d| acc.union(&d.geometry.frame));
+    let kept = previous.intersection(&screen);
+    (!kept.is_empty()).then_some(kept)
+}
+
+/// Capture Previous Area without an overlay (Swift `run(.previousArea)`): the remembered area
+/// cut from `displays` as they are now. `None` when none of it is on a display any more: the
+/// caller then lets the person pick a new area.
+pub fn previous_area(previous: &Rect, displays: &[DisplaySnapshot]) -> Option<CaptureOutput> {
+    let rect = recapturable(previous, displays)?;
+    let shot = area::composite(&rect, displays)?;
+    Some(CaptureOutput { image: shot.image, kind: CaptureKind::Area, point_scale: shot.point_scale })
 }
