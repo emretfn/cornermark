@@ -52,6 +52,41 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
     let _ = on_change;
 }
 
+pub fn local_now() -> [i32; 6] {
+    super::utc_now()
+}
+
+pub fn play_capture_sound() {}
+
+pub fn pointer_location() -> Option<(f64, f64)> {
+    None
+}
+
+/// Screen capture on this system arrives with its own ticket (Windows: W2).
+pub mod screen {
+    use crate::screen::{Display, Image, ScreenError, Window};
+
+    pub fn displays() -> Result<Vec<Display>, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn capture_display(_id: u32, _width: u32, _height: u32) -> Result<Image, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn windows() -> Result<Vec<Window>, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn shared_display_count() -> Result<usize, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn capture_window(_id: u32, _include_shadow: bool) -> Result<Image, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+}
+
 pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }

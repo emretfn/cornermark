@@ -185,6 +185,43 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     }
 }
 
+pub fn local_now() -> [i32; 6] {
+    // SAFETY: fills and returns a plain struct; no pointers involved.
+    let t = unsafe { ::windows::Win32::System::SystemInformation::GetLocalTime() };
+    [t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond].map(i32::from)
+}
+
+pub fn play_capture_sound() {}
+
+pub fn pointer_location() -> Option<(f64, f64)> {
+    None
+}
+
+/// Screen capture on this system arrives with its own ticket (Windows: W2).
+pub mod screen {
+    use crate::screen::{Display, Image, ScreenError, Window};
+
+    pub fn displays() -> Result<Vec<Display>, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn capture_display(_id: u32, _width: u32, _height: u32) -> Result<Image, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn windows() -> Result<Vec<Window>, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn shared_display_count() -> Result<usize, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn capture_window(_id: u32, _include_shadow: bool) -> Result<Image, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+}
+
 pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }

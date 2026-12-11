@@ -18,15 +18,15 @@ cornermark-core.workspace = true
 cornermark-design.workspace = true
 rune-i18n.workspace = true
 serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+cornermark-capture.workspace = true
+png.workspace = true
 ureq.workspace = true
 cornermark-updater.workspace = true
 
 [build-dependencies]
 # Windows only: the icon and version resource (build.rs), as Pano embeds them.
 embed-resource = "3"
-
-[dev-dependencies]
-png.workspace = true
 
 [lints]
 workspace = true

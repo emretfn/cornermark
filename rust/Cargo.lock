@@ -773,17 +773,29 @@ dependencies = [
 name = "cornermark"
 version = "0.6.0"
 dependencies = [
+ "cornermark-capture",
  "cornermark-core",
  "cornermark-design",
  "cornermark-l10n",
  "cornermark-platform",
  "cornermark-updater",
  "embed-resource",
+ "image",
  "png",
  "rune",
  "rune-i18n",
  "serde_json",
  "ureq",
+]
+
+[[package]]
+name = "cornermark-capture"
+version = "0.6.0"
+dependencies = [
+ "cornermark-core",
+ "cornermark-platform",
+ "png",
+ "serde_json",
 ]
 
 [[package]]
@@ -816,11 +828,15 @@ dependencies = [
 name = "cornermark-platform"
 version = "0.6.0"
 dependencies = [
+ "block2 0.6.2",
  "libc",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-av-foundation",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation 0.3.2",
+ "objc2-screen-capture-kit",
  "rune",
  "windows",
  "windows-registry",
@@ -2656,6 +2672,21 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
+]
+
+[[package]]
+name = "objc2-screen-capture-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "74b7c5390f477482f001bc354d6571a70db7e4f8d5288e860c45521fbce11394"
+dependencies = [
+ "block2 0.6.2",
+ "libc",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-media",
+ "objc2-foundation 0.3.2",
 ]
 
 [[package]]

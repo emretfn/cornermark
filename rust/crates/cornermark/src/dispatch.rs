@@ -159,24 +159,33 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
 /// "not available yet". Settings (S2) and What's New (M2) open their windows; in a headless run,
 /// which has none, they report not available. Check for Updates (M2) runs in the shell, which
 /// `shell` reaches; without it (a bare `ShellFeatures::default()`) it reports not available.
+/// Captures go to the capturer `capture::install` puts in `capture` (C1).
 #[derive(Default)]
 pub struct ShellFeatures {
     pub shell: Option<rune::AppHandle<crate::Shell>>,
+    pub capture: Option<crate::capture::Capturer>,
 }
 
 impl ShellFeatures {
     pub fn new(shell: rune::AppHandle<crate::Shell>) -> ShellFeatures {
-        ShellFeatures { shell: Some(shell) }
+        ShellFeatures { shell: Some(shell), ..ShellFeatures::default() }
     }
 }
 
 impl std::fmt::Debug for ShellFeatures {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ShellFeatures").field("shell", &self.shell.is_some()).finish()
+        f.debug_struct("ShellFeatures").field("shell", &self.shell.is_some()).field("capture", &self.capture.is_some()).finish()
     }
 }
 
 impl Features for ShellFeatures {
+    fn capture(&mut self, mode: CaptureMode) -> Outcome {
+        match &self.capture {
+            Some(capturer) => capturer.begin(mode),
+            None => Outcome::NotAvailableYet(Feature::Capture),
+        }
+    }
+
     fn open_settings(&mut self) -> Outcome {
         if crate::settings::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::Settings) }
     }
