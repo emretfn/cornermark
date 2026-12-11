@@ -11,15 +11,21 @@ use rune::{AppHandle, Direction};
 use crate::Shell;
 
 /// The language at launch: the system's first preferred language Cornermark speaks, else English.
-/// (A language picked in Settings wins once settings exist; milestone 2.)
 pub fn at_launch() -> Language {
     Language::resolve(rune_i18n::system_languages().iter().map(String::as_str))
 }
 
-/// Sets the interface language at launch. Numbers keep the system's region settings when the
-/// system already runs in that language (`de_CH` stays Swiss), as the Swift app does.
-pub fn set_at_launch() {
-    let language = at_launch();
+/// Sets the interface language at launch: the one picked in Settings, else [`at_launch`].
+/// Numbers keep the system's region settings when the system already runs in that language
+/// (`de_CH` stays Swiss), as the Swift app does.
+pub fn set_at_launch(picked: Option<Language>) {
+    apply_setting(picked);
+}
+
+/// Shows the interface in the language picked in Settings, or the system's when `None` (Swift
+/// `L10n.setLanguage(settings.interfaceLanguage(preferences:))`). Every open window follows.
+pub fn apply_setting(picked: Option<Language>) {
+    let language = picked.unwrap_or_else(at_launch);
     match cornermark_platform::system_locale() {
         Some(locale) => l10n::set_language_in(language, &locale),
         None => l10n::set_language(language),

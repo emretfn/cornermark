@@ -13,6 +13,7 @@ public enum Golden {
         case video
         case voice
         case design
+        case settings
     }
 
     /// Files by path relative to the fixture root, such as `url-actions/parses.json`.
@@ -28,6 +29,7 @@ public enum Golden {
         case .video: files = VideoFixtures.files()
         case .voice: files = try VoiceFixtures.files()
         case .design: files = DesignFixtures.files()
+        case .settings: files = SettingsFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
     }

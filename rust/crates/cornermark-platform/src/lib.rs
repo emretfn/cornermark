@@ -39,3 +39,48 @@ pub fn claim_instance(app_id: &str, schemes: &[&str]) -> bool {
 pub fn system_locale() -> Option<String> {
     os::system_locale().filter(|l| !l.is_empty())
 }
+
+/// Whether the app may use a camera or microphone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceAccess {
+    Allowed,
+    Denied,
+    /// The system has not asked yet (macOS). Asking happens in the recording flows.
+    NotAsked,
+}
+
+// Status reads. None of these asks for a permission or shows a prompt: macOS
+// `CGPreflightScreenCaptureAccess`, `IOHIDCheckAccess` and `AVCaptureDevice.authorizationStatus`
+// only read the system's answer. Windows has no per-app screen or input permission for desktop
+// apps; its microphone and camera switches are read in milestone 7 (W tickets) and report
+// allowed until then.
+
+/// Screen Recording.
+pub fn screen_capture_allowed() -> bool {
+    os::screen_capture_allowed()
+}
+
+/// Input Monitoring (listening to keys and clicks).
+pub fn input_monitoring_allowed() -> bool {
+    os::input_monitoring_allowed()
+}
+
+pub fn microphone_access() -> DeviceAccess {
+    os::microphone_access()
+}
+
+pub fn camera_access() -> DeviceAccess {
+    os::camera_access()
+}
+
+/// Opens a system settings link (`x-apple.systempreferences:…`, `ms-settings:…`) in the system's
+/// settings app. Returns false when it could not be handed over.
+pub fn open_settings_link(url: &str) -> bool {
+    os::open_settings_link(url)
+}
+
+/// Asks for a folder with the system's folder chooser, `prompt` on its default button. Blocks
+/// until it closes; `None` when cancelled or unavailable.
+pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
+    os::pick_folder(prompt)
+}

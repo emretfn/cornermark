@@ -12,3 +12,29 @@ pub fn system_locale() -> Option<String> {
         .find(|v| !v.is_empty() && v != "C" && v != "POSIX")
         .map(|v| v.split('.').next().unwrap_or_default().to_owned())
 }
+
+pub fn screen_capture_allowed() -> bool {
+    true
+}
+
+pub fn input_monitoring_allowed() -> bool {
+    true
+}
+
+pub fn microphone_access() -> super::DeviceAccess {
+    super::DeviceAccess::Allowed
+}
+
+pub fn camera_access() -> super::DeviceAccess {
+    super::DeviceAccess::Allowed
+}
+
+pub fn open_settings_link(url: &str) -> bool {
+    let _ = url;
+    false
+}
+
+pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
+    let _ = prompt;
+    None
+}

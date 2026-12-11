@@ -16,3 +16,33 @@ pub fn system_locale() -> Option<String> {
     let len = usize::try_from(written).ok()?.checked_sub(1)?;
     String::from_utf16(&buffer[..len]).ok()
 }
+
+// Desktop apps need no screen or input permission on Windows. The microphone and camera privacy
+// switches are read with the Windows recording sources (W tickets); allowed until then.
+
+pub fn screen_capture_allowed() -> bool {
+    true
+}
+
+pub fn input_monitoring_allowed() -> bool {
+    true
+}
+
+pub fn microphone_access() -> super::DeviceAccess {
+    super::DeviceAccess::Allowed
+}
+
+pub fn camera_access() -> super::DeviceAccess {
+    super::DeviceAccess::Allowed
+}
+
+/// `ms-settings:` links open the Settings app through the shell.
+pub fn open_settings_link(url: &str) -> bool {
+    std::process::Command::new("explorer.exe").arg(url).spawn().is_ok()
+}
+
+/// The folder chooser arrives with the Windows shell work (W tickets).
+pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
+    let _ = prompt;
+    None
+}

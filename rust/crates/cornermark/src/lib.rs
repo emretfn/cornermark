@@ -9,6 +9,7 @@ pub mod language;
 mod links;
 pub mod menu;
 mod panel;
+pub mod settings;
 pub mod tray;
 mod view;
 
@@ -70,7 +71,7 @@ pub fn run() {
     if !cornermark_platform::claim_instance(id.bundle_id, &[id.url_scheme]) {
         return;
     }
-    language::set_at_launch();
+    language::set_at_launch(None);
     language::apply_to_rune(&cornermark_l10n::current());
     let mut app = app();
     panel::install(&mut app);

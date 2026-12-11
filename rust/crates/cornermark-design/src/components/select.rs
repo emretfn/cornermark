@@ -301,6 +301,9 @@ pub struct Select {
     state: SelectState,
     width: Option<f32>,
     placement: Option<([f32; 4], bool)>,
+    /// The menu's frame in window points and the window's width, for a menu drawn in a layer.
+    window_frame: Option<([f32; 4], f32)>,
+    layer: Option<&'static str>,
     interaction: Interaction,
 }
 
@@ -339,6 +342,8 @@ impl Select {
             state: SelectState::default(),
             width: None,
             placement: None,
+            window_frame: None,
+            layer: None,
             interaction: Interaction::default(),
         }
     }
@@ -360,10 +365,21 @@ impl Select {
         let menu = [self.width.unwrap_or(0.0), menu_height(&self.items)];
         let rtl = cornermark_l10n::is_right_to_left();
         // In window points, then made relative to the field, which the menu hangs from.
-        self.placement = cx.layout_with(&self.key, move |field| {
+        let placed = cx.layout_with(&self.key, move |field| {
             let (r, above) = place_menu(menu, field, [0.0, 0.0, ww, wh], rtl);
-            ([r[0] - field[0], r[1] - field[1], r[2], r[3]], above)
+            (([r[0] - field[0], r[1] - field[1], r[2], r[3]], above), r)
         });
+        self.placement = placed.map(|(p, _)| p);
+        self.window_frame = placed.map(|(_, r)| (r, ww));
+        self
+    }
+
+    /// Draws the open menu in the window's layer `target` (an `El::overlay_target` spanning the
+    /// window from its top-left), above everything laid out after the field. Needs
+    /// [`Self::place_in`]. A form whose rows follow the field needs it: a menu drawn in place
+    /// would sit under the next rows.
+    pub fn in_layer(mut self, target: &'static str) -> Self {
+        self.layer = Some(target);
         self
     }
 
@@ -526,6 +542,7 @@ impl Select {
                 }
             }
         });
+        let (layer_target, window_frame) = (self.layer, self.window_frame);
         let mut out = col().child(trigger);
         if open {
             // Open, the menu sees every key first, wherever focus is.
@@ -546,7 +563,15 @@ impl Select {
                     }
                 }
             });
-            out = out.child(menu);
+            match (layer_target, window_frame) {
+                (Some(target), Some((r, ww))) => {
+                    // The layer spans the window and mirrors in a right-to-left language, so
+                    // the menu's inset is from the leading edge.
+                    let x = if cornermark_l10n::is_right_to_left() { ww - r[0] - r[2] } else { r[0] };
+                    out = out.portal(target, menu.absolute(x, r[1]));
+                }
+                _ => out = out.child(menu),
+            }
         }
         out
     }
