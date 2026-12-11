@@ -112,3 +112,11 @@ fn icu_locale(tag: &str, calendar: &str) -> String {
         None => format!("{base}@calendar={calendar}"),
     }
 }
+
+pub fn tray_is_light() -> bool {
+    false
+}
+
+pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
+    let _ = on_change;
+}

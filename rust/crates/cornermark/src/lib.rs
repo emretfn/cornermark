@@ -8,6 +8,7 @@ pub mod dispatch;
 pub mod hot_keys;
 pub mod identity;
 pub mod language;
+pub mod launch;
 mod links;
 pub mod menu;
 mod panel;
@@ -28,8 +29,9 @@ use crate::menu::model::{PanelInputs, PanelItem};
 pub struct Shell {
     /// The last link on the app's scheme the system opened with it.
     pub last_link: Option<String>,
-    /// What became of that link when it did not run: "Not available yet: capture" for a feature
-    /// not ported yet, "Ignored: …" with the parse error. `None` when it ran.
+    /// What became of that link, or of the last file opened with the app, when it did not run:
+    /// "Not available yet: capture" for a feature not ported yet, "Ignored: …" with the parse
+    /// error. `None` when it ran.
     pub last_link_report: Option<String>,
     /// The features links and actions reach ([`dispatch::Features`]).
     pub features: Box<dyn dispatch::Features>,
@@ -89,7 +91,7 @@ pub fn app() -> App<Shell> {
     cornermark_design::register_fonts();
     let spec = AppSpec { families: cornermark_design::FAMILIES, ..AppSpec::new(id.name, view::SIZE, shell, view::view) };
     // An accessory app on macOS: no Dock icon, launching takes no focus (Swift `.accessory`).
-    let app = App::new(spec).windowless().accessory().on_open_url(links::on_open_url);
+    let app = App::new(spec).windowless().accessory().on_open_url(links::on_open_url).on_open_files(launch::on_open_files);
     language::follow(app.handle());
     let handle = app.handle();
     app.handle().update(move |s, _| {
@@ -128,6 +130,15 @@ pub fn run() {
     let shell_store = store.clone();
     // The global shortcuts register as soon as the app runs (Swift `installHotKeys`).
     let (mut app, hot_keys) = hot_keys::install(app(), store.clone());
+    if cfg!(windows) {
+        // Windows passes a file opened with the app as an argument: this launch's, and a later
+        // launch's through the single-instance pipe.
+        let files = launch::files(&std::env::args_os().skip(1).collect::<Vec<_>>(), std::env::current_dir().ok().as_deref());
+        app = app.on_open_args(launch::on_open_args);
+        if !files.is_empty() {
+            app.handle().update(move |s, _| launch::open(s, &files));
+        }
+    }
     let service = updates::live_service();
     let window_service = service.clone();
     app.handle().update(move |s, _| {
@@ -147,6 +158,15 @@ pub fn run() {
         Ok(t) => {
             t.set_title(tray::status_title(id, &menu::model::UpdateState::Idle));
             *panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
+            // Windows draws the icon as it is: redraw it when the taskbar turns light or dark.
+            cornermark_platform::watch_tray_theme(|light| {
+                if let Ok(guard) = panel::TRAY.lock()
+                    && let Some(t) = guard.as_ref()
+                    && let Err(e) = t.set_icon(tray::icon(light))
+                {
+                    eprintln!("cornermark: tray icon: {e:?}");
+                }
+            });
         }
         Err(e) => eprintln!("cornermark: menu bar item unavailable: {e:?}"),
     }

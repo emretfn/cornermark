@@ -52,3 +52,25 @@ fn quit_from_the_panel_quits_and_settings_reaches_the_app() {
     rt.frame(2.0 / 60.0);
     assert_eq!(rt.take_shell_request(), Some(rune::Shell::Quit), "Quit Cornermark quits");
 }
+
+/// The opaque pixels' colours of the viewfinder drawn for a tray background.
+fn inks(light_tray: bool) -> Vec<[u8; 3]> {
+    let (side, px) = tray::icon_rgba(light_tray);
+    assert_eq!(px.len(), (side * side * 4) as usize);
+    let mut inks: Vec<[u8; 3]> = px.chunks(4).filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect();
+    inks.dedup();
+    inks
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_the_icon_is_a_black_template_the_menu_bar_tints() {
+    assert_eq!(inks(false), vec![[0, 0, 0]]);
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn on_windows_the_icon_is_white_on_a_dark_taskbar_and_black_on_a_light_one() {
+    assert_eq!(inks(false), vec![[255, 255, 255]]);
+    assert_eq!(inks(true), vec![[0, 0, 0]]);
+}
