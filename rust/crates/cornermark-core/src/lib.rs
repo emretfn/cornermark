@@ -5,8 +5,10 @@
 
 pub mod annotation_geometry;
 pub mod arrow_shape;
+pub mod crop_geometry;
 pub mod document;
 pub mod document_json;
 pub mod edit;
 pub mod geometry;
+pub mod grid_position;
 pub mod selection;

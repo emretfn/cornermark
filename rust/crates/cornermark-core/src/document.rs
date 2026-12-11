@@ -57,6 +57,8 @@ macro_rules! raw_enum {
     };
 }
 
+pub(crate) use raw_enum;
+
 raw_enum!(ArrowStyle { Classic = "classic", Tapered = "tapered", Outline = "outline", Curved = "curved" });
 raw_enum!(BlurMode { Smooth = "smooth", Secure = "secure" });
 raw_enum!(TextStylePreset {
