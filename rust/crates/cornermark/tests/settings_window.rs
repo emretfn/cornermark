@@ -5,26 +5,31 @@
 use std::sync::Arc;
 
 use cornermark::actions::{ActionId, HotKey, modifiers};
+use cornermark::hot_keys::{self, HotKeys, RegisterError};
 use cornermark::settings::form::metrics;
 use cornermark::settings::system::{Access, Fake, PrivacyPane, Request};
 use cornermark::settings::window::{self, SCROLL_KEY};
-use cornermark::settings::{
-    AfterCapture, HotKeyStatus, Pane, SaveFormat, ScreenCorner, Settings, SettingsStore, SettingsWindow, Size3, lock, shared,
-};
+use cornermark::settings::{AfterCapture, Pane, SaveFormat, ScreenCorner, Settings, SettingsStore, SettingsWindow, Size3, lock, shared};
 use rune::{ElementInfo, Env, Key, KeyEvent, Mods, Runtime};
 
 struct World {
     rt: Runtime<SettingsWindow>,
     fake: Arc<Fake>,
+    /// Stands in for the system's global shortcuts: nothing is registered for real.
+    registrar: hot_keys::Fake,
 }
 
 fn world_with(store: SettingsStore) -> World {
     let fake = Arc::new(Fake::default());
-    let app = window::app(shared(store), fake.clone());
+    let registrar = hot_keys::Fake::default();
+    let keys = hot_keys::shared(HotKeys::new(Box::new(registrar.clone())));
+    // Registered at launch, as the app does.
+    hot_keys::lock(&keys).apply(&store.value().shortcuts());
+    let app = window::app_with(shared(store), fake.clone(), keys);
     let mut rt = app.headless_runtime(metrics::WINDOW, Env::new(false, 1.0));
     rt.frame(0.0);
     rt.frame(1.0 / 60.0);
-    World { rt, fake }
+    World { rt, fake, registrar }
 }
 
 fn world() -> World {
@@ -250,10 +255,9 @@ fn the_language_popup_offers_system_then_every_language_by_its_own_name() {
 #[test]
 fn shortcuts_record_a_new_key_refuse_one_without_modifiers_and_switch_off_with_delete() {
     let mut w = world();
-    w.rt.state.hot_keys.insert(ActionId::Area, HotKeyStatus::Registered);
     w.show(Pane::Shortcuts);
-    let default = w.settings().hot_key(ActionId::Area);
-    assert!(default.is_some());
+    let default = w.settings().hot_key(ActionId::Area).expect("a default");
+    assert_eq!(w.registrar.action_on(default), Some(ActionId::Area), "the default is registered at launch");
     assert_eq!(w.text_of("shortcutStatus.area"), "Active");
 
     w.click("shortcut.area");
@@ -262,6 +266,9 @@ fn shortcuts_record_a_new_key_refuse_one_without_modifiers_and_switch_off_with_d
     let custom = HotKey::new(40, modifiers::CONTROL | modifiers::OPTION);
     assert_eq!(w.settings().custom_shortcuts.get("area"), Some(&custom), "recording Ctrl+Opt+K stores the shortcut");
     assert!(!w.rt.state.recorder.is_recording(ActionId::Area));
+    assert_eq!(w.registrar.action_on(custom), Some(ActionId::Area), "the global registration moved to the new key");
+    assert_eq!(w.registrar.action_on(default), None, "and let go of the old one");
+    assert_eq!(w.text_of("shortcutStatus.area"), "Active");
 
     w.click("shortcut.area");
     w.key(Key::Text("k".into()), Mods::default());
@@ -277,21 +284,48 @@ fn shortcuts_record_a_new_key_refuse_one_without_modifiers_and_switch_off_with_d
     w.click("shortcut.area");
     w.key(Key::Backspace, Mods::default());
     assert!(w.settings().disabled_shortcuts.contains("area") && w.settings().hot_key(ActionId::Area).is_none(), "Delete switches it off");
+    assert_eq!(w.text_of("shortcutStatus.area"), "Off");
+    assert_eq!(w.registrar.action_on(custom), None, "nothing stays registered for it");
 
     w.click("shortcutReset.area");
-    assert_eq!(w.settings().hot_key(ActionId::Area), default, "Reset restores the default");
+    assert_eq!(w.settings().hot_key(ActionId::Area), Some(default), "Reset restores the default");
     assert!(!w.settings().disabled_shortcuts.contains("area"));
+    assert_eq!(w.registrar.action_on(default), Some(ActionId::Area), "and re-registers it");
+    assert_eq!(w.text_of("shortcutStatus.area"), "Active");
 }
 
 #[test]
-fn a_shortcut_that_failed_to_register_says_why_in_red_and_permissions_summarises_it() {
+fn a_shortcut_already_used_by_another_action_shows_the_conflict() {
     let mut w = world();
-    w.rt.state.hot_keys.insert(ActionId::Area, HotKeyStatus::Registered);
-    w.rt.state.hot_keys.insert(ActionId::Window, HotKeyStatus::Failed("Taken by Screenshot".into()));
     w.show(Pane::Shortcuts);
-    assert_eq!(w.text_of("shortcutStatus.window"), "Not working: Taken by Screenshot");
+    let area = w.settings().hot_key(ActionId::Area).unwrap();
+    w.click("shortcut.ocr");
+    // The dev build's Capture Area: ⌃⌥⇧2.
+    w.key(Key::Text("2".into()), Mods { ctrl: true, alt: true, shift: true, ..Mods::default() });
+    assert_eq!(w.settings().custom_shortcuts.get("ocr"), Some(&area));
+    assert_eq!(w.text_of("shortcutStatus.ocr"), "Not working: Same shortcut as Capture Area");
+    assert_eq!(w.registrar.action_on(area), Some(ActionId::Area), "the first holder keeps the key");
+    w.click("shortcutReset.ocr");
+    assert_eq!(w.text_of("shortcutStatus.ocr"), "Active");
+}
+
+#[test]
+fn a_shortcut_the_system_refused_says_why_in_red_and_permissions_summarises_it() {
+    let mut w = world();
+    let window = w.settings().hot_key(ActionId::Window).unwrap();
+    w.registrar.fail(window, RegisterError::Taken);
+    let shortcuts = w.settings().shortcuts();
+    hot_keys::lock(&w.rt.state.hot_keys).apply(&shortcuts);
+    w.show(Pane::Shortcuts);
+    assert_eq!(w.text_of("shortcutStatus.window"), "Not working: Taken by another app or macOS");
+    assert_eq!(w.text_of("shortcutStatus.area"), "Active");
     w.show(Pane::Permissions);
-    assert_eq!(w.text_of("permissions.shortcuts"), "1 active, 1 not working. See the Shortcuts pane.");
+    assert_eq!(w.text_of("permissions.shortcuts"), "8 active, 1 not working. See the Shortcuts pane.");
+    w.registrar.stop_failing();
+    hot_keys::lock(&w.rt.state.hot_keys).apply(&shortcuts);
+    w.show(Pane::General);
+    w.show(Pane::Permissions);
+    assert_eq!(w.text_of("permissions.shortcuts"), "9 shortcuts active");
 }
 
 #[test]
@@ -414,7 +448,7 @@ fn permissions_reads_screen_recording_and_opens_system_settings() {
     w.show(Pane::General);
     w.show(Pane::Permissions);
     assert_eq!(w.text_of("permissions.status"), "Allowed");
-    assert_eq!(w.text_of("permissions.shortcuts"), "0 shortcuts active");
+    assert_eq!(w.text_of("permissions.shortcuts"), "9 shortcuts active", "the nine defaults registered at launch");
 }
 
 #[test]

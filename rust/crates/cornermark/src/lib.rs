@@ -5,6 +5,7 @@
 
 pub mod actions;
 pub mod dispatch;
+pub mod hot_keys;
 pub mod identity;
 pub mod language;
 mod links;
@@ -59,12 +60,17 @@ impl Shell {
         self.performed.push(item);
         match item {
             PanelItem::Action(ActionId::Quit) => tx.quit(),
-            PanelItem::Action(id) => {
-                if let Some(action) = url_action::AppAction::make(id, self.timer_seconds()) {
-                    dispatch::perform(&action, self.features.as_mut());
-                }
-            }
+            PanelItem::Action(id) => self.run_action(id, tx),
             _ => {}
+        }
+    }
+
+    /// Runs the action `id` names through the features links reach (Swift `perform(id:)`): what
+    /// a menu item and a global shortcut do. Actions without an [`url_action::AppAction`] (Quit)
+    /// do nothing here.
+    pub fn run_action(&mut self, id: ActionId, _tx: &mut Tx) {
+        if let Some(action) = url_action::AppAction::make(id, self.timer_seconds()) {
+            dispatch::perform(&action, self.features.as_mut());
         }
     }
 }
@@ -106,10 +112,11 @@ pub fn run() {
     // Before anything is built, so every window and menu starts in the right language.
     language::set_at_launch(settings::lock(&store).value().language);
     language::apply_to_rune(&cornermark_l10n::current());
-    let mut app = app();
     let shell_store = store.clone();
+    // The global shortcuts register as soon as the app runs (Swift `installHotKeys`).
+    let (mut app, hot_keys) = hot_keys::install(app(), store.clone());
     app.handle().update(move |s, _| s.settings = shell_store);
-    settings::live::install(&mut app, store);
+    settings::live::install(&mut app, store, hot_keys);
     panel::install(&mut app);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
