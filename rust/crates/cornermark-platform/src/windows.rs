@@ -254,46 +254,5 @@ pub mod stream {
     }
 }
 
-/// No encoder or decoder on this system.
-pub mod media {
-    use std::path::Path;
-
-    use crate::media::{BgraFrame, MediaError, Pixels, VideoInfo, VideoSettings};
-
-    #[derive(Clone)]
-    pub enum Native {}
-
-    impl Native {
-        pub fn size(&self) -> (u32, u32) {
-            match *self {}
-        }
-        pub fn to_bgra(&self) -> BgraFrame {
-            match *self {}
-        }
-    }
-
-    pub enum Writer {}
-
-    impl Writer {
-        pub fn create(_path: &Path, _settings: &VideoSettings) -> Result<Writer, MediaError> {
-            Err(MediaError::Unsupported)
-        }
-        pub fn is_ready(&self) -> bool {
-            match *self {}
-        }
-        pub fn append(&mut self, _pixels: &Pixels, _time_ns: i64) -> Result<(), MediaError> {
-            match *self {}
-        }
-        pub fn finish(self, _end_ns: i64) -> Result<(), MediaError> {
-            match self {}
-        }
-        pub fn cancel(self) {
-            match self {}
-        }
-    }
-
-    pub fn read_video(_path: &Path, _each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
-        Err(MediaError::Unsupported)
-    }
-}
-
+/// H.264 MP4 through Media Foundation.
+pub mod media;

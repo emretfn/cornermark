@@ -158,7 +158,9 @@ unsafe fn complete(sample: &CMSampleBuffer) -> bool {
 }
 
 /// Waits for a ScreenCaptureKit completion handler that reports only an error.
-fn completion() -> (RcBlock<dyn Fn(*mut NSError)>, std::sync::mpsc::Receiver<Result<(), ScreenError>>) {
+type Completion = (RcBlock<dyn Fn(*mut NSError)>, std::sync::mpsc::Receiver<Result<(), ScreenError>>);
+
+fn completion() -> Completion {
     let (reply, rx): (Reply<()>, _) = reply();
     let block = RcBlock::new(move |e: *mut NSError| send(&reply, if e.is_null() { Ok(()) } else { Err(error(e)) }));
     (block, rx)

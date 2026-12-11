@@ -47,7 +47,10 @@ impl Pacing {
 
 /// The handle a test advances a manual source with.
 #[derive(Clone, Default)]
-pub struct Manual(Arc<Mutex<Option<Box<dyn FnMut() + Send>>>>);
+pub struct Manual(Arc<Mutex<Option<NextFrame>>>);
+
+/// Delivers a manual source's next picture.
+type NextFrame = Box<dyn FnMut() + Send>;
 
 impl std::fmt::Debug for Manual {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
