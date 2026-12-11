@@ -15,3 +15,6 @@ What the Swift app makes of GitHub's release feed (`Update.swift`, `WhatsNewWind
   languages; `updateAvailable` is the menu bar item's VoiceOver label while an update waits.
 - `dates.json`: the date under each version heading (`Date.FormatStyle(date: .long, time: .omitted)` in `L10n.locale`
   on a Mac running en_US), in UTC.
+- `errors.json`: what the install alert says (`UpdateError.message` for each case, with the path
+  `/Applications/Cornermark.app`, network detail `offline`, process detail `hdiutil failed.`), its title and the download
+  notice for 0.7.0, in five languages.

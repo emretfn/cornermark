@@ -184,3 +184,7 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
         _ => super::iso_date(seconds),
     }
 }
+
+pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}

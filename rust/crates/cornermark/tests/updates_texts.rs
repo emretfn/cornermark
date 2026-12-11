@@ -1,11 +1,11 @@
 //! What the updater and What's New say, against the Swift app's words (fixtures/golden/updates):
 //! menu titles and the menu bar label per state in five languages, the release-notes text of the
 //! install question, and the date under each version in all 40 languages (macOS: the same system
-//! formatter Swift uses). One test: it switches the process-wide language.
+//! formatter Swift uses), and what the install alert says for each failure. One test: it switches the process-wide language.
 
 use cornermark::menu::model::UpdateState;
 use cornermark::tray;
-use cornermark::updates::{display_title, notes_summary, plain_text};
+use cornermark::updates::{UpdateError, display_title, notes_summary, plain_text};
 use cornermark_core::update::{AppRelease, ReleaseNotes};
 use cornermark_l10n::Language;
 use serde_json::Value;
@@ -45,6 +45,38 @@ fn the_updater_s_words_match_swift() {
         assert_eq!(tray::status_title(cornermark::identity::RELEASE, &st), row["statusLabel"].as_str().unwrap_or(""), "{at}");
         if st.status_label().is_some() {
             assert_eq!(tray::accessibility_label(cornermark::identity::RELEASE, &st), s(&row["updateAvailable"]), "{at}");
+        }
+    }
+    cornermark_l10n::set_language_in(Language::En, "en_US");
+
+    // What the install alert says, its title and the download notice (M3).
+    for row in fixture("errors.json").as_array().unwrap() {
+        let language = Language::from_code(s(&row["language"])).unwrap();
+        cornermark_l10n::set_language_in(language, "en_US");
+        let lang = s(&row["language"]);
+        assert_eq!(cornermark_l10n::tr("Cornermark could not install the update"), s(&row["installTitle"]), "{lang}");
+        assert_eq!(
+            cornermark_l10n::tr_args("Downloading Cornermark {version}", &[("version", "0.7.0".into())]),
+            s(&row["downloading"]),
+            "{lang}"
+        );
+        let messages = row["messages"].as_object().unwrap();
+        assert_eq!(messages.len(), 10);
+        for (name, swift) in messages {
+            let error = match name.as_str() {
+                "selfNotReleaseSigned" => UpdateError::SelfNotReleaseSigned,
+                "signatureMismatch" => UpdateError::SignatureMismatch,
+                "versionMismatch" => UpdateError::VersionMismatch,
+                "bundleMissing" => UpdateError::BundleMissing,
+                "noDownload" => UpdateError::NoDownload,
+                "cannotReplace" => UpdateError::CannotReplace("/Applications/Cornermark.app".into()),
+                "relaunchFailed" => UpdateError::RelaunchFailed,
+                "badResponse" => UpdateError::BadResponse,
+                "network" => UpdateError::Network("offline".into()),
+                "process" => UpdateError::Process("hdiutil failed.".into()),
+                other => panic!("unknown error {other}"),
+            };
+            assert_eq!(error.message(), s(swift), "{lang} {name}");
         }
     }
     cornermark_l10n::set_language_in(Language::En, "en_US");

@@ -296,6 +296,19 @@ enum UpdateFixtures {
             }
         }
 
+        // What the install alert says for each failure, and its title and the install notice (M3).
+        let errors: [(String, UpdateError)] = [("selfNotReleaseSigned", .selfNotReleaseSigned), ("signatureMismatch", .signatureMismatch),
+                                               ("versionMismatch", .versionMismatch), ("bundleMissing", .bundleMissing), ("noDownload", .noDownload),
+                                               ("cannotReplace", .cannotReplace(path: "/Applications/Cornermark.app")), ("relaunchFailed", .relaunchFailed),
+                                               ("badResponse", .badResponse), ("network", .network("offline")), ("process", .process("hdiutil failed."))]
+        var errorRows: [JSON] = []
+        for language in [Language.en, .de, .tr, .ar, .ja] {
+            L10n.setLanguage(language, current: Locale(identifier: "en_US"))
+            errorRows.append(["language": .string(language.rawValue), "installTitle": .string(tr("Cornermark could not install the update")),
+                              "downloading": .string(tr("Downloading Cornermark {version}", ["version": "0.7.0"])),
+                              "messages": .object(Dictionary(uniqueKeysWithValues: errors.map { ($0.0, JSON.string($0.1.message)) }))])
+        }
+
         // The date under each version heading, in UTC so the file does not depend on the machine's time zone.
         let instants: [Double] = [1_793_700_000, 1_765_456_336, 0, 1_772_323_200]
         var dates: [JSON] = []
@@ -317,6 +330,7 @@ enum UpdateFixtures {
             "history.json": JSON.array(history).data,
             "states.json": JSON.array(stateRows).data,
             "dates.json": JSON.array(dates).data,
+            "errors.json": JSON.array(errorRows).data,
             "README.md": Data(readme.utf8),
         ]
     }
@@ -339,6 +353,9 @@ enum UpdateFixtures {
       languages; `updateAvailable` is the menu bar item's VoiceOver label while an update waits.
     - `dates.json`: the date under each version heading (`Date.FormatStyle(date: .long, time: .omitted)` in `L10n.locale`
       on a Mac running en_US), in UTC.
+    - `errors.json`: what the install alert says (`UpdateError.message` for each case, with the path
+      `/Applications/Cornermark.app`, network detail `offline`, process detail `hdiutil failed.`), its title and the download
+      notice for 0.7.0, in five languages.
 
     """
 }

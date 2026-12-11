@@ -51,3 +51,7 @@ pub fn tray_is_light() -> bool {
 pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
     let _ = on_change;
 }
+
+pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}

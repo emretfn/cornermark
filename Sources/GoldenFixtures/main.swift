@@ -6,6 +6,10 @@ import Foundation
 // rewrites only those subfolders.
 let root = Golden.defaultRoot(packageFile: #filePath)
 let args = Array(CommandLine.arguments.dropFirst())
+// swift run GoldenFixtures install-update <Cornermark.app>: the Swift updater against a fake release (rust/scripts/check-swift-update.sh).
+if args.first == "install-update", args.count == 2 {
+    exit(UpdateHarness.run(bundle: URL(fileURLWithPath: args[1])))
+}
 do {
     if args.isEmpty {
         let files = try Golden.generateAll()

@@ -101,6 +101,16 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "${NAME}"
   Sleep 600
 !macroend
 
+; An update: cargo-packager-updater ends the app and runs this setup with /S /R (silent, then
+; reopen the app, as the Swift updater relaunches it). A plain install opens nothing by itself.
+Function .onInstSuccess
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/R" $1
+  IfErrors +2
+    Exec '"$INSTDIR\${EXE}"'
+FunctionEnd
+
 ; A file type the app opens: a ProgID with the app's open command, listed under each extension's
 ; OpenWithProgids so Explorer offers it in Open With without taking over the default app.
 !macro ProgId ID DESCRIPTION
