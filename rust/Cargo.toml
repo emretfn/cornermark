@@ -26,6 +26,13 @@ regex = { version = "1", default-features = false, features = ["std", "unicode"]
 png = "0.18"
 # The update check's HTTP client (as Pano uses it); rustls, no compression.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+cornermark-updater = { path = "crates/cornermark-updater" }
+# Installing updates after the first Rust release (M3): minisign-signed, on macOS and Windows.
+cargo-packager-updater = "0.2.3"
+# Signs the update assets in CI. 0.7 writes the Ed25519 signatures cargo-packager-updater checks.
+minisign = "0.7.9"
+base64 = "0.22"
+tempfile = "3"
 
 # Unsafe code is forbidden everywhere except the platform modules (crates/cornermark-platform
 # sets its own policy). Every other crate takes these lints with `[lints] workspace = true`.

@@ -1,0 +1,28 @@
+[package]
+name = "cornermark-updater"
+description = "Installs Cornermark updates (cargo-packager-updater, minisign) and signs the release's update assets."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cornermark-update-manifest"
+path = "src/bin/cornermark-update-manifest.rs"
+
+# The Windows installer's stand-in in tests/install_windows.rs; never bundled.
+[[bin]]
+name = "cornermark-fake-setup"
+path = "src/bin/cornermark-fake-setup.rs"
+test = false
+
+[dependencies]
+cornermark-platform.workspace = true
+cargo-packager-updater.workspace = true
+minisign.workspace = true
+base64.workspace = true
+tempfile.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

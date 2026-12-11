@@ -221,3 +221,7 @@ pub mod screen {
         Err(ScreenError::Unsupported)
     }
 }
+
+pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}

@@ -3,10 +3,10 @@
 //! finds shows in the menu panel and beside the menu bar icon.
 //!
 //! - [`feed`]: GitHub's release feed over HTTP, behind the [`feed::Http`] seam.
-//! - [`controller`]: the check itself, as methods of [`crate::Shell`].
+//! - [`controller`]: the check and the install, as methods of [`crate::Shell`].
 //!
-//! Installing (download, verify, swap, relaunch) is milestone 8 (M3). Until then, choosing
-//! Install opens the release page, where the DMG can be downloaded.
+//! Installing (download, verify, swap, relaunch) goes through `cornermark-updater`
+//! (cargo-packager-updater, minisign): see [`feed::Feed`]'s [`UpdateService::stage`].
 
 pub mod controller;
 pub mod feed;
@@ -44,25 +44,90 @@ impl UpdateState {
     }
 }
 
-/// Why a check failed (Swift `UpdateError`; the install errors arrive with the installer, M3).
+/// Why a check or an install failed (Swift `UpdateError`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateError {
+    SelfNotReleaseSigned,
+    SignatureMismatch,
+    VersionMismatch,
+    BundleMissing,
+    NoDownload,
+    CannotReplace(String),
+    RelaunchFailed,
     BadResponse,
     /// No answer, or an answer other than 200/404; the words say which.
     Network(String),
+    Process(String),
 }
 
 impl UpdateError {
     /// What the alert says.
     pub fn message(&self) -> String {
         match self {
+            UpdateError::SelfNotReleaseSigned => {
+                tr("This copy of Cornermark was not signed by a release, so it cannot check that an update is genuine.")
+            }
+            UpdateError::SignatureMismatch => {
+                tr("The downloaded app is not signed by the same certificate as this one, so it was not installed.")
+            }
+            UpdateError::VersionMismatch => {
+                tr("The downloaded app is not the newer version the release announced, so it was not installed.")
+            }
+            UpdateError::BundleMissing => tr("The download does not contain Cornermark.app."),
+            UpdateError::NoDownload => tr("This release has no download yet."),
+            UpdateError::CannotReplace(path) => tr_args(
+                "Cornermark cannot replace itself at {path}. Move it to the Applications folder, or install the update by hand.",
+                &[("path", path.as_str().into())],
+            ),
+            UpdateError::RelaunchFailed => {
+                tr("The update is installed, but Cornermark could not reopen itself. Open it again from Applications.")
+            }
             UpdateError::BadResponse => tr("GitHub sent an answer Cornermark could not read."),
             UpdateError::Network(detail) => tr_args("Cornermark could not reach GitHub. {detail}", &[("detail", detail.as_str().into())]),
+            UpdateError::Process(detail) => tr_args("Unpacking the download failed. {detail}", &[("detail", detail.as_str().into())]),
         }
     }
 }
 
-/// Finds releases (Swift `UpdateServicing`, the reading half).
+impl From<cornermark_updater::InstallError> for UpdateError {
+    fn from(e: cornermark_updater::InstallError) -> UpdateError {
+        use cornermark_updater::InstallError as E;
+        match e {
+            E::SelfNotReleaseSigned => UpdateError::SelfNotReleaseSigned,
+            E::SignatureMismatch => UpdateError::SignatureMismatch,
+            E::VersionMismatch => UpdateError::VersionMismatch,
+            E::BundleMissing => UpdateError::BundleMissing,
+            E::NoDownload => UpdateError::NoDownload,
+            E::CannotReplace(path) => UpdateError::CannotReplace(path.display().to_string()),
+            E::RelaunchFailed => UpdateError::RelaunchFailed,
+            E::BadResponse => UpdateError::BadResponse,
+            E::Network(detail) => UpdateError::Network(detail),
+            E::Process(detail) => UpdateError::Process(detail),
+        }
+    }
+}
+
+/// An update downloaded and verified, waiting to be installed (Swift `StagedUpdate`). Dropping it
+/// discards it.
+pub struct StagedUpdate {
+    pub release: AppRelease,
+    pub(crate) staged: Option<cornermark_updater::Staged>,
+}
+
+impl StagedUpdate {
+    /// A staged update with nothing on disk (fake services in tests).
+    pub fn fake(release: AppRelease) -> StagedUpdate {
+        StagedUpdate { release, staged: None }
+    }
+}
+
+impl std::fmt::Debug for StagedUpdate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StagedUpdate").field("release", &self.release.version).finish_non_exhaustive()
+    }
+}
+
+/// Finds and installs releases (Swift `UpdateServicing`).
 pub trait UpdateService: Send + Sync {
     /// The running app's version; none when unknown, and then nothing is checked.
     fn current_version(&self) -> Option<AppVersion>;
@@ -70,6 +135,17 @@ pub trait UpdateService: Send + Sync {
     fn latest_release(&self) -> Result<Option<AppRelease>, UpdateError>;
     /// The published releases, newest first.
     fn release_history(&self) -> Result<Vec<ReleaseEntry>, UpdateError>;
+    /// Downloads and verifies `release` without touching the running app (a worker thread).
+    fn stage(&self, release: &AppRelease) -> Result<StagedUpdate, UpdateError> {
+        let _ = release;
+        Err(UpdateError::NoDownload)
+    }
+    /// Puts the staged update in place and arranges the relaunch; the caller then quits. On
+    /// Windows a successful install ends the process here.
+    fn install_and_relaunch(&self, staged: StagedUpdate) -> Result<(), UpdateError> {
+        drop(staged);
+        Err(UpdateError::NoDownload)
+    }
 }
 
 /// The development build's updater: it never asks GitHub (Swift `NoUpdates`), so What's New has

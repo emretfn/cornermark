@@ -109,6 +109,13 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     os::pick_folder(prompt)
 }
 
+/// Exchanges two paths in one step (macOS `renamex_np(RENAME_SWAP)`, as the Swift updater swaps
+/// the staged and running app): neither is ever missing, and a failure leaves both untouched. Both
+/// must exist on the same volume. Elsewhere it fails with `Unsupported`.
+pub fn swap_paths(a: &std::path::Path, b: &std::path::Path) -> std::io::Result<()> {
+    os::swap_paths(a, b)
+}
+
 /// `2026-11-03` in UTC: the date where no system formatter is available.
 #[allow(dead_code)]
 fn iso_date(seconds: f64) -> String {

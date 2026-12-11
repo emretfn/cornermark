@@ -12,11 +12,24 @@ use std::time::Duration;
 use cornermark_core::update::{AppRelease, AppVersion, ReleaseEntry};
 use cornermark_l10n::tr_args;
 
-use super::{UpdateError, UpdateService};
+use cornermark_updater::{Installer, Version};
+
+use super::{StagedUpdate, UpdateError, UpdateService};
 
 /// The release feeds (Swift `UpdateInstaller.feed` and `historyFeed`).
 pub const LATEST_URL: &str = "https://api.github.com/repos/emretfn/cornermark/releases/latest";
 pub const HISTORY_URL: &str = "https://api.github.com/repos/emretfn/cornermark/releases?per_page=20";
+/// Where a release's assets download from; each release's updater manifest is
+/// `<this>/v<version>/latest.json`, so the update installed is the one the feed announced.
+pub const RELEASE_DOWNLOADS: &str = "https://github.com/emretfn/cornermark/releases/download";
+
+/// The minisign public key the release assets are signed with (base64 of the `.pub` file), set
+/// when the release is built (`CORNERMARK_UPDATER_PUBKEY`, see the port notes' "Maintainer setup").
+/// A build without it installs no update; it says it cannot check that an update is genuine.
+pub const UPDATER_PUBKEY: &str = match option_env!("CORNERMARK_UPDATER_PUBKEY") {
+    Some(key) => key,
+    None => "",
+};
 
 /// One GET: the URL and every header the app sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,12 +68,36 @@ pub struct Feed {
     history_url: String,
     /// Debug builds also trust `http://127.0.0.1` (a local fake release for end-to-end runs).
     allow_local: bool,
+    /// Installs what the feed finds; none when the app cannot update itself (not in a bundle).
+    installer: Option<Arc<Installer>>,
+    /// The updater manifest's URL instead of the release's own (tests, debug end-to-end runs).
+    manifest_url: Option<String>,
 }
 
 impl Feed {
     /// GitHub's feeds through `http`, for an app at version `current`.
     pub fn new(http: Arc<dyn Http>, current: Option<AppVersion>) -> Feed {
-        Feed { http, current, latest_url: LATEST_URL.to_owned(), history_url: HISTORY_URL.to_owned(), allow_local: false }
+        Feed {
+            http,
+            current,
+            latest_url: LATEST_URL.to_owned(),
+            history_url: HISTORY_URL.to_owned(),
+            allow_local: false,
+            installer: None,
+            manifest_url: None,
+        }
+    }
+
+    /// Installs through `installer`; `manifest_url` replaces each release's own manifest URL.
+    pub fn with_installer(mut self, installer: Installer, manifest_url: Option<String>) -> Feed {
+        self.installer = Some(Arc::new(installer));
+        self.manifest_url = manifest_url;
+        self
+    }
+
+    /// The updater manifest of `release`.
+    pub fn manifest_url(&self, release: &AppRelease) -> String {
+        self.manifest_url.clone().unwrap_or_else(|| format!("{RELEASE_DOWNLOADS}/v{}/latest.json", release.version))
     }
 
     /// Other feed URLs: a local server in tests and in debug end-to-end runs.
@@ -71,11 +108,15 @@ impl Feed {
         self
     }
 
-    /// The running app's feed: GitHub over [`LiveHttp`]. Debug builds take
-    /// `CORNERMARK_UPDATE_FEED` / `CORNERMARK_RELEASES_FEED` when they are trusted URLs (Swift).
+    /// The running app's feed: GitHub over [`LiveHttp`], installing over the running app. Debug
+    /// builds take `CORNERMARK_UPDATE_FEED` / `CORNERMARK_RELEASES_FEED` when they are trusted URLs
+    /// (Swift), and `CORNERMARK_UPDATE_MANIFEST` for the updater manifest.
     pub fn live(current: Option<AppVersion>) -> Feed {
         let ua = user_agent(current);
         let mut feed = Feed::new(Arc::new(LiveHttp::new(&ua)), current);
+        if let Some(v) = current {
+            feed.installer = Installer::for_running_app(Version::new(v.major, v.minor, v.patch), UPDATER_PUBKEY, &ua).map(Arc::new);
+        }
         if cfg!(debug_assertions) {
             feed.allow_local = true;
             let pick = |name: &str| std::env::var(name).ok().filter(|u| AppRelease::is_trusted(u, true));
@@ -85,6 +126,7 @@ impl Feed {
             if let Some(u) = pick("CORNERMARK_RELEASES_FEED") {
                 feed.history_url = u;
             }
+            feed.manifest_url = pick("CORNERMARK_UPDATE_MANIFEST");
         }
         feed
     }
@@ -126,6 +168,24 @@ impl UpdateService for Feed {
             200 => ReleaseEntry::parse_list(&response.body).map_err(|_| UpdateError::BadResponse),
             status => Err(answered(status)),
         }
+    }
+
+    fn stage(&self, release: &AppRelease) -> Result<StagedUpdate, UpdateError> {
+        // As Swift: a release whose DMG is not uploaded yet has nothing to install.
+        if release.dmg_url.is_none() {
+            return Err(UpdateError::NoDownload);
+        }
+        let installer = self.installer.as_ref().ok_or(UpdateError::SelfNotReleaseSigned)?;
+        let v = release.version;
+        let staged = installer.stage(&self.manifest_url(release), &Version::new(v.major, v.minor, v.patch))?;
+        Ok(StagedUpdate { release: release.clone(), staged: Some(staged) })
+    }
+
+    fn install_and_relaunch(&self, staged: StagedUpdate) -> Result<(), UpdateError> {
+        let installer = self.installer.as_ref().ok_or(UpdateError::SelfNotReleaseSigned)?;
+        installer.install(staged.staged.ok_or(UpdateError::NoDownload)?)?;
+        installer.relaunch(std::process::id())?;
+        Ok(())
     }
 }
 

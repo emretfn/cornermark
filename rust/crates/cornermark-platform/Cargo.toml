@@ -10,6 +10,7 @@ publish.workspace = true
 rune.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSString", "NSURL", "NSArray", "NSCalendar", "NSDate", "NSDateFormatter", "NSFormatter", "NSTimeZone", "NSError", "NSProcessInfo"] }
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSResponder", "NSWorkspace", "NSApplication", "NSRunningApplication", "NSSound", "NSEvent"] }
