@@ -1,0 +1,15 @@
+[package]
+name = "cornermark-platform"
+description = "Cornermark's platform modules: the only code allowed to use `unsafe`."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rune.workspace = true
+
+# Not `workspace = true`: this crate denies unsafe code at its root and allows it only inside
+# its per-OS modules (`macos`, `windows`). See src/lib.rs.
+[lints.rust]
+unsafe_code = "deny"
