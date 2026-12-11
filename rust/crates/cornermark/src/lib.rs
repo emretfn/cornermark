@@ -1,19 +1,21 @@
 //! Cornermark, the Rust port (spec #64): the menu bar and tray app.
 //!
 //! [`app`] builds the Rune app (used as is by headless tests); [`run`] adds what only a real
-//! launch has (the single-instance claim, the tray icon) and runs it.
+//! launch has (the single-instance claim, the tray icon and its menu panel) and runs it.
 
 pub mod actions;
 pub mod identity;
 pub mod language;
 mod links;
 pub mod menu;
+mod panel;
 pub mod tray;
 mod view;
 
-use std::sync::{Arc, Weak};
+use rune::{App, AppSpec, Tray, Tx};
 
-use rune::{App, AppSpec, Tray};
+use crate::actions::ActionId;
+use crate::menu::model::{PanelInputs, PanelItem};
 
 /// The app's state.
 #[derive(Debug, Default)]
@@ -26,12 +28,34 @@ pub struct Shell {
     pub language_revision: u64,
     /// Whether the window lays out right to left (Arabic, Hebrew, Persian).
     pub right_to_left: bool,
+    /// Every panel item run, in order. Items whose feature arrives in a later milestone (the
+    /// Settings window is S2, captures C1–C8, recording R1–R7) stop here for now.
+    pub performed: Vec<PanelItem>,
+}
+
+impl Shell {
+    /// What the menu panel is made from now. Settings, updates, pins and history fill it in as
+    /// they arrive; until then it is the defaults.
+    pub fn panel_inputs(&self) -> PanelInputs {
+        PanelInputs::default()
+    }
+
+    /// Runs a panel item (Swift `AppCoordinator.perform(menu:)`).
+    pub fn perform(&mut self, item: PanelItem, tx: &mut Tx) {
+        self.performed.push(item);
+        if item == PanelItem::Action(ActionId::Quit) {
+            tx.quit();
+        }
+    }
 }
 
 /// The app as Rune runs it: windowless (it lives in the menu bar or tray), receiving links.
 pub fn app() -> App<Shell> {
     let id = identity::current();
-    let app = App::new(AppSpec::new(id.name, view::SIZE, shell, view::view)).windowless().on_open_url(links::on_open_url);
+    cornermark_design::register_fonts();
+    let spec = AppSpec { families: cornermark_design::FAMILIES, ..AppSpec::new(id.name, view::SIZE, shell, view::view) };
+    // An accessory app on macOS: no Dock icon, launching takes no focus (Swift `.accessory`).
+    let app = App::new(spec).windowless().accessory().on_open_url(links::on_open_url);
     language::follow(app.handle());
     app
 }
@@ -40,7 +64,7 @@ fn shell() -> Shell {
     Shell { language_revision: cornermark_l10n::revision(), right_to_left: cornermark_l10n::is_right_to_left(), ..Shell::default() }
 }
 
-/// Runs the real app until it quits from its menu.
+/// Runs the real app until it quits from its menu panel.
 pub fn run() {
     let id = identity::current();
     if !cornermark_platform::claim_instance(id.bundle_id, &[id.url_scheme]) {
@@ -48,27 +72,29 @@ pub fn run() {
     }
     language::set_at_launch();
     language::apply_to_rune(&cornermark_l10n::current());
-    let app = app();
+    let mut app = app();
+    panel::install(&mut app);
     let handle = app.handle();
-    let tray = match Tray::new(tray::spec(id), move |event| {
-        if tray::wants_quit(&event) {
-            handle.quit();
-        }
+    match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
+        tray::Click::TogglePanel => panel::toggle(),
+        tray::Click::Quit => handle.quit(),
+        tray::Click::Nothing => {}
     }) {
-        Ok(t) => Some(Arc::new(t)),
-        Err(e) => {
-            eprintln!("cornermark: menu bar item unavailable: {e:?}");
-            None
+        Ok(t) => {
+            t.set_title(tray::title(id));
+            *panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
         }
-    };
-    // The menu's labels follow a language change at once, even while it is closed.
-    let live = tray.as_ref().map(Arc::downgrade);
-    let menu_language = cornermark_l10n::on_change(move |_| {
-        if let Some(t) = live.as_ref().and_then(Weak::upgrade) {
+        Err(e) => eprintln!("cornermark: menu bar item unavailable: {e:?}"),
+    }
+    // The tray menu's labels follow a language change at once, even while it is closed.
+    let menu_language = cornermark_l10n::on_change(|_| {
+        if let Ok(guard) = panel::TRAY.lock()
+            && let Some(t) = guard.as_ref()
+        {
             t.set_menu(tray::menu());
         }
     });
     app.run();
     drop(menu_language);
-    drop(tray);
+    drop(panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()).take());
 }
