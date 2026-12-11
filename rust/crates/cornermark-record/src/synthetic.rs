@@ -225,11 +225,14 @@ impl FrameSource for SyntheticFrameSource {
                 }
             }
             Pacing::Realtime => {
+                // The first picture right away, as a live stream sends one when it starts.
+                deliver(VideoFrame { pixels: Pixels::Bgra(render(&g, 0)), time_ns: clock_ns() });
+                delivered.fetch_add(1, Ordering::SeqCst);
                 self.running.store(true, Ordering::SeqCst);
                 let running = self.running.clone();
                 self.thread = Some(std::thread::spawn(move || {
                     let start = Instant::now();
-                    let mut n: u32 = 0;
+                    let mut n: u32 = 1;
                     while running.load(Ordering::SeqCst) {
                         let due = start + Duration::from_nanos(u64::from(n) * frame_ns as u64);
                         if let Some(wait) = due.checked_duration_since(Instant::now()) {

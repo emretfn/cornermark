@@ -29,7 +29,7 @@ use crate::Shell;
 use crate::dispatch::{Feature, Outcome as Dispatched};
 use crate::hud::{Hud, Huds};
 use crate::settings::{SharedStore, lock};
-use crate::url_action::CaptureMode;
+use crate::url_action::{CaptureMode, RecordingStyle, RecordingTarget};
 use output::Outputs;
 use overlay::{Notice, Pane, SharedSession};
 use session::{Outcome, Session};
@@ -136,8 +136,17 @@ struct Inner {
     keys_on: Mutex<Option<u32>>,
     huds: Huds,
     last_selection: Mutex<Option<Rect>>,
+    /// Starts a recording the recording overlay chose (R1).
+    on_record: Mutex<Option<RecordHook>>,
     me: OnceLock<Weak<Inner>>,
 }
+
+/// Hears what the recording overlay chose to record and how.
+pub type RecordHook = Arc<dyn Fn(RecordingTarget, RecordingStyle) + Send + Sync>;
+
+/// How long the overlay takes to leave the screen, so a recording's first frames never show it
+/// (Swift `settleDelay`).
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(120);
 
 /// The overlay name of display `id`'s pane: headless scripts select a pane by it.
 pub fn pane_name(id: u32) -> &'static str {
@@ -167,16 +176,23 @@ impl Capturer {
             panes: Mutex::default(),
             keys_on: Mutex::default(),
             last_selection: Mutex::default(),
+            on_record: Mutex::default(),
             me: OnceLock::new(),
         });
         inner.me.set(Arc::downgrade(&inner)).ok();
         Capturer(inner)
     }
 
-    /// Opens the overlay for `mode` (Swift `beginCapture`). Area only for now: the other modes
-    /// arrive with C3–C5 and R1 and report not available.
+    /// Where the recording overlay sends what it chose (the recording controller).
+    pub fn on_record(&self, hook: RecordHook) {
+        *self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()) = Some(hook);
+    }
+
+    /// Opens the overlay for `mode` (Swift `beginCapture`). Area, and with a recording controller
+    /// the recording overlay (R1); the other modes arrive with C3–C5 and report not available.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
-        if mode != CaptureMode::Area {
+        let recording = mode == CaptureMode::Recording && self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if mode != CaptureMode::Area && !recording {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
         let inner = &self.0;
@@ -189,8 +205,11 @@ impl Capturer {
         let me = self.0.clone();
         std::thread::spawn(move || {
             let result = me.services.source.displays();
+            // The recording overlay also lets a window be picked (Swift `wantsWindows`).
+            let windows = if recording { me.services.source.windows().unwrap_or_default() } else { Vec::new() };
             let app = me.app.clone();
             app.update(move |_, _| match result {
+                Ok(displays) if !displays.is_empty() && recording => me.present_recording(serial, displays, windows),
                 Ok(displays) if !displays.is_empty() => me.present(serial, displays),
                 Ok(_) => me.failed(serial, CaptureFailure::NoDisplay),
                 Err(e) => me.failed(serial, e),
@@ -257,17 +276,33 @@ impl Inner {
         }
     }
 
+    fn cursor(&self, displays: &[DisplaySnapshot]) -> Point {
+        (self.services.pointer)().unwrap_or_else(|| {
+            let f = &displays[0].geometry.frame;
+            Point::new(f.mid_x(), f.mid_y())
+        })
+    }
+
+    /// The recording overlay (R1): adjustable, Record intent, the last area remembered.
+    fn present_recording(&self, serial: u64, displays: Vec<DisplaySnapshot>, windows: Vec<cornermark_core::selection::WindowSnapshot>) {
+        let remembered = *self.last_selection.lock().unwrap_or_else(|e| e.into_inner());
+        let session = Session::recording(displays.clone(), windows, self.cursor(&displays), remembered);
+        self.show(serial, displays, session);
+    }
+
     /// Shows the frozen displays with the selection chrome (Swift `present`). UI thread.
     fn present(&self, serial: u64, displays: Vec<DisplaySnapshot>) {
+        let session = Session::area(displays.clone(), self.cursor(&displays));
+        self.show(serial, displays, session);
+    }
+
+    fn show(&self, serial: u64, displays: Vec<DisplaySnapshot>, session: Session) {
         if self.serial.load(Ordering::SeqCst) != serial {
             return;
         }
-        let cursor = (self.services.pointer)().unwrap_or_else(|| {
-            let f = &displays[0].geometry.frame;
-            Point::new(f.mid_x(), f.mid_y())
-        });
+        let cursor = self.cursor(&displays);
         let key_display = displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
-        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::area(displays.clone(), cursor));
+        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(session);
         let shown: Vec<u32> = displays.iter().map(|d| d.geometry.id).collect();
         for display in displays {
             let pane = self.pane(&display.geometry);
@@ -366,6 +401,22 @@ impl Inner {
         self.hide_panes();
         let Some(mut session) = session else { return };
         let me = self.me();
+        if let Finish::Record(target, style) = &finish {
+            let (target, style) = (session.recording_target(target), recording_style(*style));
+            if let Some(rect) = session.last_selection() {
+                *me.last_selection.lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
+            }
+            let hook = me.on_record.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(SETTLE);
+                if me.serial.load(Ordering::SeqCst) == serial
+                    && let Some(hook) = hook
+                {
+                    hook(target, style);
+                }
+            });
+            return;
+        }
         std::thread::spawn(move || {
             let outcome = session.resolve(&finish);
             if let Some(rect) = session.last_selection() {
@@ -383,6 +434,15 @@ impl Inner {
                 Outcome::Failed(failure) => me.failed(serial, failure),
             }
         });
+    }
+}
+
+fn recording_style(style: cornermark_core::selection::RecordingStyle) -> RecordingStyle {
+    use cornermark_core::selection::RecordingStyle as Core;
+    match style {
+        Core::Video => RecordingStyle::Video,
+        Core::Editing => RecordingStyle::Editing,
+        Core::Gif => RecordingStyle::Gif,
     }
 }
 

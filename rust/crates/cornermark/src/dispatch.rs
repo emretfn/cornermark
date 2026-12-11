@@ -159,11 +159,13 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
 /// "not available yet". Settings (S2) and What's New (M2) open their windows; in a headless run,
 /// which has none, they report not available. Check for Updates (M2) runs in the shell, which
 /// `shell` reaches; without it (a bare `ShellFeatures::default()`) it reports not available.
-/// Captures go to the capturer `capture::install` puts in `capture` (C1).
+/// Captures go to the capturer `capture::install` puts in `capture` (C1), recordings to the
+/// controller `recording::install` puts in `recording` (R1).
 #[derive(Default)]
 pub struct ShellFeatures {
     pub shell: Option<rune::AppHandle<crate::Shell>>,
     pub capture: Option<crate::capture::Capturer>,
+    pub recording: Option<crate::recording::Recordings>,
 }
 
 impl ShellFeatures {
@@ -174,11 +176,31 @@ impl ShellFeatures {
 
 impl std::fmt::Debug for ShellFeatures {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ShellFeatures").field("shell", &self.shell.is_some()).field("capture", &self.capture.is_some()).finish()
+        f.debug_struct("ShellFeatures").field("shell", &self.shell.is_some()).field("capture", &self.capture.is_some())
+            .field("recording", &self.recording.is_some())
+            .finish()
     }
 }
 
 impl Features for ShellFeatures {
+    fn is_recording(&self) -> bool {
+        self.recording.as_ref().is_some_and(crate::recording::Recordings::is_recording)
+    }
+
+    fn start_recording(&mut self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
+        match &self.recording {
+            Some(r) => r.start(target, style),
+            None => Outcome::NotAvailableYet(Feature::Recording),
+        }
+    }
+
+    fn stop_recording(&mut self) -> Outcome {
+        match &self.recording {
+            Some(r) => r.stop(),
+            None => Outcome::NotAvailableYet(Feature::Recording),
+        }
+    }
+
     fn capture(&mut self, mode: CaptureMode) -> Outcome {
         match &self.capture {
             Some(capturer) => capturer.begin(mode),

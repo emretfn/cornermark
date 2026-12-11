@@ -66,13 +66,25 @@ impl Recorder {
         self.source.point_area()
     }
 
-    fn writer(&self) -> Option<Arc<RecordingWriter>> {
+    /// The file being written, once `start` returned: its length so far, pause and resume.
+    pub fn writer(&self) -> Option<Arc<RecordingWriter>> {
         self.writer.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Decides the frame size and what the pictures show, before `start` (a countdown shows over
+    /// the area meanwhile). `start` prepares when this was not called.
+    pub fn prepare(&mut self) -> Result<FrameFormat, RecordingError> {
+        let format = self.source.prepare()?;
+        self.format = Some(format);
+        Ok(format)
     }
 
     /// Prepares the source, opens the file and starts the frames. `failed` hears a source that ends by itself.
     pub fn start(&mut self, failed: FailureSink) -> Result<(), RecordingError> {
-        let format = self.source.prepare()?;
+        let format = match self.format {
+            Some(f) => f,
+            None => self.source.prepare()?,
+        };
         let writer =
             Arc::new(RecordingWriter::create(self.encoders.as_ref(), &self.output, format, self.source.delivers_in_real_time(), self.bits_per_pixel)?);
         self.format = Some(format);

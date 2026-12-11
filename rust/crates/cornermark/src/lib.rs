@@ -15,6 +15,7 @@ mod links;
 pub mod menu;
 mod panel;
 pub mod permission;
+pub mod recording;
 pub mod settings;
 pub mod tray;
 pub mod updates;
@@ -154,13 +155,20 @@ pub fn run() {
     whats_new::live::install(&mut app, window_service);
     panel::install(&mut app);
     permission::install(&mut app);
-    capture::install(
+    let store_for_recording = store_for_capture.clone();
+    let capturer = capture::install(
         &mut app,
         store_for_capture,
         capture::Services::live(std::sync::Arc::new(|| {
             permission::open();
         })),
     );
+    let huds = hud::Huds::new(app.handle());
+    let recording_services =
+        recording::Services::live(std::sync::Arc::new(|| {
+            permission::open();
+        }), std::sync::Arc::new(move |h| huds.show(h)));
+    recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),
