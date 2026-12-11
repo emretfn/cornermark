@@ -1,0 +1,392 @@
+[
+  {
+    "entries": [
+      {
+        "publishedAt": 1796992336.0,
+        "sections": [
+          {
+            "displayTitle": "New",
+            "items": ["Voice cleanup for the microphone track (#55) (#61) (91e933e), closes #56 #57 #58 #59 #60 #62"],
+            "title": "New"
+          }
+        ],
+        "version": "0.6.0"
+      },
+      {
+        "publishedAt": 1794207429.0,
+        "sections": [
+          {
+            "displayTitle": "New",
+            "items": ["Show the interface in 40 languages and switch without a restart"],
+            "title": "New"
+          }
+        ],
+        "version": "0.5.0"
+      },
+      {
+        "publishedAt": 1793987984.0,
+        "sections": [
+          {
+            "displayTitle": "New",
+            "items": ["Record the screen and edit recordings"],
+            "title": "New"
+          },
+          {
+            "displayTitle": "Fixed",
+            "items": ["Give development builds their own identity"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "0.4.0"
+      },
+      {
+        "publishedAt": 1793776144.0,
+        "sections": [
+          {
+            "displayTitle": "New",
+            "items": ["Open a panel with capture tiles and recent captures from the menu bar", "Update Cornermark from the menu bar and see what's new"],
+            "title": "New"
+          }
+        ],
+        "version": "0.3.0"
+      },
+      {
+        "publishedAt": 1793734565.0,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Show refused keys and held modifiers in ShortcutRecorderView"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "0.2.1"
+      },
+      {
+        "publishedAt": 1793732050.0,
+        "sections": [
+          {
+            "displayTitle": "New",
+            "items": ["Publish a styled DMG with release-please"],
+            "title": "New"
+          }
+        ],
+        "version": "0.2.0"
+      }
+    ],
+    "input": "[\n  {\n    \"tag_name\": \"v0.6.0\",\n    \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.6.0\",\n    \"body\": \"## [0.6.0](https://github.com/emretfn/cornermark/compare/v0.5.0...v0.6.0) (2026-11-30)\\n\\n\\n### New\\n\\n* Voice cleanup for the microphone track ([#55](https://github.com/emretfn/cornermark/issues/55)) ([#61](https://github.com/emretfn/cornermark/issues/61)) ([91e933e](https://github.com/emretfn/cornermark/commit/91e933ee41d2e4a0b495f9794920acbb5c5630c2)), closes [#56](https://github.com/emretfn/cornermark/issues/56) [#57](https://github.com/emretfn/cornermark/issues/57) [#58](https://github.com/emretfn/cornermark/issues/58) [#59](https://github.com/emretfn/cornermark/issues/59) [#60](https://github.com/emretfn/cornermark/issues/60) [#62](https://github.com/emretfn/cornermark/issues/62)\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-12-11T12:32:16Z\",\n    \"assets\": [\n      {\n        \"name\": \"Cornermark.dmg\",\n        \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.6.0/Cornermark.dmg\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.5.0\",\n    \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.5.0\",\n    \"body\": \"## [0.5.0](https://github.com/emretfn/cornermark/compare/v0.4.0...v0.5.0) (2026-11-09)\\n\\n\\n### New\\n\\n* **l10n:** show the interface in 40 languages and switch without a restart ([#53](https://github.com/emretfn/cornermark/issues/53)) ([dcee256](https://github.com/emretfn/cornermark/commit/dcee25670152769a1f7263bc93eb1110af68f64a))\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-11-09T06:57:09Z\",\n    \"assets\": [\n      {\n        \"name\": \"Cornermark.dmg\",\n        \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.5.0/Cornermark.dmg\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.4.0\",\n    \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.4.0\",\n    \"body\": \"## [0.4.0](https://github.com/emretfn/cornermark/compare/v0.3.0...v0.4.0) (2026-11-06)\\n\\n\\n### New\\n\\n* record the screen and edit recordings ([#40](https://github.com/emretfn/cornermark/issues/40)) ([7e027b8](https://github.com/emretfn/cornermark/commit/7e027b81979e8310f2dadf453871a4fc0c34724a))\\n\\n\\n### Fixed\\n\\n* **build:** give development builds their own identity ([#39](https://github.com/emretfn/cornermark/issues/39)) ([a456b8b](https://github.com/emretfn/cornermark/commit/a456b8bddb1f941fc2d9ad2d09ac4f93c03cc84f))\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-11-06T17:59:44Z\",\n    \"assets\": [\n      {\n        \"name\": \"Cornermark.dmg\",\n        \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.4.0/Cornermark.dmg\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.3.0\",\n    \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.3.0\",\n    \"body\": \"## [0.3.0](https://github.com/emretfn/cornermark/compare/v0.2.1...v0.3.0) (2026-11-04)\\n\\n\\n### New\\n\\n* **menu:** open a panel with capture tiles and recent captures from the menu bar ([#7](https://github.com/emretfn/cornermark/issues/7)) ([a935a42](https://github.com/emretfn/cornermark/commit/a935a427b531d5ba0b167dbae99b497f18b9e366))\\n* update Cornermark from the menu bar and see what's new ([#6](https://github.com/emretfn/cornermark/issues/6)) ([22f4452](https://github.com/emretfn/cornermark/commit/22f4452fd263e927a37e6fc561c6901460fd3a57))\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-11-04T07:09:04Z\",\n    \"assets\": [\n      {\n        \"name\": \"Cornermark.dmg\",\n        \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.3.0/Cornermark.dmg\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.2.1\",\n    \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.2.1\",\n    \"body\": \"## [0.2.1](https://github.com/emretfn/cornermark/compare/v0.2.0...v0.2.1) (2026-11-03)\\n\\n\\n### Bug Fixes\\n\\n* **settings:** show refused keys and held modifiers in ShortcutRecorderView ([#4](https://github.com/emretfn/cornermark/issues/4)) ([28cff43](https://github.com/emretfn/cornermark/commit/28cff436fd27128861701118d137af89775bbcd5))\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-11-03T19:36:05Z\",\n    \"assets\": [\n      {\n        \"name\": \"Cornermark.dmg\",\n        \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.2.1/Cornermark.dmg\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.2.0\",\n    \"html_url\": \"https://github.com/emretfn/cornermark/releases/tag/v0.2.0\",\n    \"body\": \"## [0.2.0](https://github.com/emretfn/cornermark/compare/v0.1.0...v0.2.0) (2026-11-03)\\n\\n\\n### Features\\n\\n* publish a styled DMG with release-please ([#1](https://github.com/emretfn/cornermark/issues/1)) ([b60d6ae](https://github.com/emretfn/cornermark/commit/b60d6aedbb1c1096f40291a1d72f25417e0ea5d3))\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-11-03T18:54:10Z\",\n    \"assets\": [\n      {\n        \"name\": \"Cornermark.dmg\",\n        \"browser_download_url\": \"https://github.com/emretfn/cornermark/releases/download/v0.2.0/Cornermark.dmg\"\n      }\n    ]\n  }\n]",
+    "whatsNew": [
+      {
+        "content": "loaded",
+        "running": null,
+        "versions": ["0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.1", "0.2.0"]
+      },
+      {
+        "content": "loaded",
+        "running": "0.6.0",
+        "versions": ["0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.1", "0.2.0"]
+      },
+      {
+        "content": "loaded",
+        "running": "0.5.0",
+        "versions": ["0.5.0", "0.4.0", "0.3.0", "0.2.1", "0.2.0"]
+      },
+      {
+        "content": "loaded",
+        "running": "0.2.1",
+        "versions": ["0.2.1", "0.2.0"]
+      },
+      {
+        "content": "failed",
+        "running": "0.1.0",
+        "versions": null
+      },
+      {
+        "content": "loaded",
+        "running": "9.0.0",
+        "versions": ["0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.1", "0.2.0"]
+      }
+    ]
+  },
+  {
+    "entries": [
+      {
+        "publishedAt": 1793700900.0,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "0.10.0"
+      },
+      {
+        "publishedAt": 1793700900.0,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "0.2.1"
+      },
+      {
+        "publishedAt": 1793700900.0,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "0.2.0"
+      }
+    ],
+    "input": "[{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"v0.2.0\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"draft\":true,\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"v0.3.0\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"v0.10.0\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"prerelease\":false,\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"v0.4.0-beta.1\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"prerelease\":true,\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"v0.5.0\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"v0.2.1\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00Z\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00Z\",\"tag_name\":\"nightly\"}]",
+    "whatsNew": [
+      {
+        "content": "loaded",
+        "running": null,
+        "versions": ["0.10.0", "0.2.1", "0.2.0"]
+      },
+      {
+        "content": "loaded",
+        "running": "0.6.0",
+        "versions": ["0.2.1", "0.2.0"]
+      },
+      {
+        "content": "loaded",
+        "running": "0.5.0",
+        "versions": ["0.2.1", "0.2.0"]
+      },
+      {
+        "content": "loaded",
+        "running": "0.2.1",
+        "versions": ["0.2.1", "0.2.0"]
+      },
+      {
+        "content": "failed",
+        "running": "0.1.0",
+        "versions": null
+      },
+      {
+        "content": "loaded",
+        "running": "9.0.0",
+        "versions": ["0.10.0", "0.2.1", "0.2.0"]
+      }
+    ]
+  },
+  {
+    "entries": [
+      {
+        "publishedAt": 1772446500.0,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.6"
+      },
+      {
+        "publishedAt": null,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.5"
+      },
+      {
+        "publishedAt": null,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.4"
+      },
+      {
+        "publishedAt": 1793693700.0,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.3"
+      },
+      {
+        "publishedAt": null,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.2"
+      },
+      {
+        "publishedAt": null,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.1"
+      },
+      {
+        "publishedAt": null,
+        "sections": [
+          {
+            "displayTitle": "Fixed",
+            "items": ["Fix"],
+            "title": "Fixed"
+          }
+        ],
+        "version": "1.0.0"
+      }
+    ],
+    "input": "[{\"body\":\"### Bug Fixes\\n* fix\\n\",\"tag_name\":\"v1.0.0\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"yesterday\",\"tag_name\":\"v1.0.1\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00.123Z\",\"tag_name\":\"v1.0.2\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00+02:00\",\"tag_name\":\"v1.0.3\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03 10:15:00Z\",\"tag_name\":\"v1.0.4\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-11-03T10:15:00\",\"tag_name\":\"v1.0.5\"},{\"body\":\"### Bug Fixes\\n* fix\\n\",\"published_at\":\"2026-02-30T10:15:00Z\",\"tag_name\":\"v1.0.6\"}]",
+    "whatsNew": [
+      {
+        "content": "loaded",
+        "running": null,
+        "versions": ["1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0.0"]
+      },
+      {
+        "content": "failed",
+        "running": "0.6.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.5.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.2.1",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.1.0",
+        "versions": null
+      },
+      {
+        "content": "loaded",
+        "running": "9.0.0",
+        "versions": ["1.0.6", "1.0.5", "1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0.0"]
+      }
+    ]
+  },
+  {
+    "entries": [
+      {
+        "publishedAt": null,
+        "sections": [],
+        "version": "1.0.0"
+      }
+    ],
+    "input": "[{\"tag_name\": \"v1.0.0\"}]",
+    "whatsNew": [
+      {
+        "content": "loaded",
+        "running": null,
+        "versions": ["1.0.0"]
+      },
+      {
+        "content": "failed",
+        "running": "0.6.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.5.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.2.1",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.1.0",
+        "versions": null
+      },
+      {
+        "content": "loaded",
+        "running": "9.0.0",
+        "versions": ["1.0.0"]
+      }
+    ]
+  },
+  {
+    "entries": [],
+    "input": "[]",
+    "whatsNew": [
+      {
+        "content": "failed",
+        "running": null,
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.6.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.5.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.2.1",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "0.1.0",
+        "versions": null
+      },
+      {
+        "content": "failed",
+        "running": "9.0.0",
+        "versions": null
+      }
+    ]
+  },
+  {
+    "error": "badResponse",
+    "input": "<html>"
+  },
+  {
+    "error": "badResponse",
+    "input": "{}"
+  },
+  {
+    "error": "badResponse",
+    "input": "[1]"
+  },
+  {
+    "error": "badResponse",
+    "input": "[{\"tag_name\": \"v1.0.0\", \"draft\": \"no\"}]"
+  },
+  {
+    "error": "badResponse",
+    "input": "[{\"tag_name\": \"v1.0.0\", \"published_at\": 5}]"
+  }
+]
