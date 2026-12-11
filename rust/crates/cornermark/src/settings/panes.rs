@@ -308,7 +308,7 @@ fn shortcuts(s: &W, v: &Settings, t: Theme) -> Vec<Group> {
                 });
                 tx.instant();
             });
-        let (status, role) = match s.hot_keys.get(&id).cloned().unwrap_or(HotKeyStatus::Unassigned) {
+        let (status, role) = match s.hot_key_status(id) {
             HotKeyStatus::Registered => (tr("Active"), Role::TextSecondary),
             HotKeyStatus::Unassigned => (tr("Off"), Role::TextSecondary),
             HotKeyStatus::Failed(why) => (tr_args("Not working: {reason}", &[("reason", why.into())]), Role::DangerText),
@@ -1084,8 +1084,9 @@ fn permissions(s: &W, t: Theme) -> Vec<Group> {
         space::S6,
         [status_dot(t, role), status_text(t, "permissions.status", if granted { tr("Allowed") } else { tr("Not allowed yet") }, role)],
     );
-    let active = s.hot_keys.values().filter(|v| **v == HotKeyStatus::Registered).count() as i64;
-    let failed = s.hot_keys.values().filter(|v| matches!(v, HotKeyStatus::Failed(_))).count() as i64;
+    let statuses = s.hot_key_statuses();
+    let active = statuses.values().filter(|v| **v == HotKeyStatus::Registered).count() as i64;
+    let failed = statuses.values().filter(|v| matches!(v, HotKeyStatus::Failed(_))).count() as i64;
     let (summary, summary_role) = if failed == 0 {
         (tr_plural("{count} shortcut active", "{count} shortcuts active", active), Role::TextSecondary)
     } else {
