@@ -7,4 +7,5 @@ Windows hardware before the acceptance pass).
 
 | Area | Kind | macOS | Windows | Since |
 | --- | --- | --- | --- | --- |
-| Typeface | convention | The system UI face, SF Pro (SF Mono for readouts), loaded from the system | The Windows UI face, Segoe UI Variable (the system monospace for readouts), loaded from the system; neither is bundled | F4 #68 |
+
+No entries yet.

@@ -111,7 +111,8 @@ Artırılmış kontrastta `textSecondary` n12'ye, `border` n8'e, `borderSubtle` 
 
 ## Tipografi
 
-Sistem fontu kullanılır: SF Pro boyuta göre optik kesim ve harf aralığını kendisi ayarlar, bu yüzden elle izleme yoktur. Windows'ta sistemin arayüz fontu Segoe UI Variable kullanılır (`docs/windows-deviations.md`); font hiçbir platformda uygulamayla gelmez, sistemden yüklenir. Büyük harfli başlık da yoktur, çünkü Türkçe i/İ dönüşümünü bozar ve doğal yazım daha sakindir.
+Metin her platformda aynı fonttur: Inter (400, 500, 600). Okuma değerleri (`readout`, `readoutLarge`) IBM Plex Mono kullanır. İkisi de uygulamayla gelir, sistemin fontu (SF Pro, SF Mono, Segoe UI) yüklenmez, böylece macOS ve Windows aynı görünür. Inter'in kapsamadığı yazılar (Arapça, İbranice, Farsça, Çince, Japonca, Korece, Tayca, Devanagari ve diğerleri) o yazının sistem fontuna düşer. Elle izleme yoktur.
+<!-- 2026-12-11: "Font da ortak olsun ya inter olur ikisi içinde" --> Büyük harfli başlık da yoktur, çünkü Türkçe i/İ dönüşümünü bozar ve doğal yazım daha sakindir.
 
 | Token | Boyut / satır | Ağırlık | Görev |
 | --- | --- | --- | --- |
@@ -122,9 +123,9 @@ Sistem fontu kullanılır: SF Pro boyuta göre optik kesim ve harf aralığını
 | `label` | 12 / 16 | medium | Kontrol etiketi |
 | `caption` | 11 / 14 | regular | Yardımcı metin |
 | `captionStrong` | 11 / 14 | semibold | Küçük grup başlığı |
-| `readout` | 11 / 14 | medium, SF Mono | Boyut, koordinat, yakınlaştırma |
-| `readoutLarge` | 20 / 26 | semibold, SF Mono | Kaydırmalı yakalamada yükseklik |
-| `numeral` | 96 / 96 | semibold, rounded | Geri sayım |
+| `readout` | 11 / 14 | medium, IBM Plex Mono | Boyut, koordinat, yakınlaştırma |
+| `readoutLarge` | 20 / 26 | semibold, IBM Plex Mono | Kaydırmalı yakalamada yükseklik |
+| `numeral` | 96 / 96 | semibold | Geri sayım |
 
 ## Boşluk ve boyut
 
