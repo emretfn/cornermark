@@ -16,7 +16,17 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Globalization"] }
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-registry = "0.6"
 
 # Not `workspace = true`: this crate denies unsafe code at its root and allows it only inside
 # its per-OS modules (`macos`, `windows`). See src/lib.rs.

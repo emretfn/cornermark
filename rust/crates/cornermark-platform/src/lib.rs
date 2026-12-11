@@ -22,6 +22,8 @@ mod other;
 #[cfg(not(any(target_os = "macos", windows)))]
 use other as os;
 
+pub mod windows_privacy;
+
 /// Prepares this process to be the app's one running instance, before any window or tray icon
 /// exists. `app_id` is the bundle identifier; `schemes` are the URL schemes the app owns.
 ///
@@ -52,8 +54,8 @@ pub enum DeviceAccess {
 // Status reads. None of these asks for a permission or shows a prompt: macOS
 // `CGPreflightScreenCaptureAccess`, `IOHIDCheckAccess` and `AVCaptureDevice.authorizationStatus`
 // only read the system's answer. Windows has no per-app screen or input permission for desktop
-// apps; its microphone and camera switches are read in milestone 7 (W tickets) and report
-// allowed until then.
+// apps; its microphone and camera answers come from the privacy switches in the registry
+// ([`windows_privacy`]).
 
 /// Screen Recording.
 pub fn screen_capture_allowed() -> bool {
@@ -77,6 +79,19 @@ pub fn camera_access() -> DeviceAccess {
 /// settings app. Returns false when it could not be handed over.
 pub fn open_settings_link(url: &str) -> bool {
     os::open_settings_link(url)
+}
+
+/// Whether the tray sits on a light taskbar (Windows' "default Windows mode"), so its icon is
+/// drawn dark; false on a dark one. macOS tints the menu bar icon itself: always false there.
+pub fn tray_is_light() -> bool {
+    os::tray_is_light()
+}
+
+/// Calls `on_change` with [`tray_is_light`]'s new answer whenever the taskbar's mode changes,
+/// from a thread of its own that sleeps until the system says so (Windows). Elsewhere it does
+/// nothing.
+pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
+    os::watch_tray_theme(on_change);
 }
 
 /// Asks for a folder with the system's folder chooser, `prompt` on its default button. Blocks

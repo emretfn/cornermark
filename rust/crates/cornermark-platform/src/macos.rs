@@ -78,3 +78,11 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     }
     panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
 }
+
+pub fn tray_is_light() -> bool {
+    false
+}
+
+pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
+    let _ = on_change;
+}

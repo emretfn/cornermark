@@ -81,6 +81,19 @@ jobs:
         run: cargo test --workspace --locked --no-fail-fast
       - name: Build (release)
         run: cargo build --release --locked -p cornermark
+      # W1: the NSIS installers (dev and release, side by side), their registrations, links through
+      # cornermark-dev:// and cornermark://, Open With, then a clean uninstall.
+      - name: Installers (build, install, links, uninstall)
+        shell: pwsh
+        run: |
+          $dev = scripts/windows-installer.ps1 | Select-Object -Last 1
+          $release = scripts/windows-installer.ps1 -Release | Select-Object -Last 1
+          scripts/check-installer.ps1 -Dev $dev -Release $release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cornermark-windows-x64-setup
+          path: rust/target/windows/*-setup.exe
+          retention-days: 7
 
   windows-arm64:
     runs-on: windows-latest
