@@ -1,4 +1,4 @@
-//! Area capture end to end through Rune's headless seam: the capture shortcut (or link) opens
+//! Capture end to end through Rune's headless seam (area, window, full display): the capture shortcut (or link) opens
 //! the overlay over the synthetic displays of the fake screen source, a scripted drag on a
 //! display's pane selects an area, and releasing it copies and saves the area's pixels.
 //! No real display is pictured and no permission is read: the fake answers everything.
@@ -11,7 +11,7 @@ use cornermark::capture::output::Outputs;
 use cornermark::capture::{self, Capturer, Services};
 use cornermark::hot_keys;
 use cornermark::settings::{AfterCapture, SettingsStore, SharedStore, lock, shared};
-use cornermark_capture::{Bitmap, FakeScreenSource, area, synthetic};
+use cornermark_capture::{Bitmap, FakeScreenSource, ScreenSource, WindowCaptureOptions, WindowSnapshot, area, synthetic};
 use cornermark_core::geometry::{Point, Rect};
 
 #[derive(Default)]
@@ -146,5 +146,63 @@ fn without_screen_recording_the_permission_is_explained_and_nothing_is_pictured(
     assert_eq!(*run.asked.lock().unwrap(), 1, "the permission window opened");
     assert!(!run.capturer.is_open());
     assert!(run.source.calls().is_empty(), "the screen was never asked: {:?}", run.source.calls());
+    std::fs::remove_dir_all(&run.dir).unwrap();
+}
+
+/// Notes (on display 1) behind Terminal, front to back, as the selection fixtures have them.
+fn windows() -> Vec<WindowSnapshot> {
+    vec![
+        WindowSnapshot { id: 12, title: "Terminal".into(), app_name: "Terminal".into(), frame: Rect::new(200.0, 120.0, 300.0, 200.0) },
+        WindowSnapshot { id: 11, title: "Notes".into(), app_name: "Notes".into(), frame: Rect::new(40.0, 60.0, 260.0, 200.0) },
+    ]
+}
+
+#[test]
+fn the_capture_window_link_highlights_the_hovered_window_and_a_click_saves_it_with_its_shadow() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let link = format!("{}://capture-window", cornermark::identity::current().url_scheme);
+    // Pane points from the top-left: (100, 300) is global (100, 100), on Notes only.
+    let events = format!(
+        r#"[{{"t": 0.1, "open_url": "{link}"}},
+            {{"t": 0.6, "window": "capture-1", "type": "move", "x": 300, "y": 150}},
+            {{"t": 0.7, "window": "capture-1", "type": "move", "x": 100, "y": 300}},
+            {{"t": 0.8, "window": "capture-1", "type": "click", "x": 100, "y": 300}}]"#
+    );
+    let source = synthetic::golden_source().with_windows(windows());
+    let run = run("window", source, true, &events);
+    run.result.as_ref().unwrap();
+    let saved = run.dir.join("Desktop").join("Cornermark 2026-12-12 at 09.30.00.png");
+    assert!(wait_for(&saved), "no capture saved at {}", saved.display());
+    let want = run.source.window_image(&windows()[1], WindowCaptureOptions { include_shadow: true }).unwrap();
+    assert_eq!(Bitmap::decode_png(&std::fs::read(&saved).unwrap()).unwrap(), want, "Notes by itself, with its shadow");
+    assert!(!run.capturer.is_open());
+    let calls = run.source.calls();
+    assert_eq!(calls[..2], ["displays", "windows"], "{calls:?}");
+    assert!(calls.contains(&"window_image 11".to_owned()), "{calls:?}");
+    std::fs::remove_dir_all(&run.dir).unwrap();
+}
+
+#[test]
+fn the_capture_fullscreen_link_saves_the_display_under_the_pointer_without_an_overlay() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let link = format!("{}://capture-fullscreen", cornermark::identity::current().url_scheme);
+    let events = format!(r#"[{{"t": 0.1, "open_url": "{link}"}}, {{"t": 0.6, "type": "move", "x": 1, "y": 1}}]"#);
+    let displays = synthetic::golden_displays();
+    let run = run("fullscreen", FakeScreenSource::new(displays.clone()), true, &events);
+    run.result.as_ref().unwrap();
+    let saved = run.dir.join("Desktop").join("Cornermark 2026-12-12 at 09.30.00.png");
+    assert!(wait_for(&saved), "no capture saved at {}", saved.display());
+    let golden = synthetic::golden_dir().join("inputs/display-1.png");
+    assert_eq!(
+        Bitmap::decode_png(&std::fs::read(&saved).unwrap()).unwrap(),
+        Bitmap::decode_png(&std::fs::read(golden).unwrap()).unwrap(),
+        "the pointer (50, 350) is on display 1"
+    );
+    assert!(!run.capturer.is_open(), "no overlay opened");
+    assert_eq!(run.source.calls(), ["displays"]);
     std::fs::remove_dir_all(&run.dir).unwrap();
 }

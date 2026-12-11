@@ -44,3 +44,17 @@ fn the_permission_window_in_light_and_dark() {
     snapshot("permission-light", cornermark::permission::app, &["--theme", "light"]);
     snapshot("permission-dark", cornermark::permission::app, &["--theme", "dark"]);
 }
+
+#[test]
+fn a_window_capture_highlights_and_names_the_window_under_the_pointer() {
+    snapshot("capture-window", cornermark::capture::overlay::preview_app, &["--scene", "capture-window", "--size", "600x400"]);
+}
+
+#[test]
+fn the_window_highlight_moves_to_the_window_the_pointer_is_over() {
+    snapshot(
+        "capture-window-behind",
+        cornermark::capture::overlay::preview_app,
+        &["--scene", "capture-window-behind", "--size", "600x400"],
+    );
+}

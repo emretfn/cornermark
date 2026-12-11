@@ -1,8 +1,10 @@
 //! `cornermark`: the app. Agent tooling flags (`--snap`, `--tree`, `--script`) render the view
 //! headless instead of starting the menu bar item; with `--menu-panel` they render the menu panel
 //! (scenes `menu`, `menu-update`, `menu-full`, `menu-recording`); with `--capture-overlay` the
-//! capture overlay over a synthetic display (`capture-armed`, `capture-dragging`, `capture-across`); with `--capture-countdown` the timer's countdown; with `--permission-window` the Screen
-//! Recording permission window.
+//! capture overlay over a synthetic display (`capture-armed`, `capture-dragging`, `capture-across`,
+//! `capture-all-in-one`, …); with `--capture-countdown` the timer's countdown; with
+//! `--permission-window` the Screen Recording permission window; with `--quick-access` a Quick
+//! Access card (`card`, `card-hover`, `card-large-hover`).
 
 // No console window behind the app on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -21,6 +23,8 @@ fn main() {
         cornermark::capture::overlay::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--capture-overlay")).run();
     } else if headless && args.iter().any(|a| a == "--capture-countdown") {
         cornermark::capture::countdown::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--capture-countdown")).run();
+    } else if headless && args.iter().any(|a| a == "--quick-access") {
+        cornermark::quick_access::card::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--quick-access")).run();
     } else if headless && args.iter().any(|a| a == "--permission-window") {
         cornermark::permission::app().args(args.into_iter().skip(1).filter(|a| a != "--permission-window")).run();
     } else if headless {
