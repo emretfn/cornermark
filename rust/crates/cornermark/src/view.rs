@@ -34,4 +34,5 @@ pub(crate) fn view(s: &Shell, _: &mut Cx<Shell>) -> El {
                 .child(text(l10n::language().native_name()).key("language-name").font(small()).color(Color::BLACK)),
         )
         .child(text(link).key("last-link").font(small()).color(Color::BLACK))
+        .children(s.last_link_report.clone().map(|r| text(r).key("link-report").font(small()).color(Color::BLACK)))
 }
