@@ -46,6 +46,10 @@ pub struct Pane {
     pub listener: Option<Listener>,
     /// Bumped to redraw from outside (another pane changed the session).
     pub revision: u64,
+    /// The all-in-one toolbar's size fields and aspect menu (C3).
+    pub width_edit: rune::TextEdit,
+    pub height_edit: rune::TextEdit,
+    pub aspect_menu: cornermark_design::SelectState,
 }
 
 impl std::fmt::Debug for Pane {
@@ -56,7 +60,16 @@ impl std::fmt::Debug for Pane {
 
 impl Pane {
     pub fn new(display: DisplayGeometry, session: SharedSession, listener: Option<Listener>) -> Pane {
-        Pane { display, backdrop: None, session, listener, revision: 0 }
+        Pane {
+            display,
+            backdrop: None,
+            session,
+            listener,
+            revision: 0,
+            width_edit: rune::TextEdit::default(),
+            height_edit: rune::TextEdit::default(),
+            aspect_menu: cornermark_design::SelectState::default(),
+        }
     }
 
     /// Shows `picture` behind the chrome.
@@ -87,6 +100,7 @@ impl Pane {
             let Some(session) = guard.as_mut() else { return };
             session.send(input)
         };
+        self.sync_fields();
         if let Some(listener) = &self.listener {
             match finish {
                 Some(finish) => listener(Notice::Finished(finish)),
@@ -207,8 +221,13 @@ pub fn view(pane: &Pane, cx: &mut Cx<Pane>) -> El {
     }
     if let Some(m) = machine {
         let picture = guard.as_ref().and_then(|s| s.display(pane.display.id)).map(|d| &d.image);
-        for part in chrome(pane, m, picture, t) {
+        let pill = super::toolbar::place(m, super::toolbar::pill_size()).map(|(d, r)| (d.id == pane.display.id, pane.local(&r)));
+        let avoid = pill.and_then(|(here, r)| here.then_some(r));
+        for part in chrome(pane, m, picture, avoid, t) {
             root = root.child(part);
+        }
+        if let Some(local) = avoid {
+            root = root.child(super::toolbar::view(pane, m, local, t, cx));
         }
     }
     root
@@ -250,7 +269,7 @@ fn intersect(a: [f64; 4], b: [f64; 4]) -> Option<[f64; 4]> {
 }
 
 /// Everything drawn over the picture, for the machine's state (Swift `ChromeView.draw`).
-fn chrome(pane: &Pane, m: &SelectionMachine, picture: Option<&Bitmap>, t: Theme) -> Vec<El> {
+fn chrome(pane: &Pane, m: &SelectionMachine, picture: Option<&Bitmap>, toolbar: Option<[f64; 4]>, t: Theme) -> Vec<El> {
     let mut out = Vec::new();
     let cursor_here = m.cursor_display().is_some_and(|d| d.id == pane.display.id);
     let c = pane.local(&Rect::new(m.cursor.x, m.cursor.y, 0.0, 0.0));
@@ -263,7 +282,7 @@ fn chrome(pane: &Pane, m: &SelectionMachine, picture: Option<&Bitmap>, t: Theme)
             }
         }
         OverlayState::Dragging(d) => {
-            selection_part(&mut out, pane, m, &d.rect(), false, true, t);
+            selection_part(&mut out, pane, m, &d.rect(), false, true, toolbar, t);
             if cursor_here {
                 crosshair(&mut out, pane, cursor, t);
                 loupe(&mut out, pane, cursor, picture, t);
@@ -271,7 +290,7 @@ fn chrome(pane: &Pane, m: &SelectionMachine, picture: Option<&Bitmap>, t: Theme)
         }
         OverlayState::Adjusting(sel, gesture) => {
             // A recording's panel shows the size in its fields, so the badge would say it twice.
-            selection_part(&mut out, pane, m, &sel.rect, true, m.config.intent != Intent::Record, t);
+            selection_part(&mut out, pane, m, &sel.rect, true, m.config.intent != Intent::Record, toolbar, t);
             if matches!(gesture, Some(Gesture::Resize(..))) && cursor_here {
                 loupe(&mut out, pane, cursor, picture, t);
             }
@@ -283,7 +302,17 @@ fn chrome(pane: &Pane, m: &SelectionMachine, picture: Option<&Bitmap>, t: Theme)
 }
 
 /// The dim with a hole, the border and handles, and the size badge on the display that carries it.
-fn selection_part(out: &mut Vec<El>, pane: &Pane, m: &SelectionMachine, r: &Rect, handles: bool, badge: bool, t: Theme) {
+#[allow(clippy::too_many_arguments)]
+fn selection_part(
+    out: &mut Vec<El>,
+    pane: &Pane,
+    m: &SelectionMachine,
+    r: &Rect,
+    handles: bool,
+    badge: bool,
+    toolbar: Option<[f64; 4]>,
+    t: Theme,
+) {
     let (w, h) = pane.size();
     let bounds = [0.0, 0.0, w, h];
     let rect = pane.local(r);
@@ -310,7 +339,7 @@ fn selection_part(out: &mut Vec<El>, pane: &Pane, m: &SelectionMachine, r: &Rect
         && let Some(visible) = visible
         && m.chrome_display(r).is_some_and(|d| d.id == pane.display.id)
     {
-        size_badge(out, pane, &readout_size(r.width(), r.height()), visible, t);
+        size_badge(out, pane, &readout_size(r.width(), r.height()), visible, toolbar, t);
     }
 }
 
@@ -373,14 +402,21 @@ fn pill(rect: [f64; 4], content: &str, t: Theme) -> El {
 }
 
 /// The size badge beside the visible part of the selection (Swift `drawBadge`): below it, else
-/// above it, else inside its top-left corner.
-fn size_badge(out: &mut Vec<El>, pane: &Pane, content: &str, r: [f64; 4], t: Theme) {
+/// above it, else inside its top-left corner, clear of the toolbar.
+fn size_badge(out: &mut Vec<El>, pane: &Pane, content: &str, r: [f64; 4], toolbar: Option<[f64; 4]>, t: Theme) {
     let (w, h) = pane.size();
     let (pw, ph) = (text_width(content).ceil() + 2.0 * f64::from(space::S8), f64::from(size::CONTROL_SMALL));
     let x = r[0].max(4.0).min(w - pw - 4.0);
     // Swift's candidates in y-up: above the top edge, below the bottom, inside the top corner.
     let candidates = [[x, r[1] - 7.0 - ph], [x, r[1] + r[3] + 7.0], [x + 6.0, r[1] + 28.0 - ph]];
-    let fits = |p: &[f64; 2]| p[0] >= 2.0 && p[1] >= 2.0 && p[0] + pw <= w - 2.0 && p[1] + ph <= h - 2.0;
+    let avoid = toolbar.map(|r| inset(r, -6.0));
+    let fits = |p: &[f64; 2]| {
+        p[0] >= 2.0
+            && p[1] >= 2.0
+            && p[0] + pw <= w - 2.0
+            && p[1] + ph <= h - 2.0
+            && avoid.is_none_or(|a| intersect(a, [p[0], p[1], pw, ph]).is_none())
+    };
     let [px, py] = candidates.iter().find(|p| fits(p)).copied().unwrap_or(candidates[2]);
     out.push(pill([px, py, pw, ph], content, t));
 }
@@ -494,7 +530,8 @@ pub fn preview_pane() -> Pane {
     pane
 }
 
-/// The overlay's states for snapshots: `--scene capture-armed | capture-dragging | capture-across`.
+/// The overlay's states for snapshots: `--scene capture-armed | capture-dragging | capture-across |
+/// capture-all-in-one`.
 /// A named state of the overlay, for `--scene`.
 pub type Scene = (&'static str, fn(&mut Pane));
 
@@ -510,6 +547,17 @@ pub const SCENES: &[Scene] = &[
         let m = Modifiers::NONE;
         p.send(Input::Down(Point::new(450.0, 280.0), m));
         p.send(Input::Drag(Point::new(780.0, 60.0), m));
+    }),
+    ("capture-all-in-one", |p| {
+        // The all-in-one overlay with an area selected: the toolbar floats under it.
+        let displays = cornermark_capture::synthetic::golden_displays();
+        let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
+        let config = cornermark_core::selection::MachineConfig::new(cornermark_core::selection::Flow::Adjustable, geometry);
+        *p.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::new(displays, config, Point::new(200.0, 250.0)));
+        let m = Modifiers::NONE;
+        p.send(Input::Down(Point::new(150.0, 330.0), m));
+        p.send(Input::Drag(Point::new(450.0, 170.0), m));
+        p.send(Input::Up(Point::new(450.0, 170.0), m));
     }),
 ];
 

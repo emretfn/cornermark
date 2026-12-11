@@ -17,6 +17,13 @@ const MAX_WIDTH: f32 = 520.0;
 const PADDING: f32 = space::S16;
 const HEIGHT: f32 = size::CONTROL + space::S12;
 
+/// How far above its display's bottom edge the HUD sits: 18% of the way up the display's visible
+/// frame (above the Dock), as Swift places it. `frame` and `visible` are `[x, y, w, h]` in global
+/// points, y up.
+pub fn bottom_margin(frame: [f64; 4], visible: [f64; 4]) -> f32 {
+    ((visible[1] - frame[1]) + visible[3] * 0.18) as f32
+}
+
 /// The HUD overlay's state.
 #[derive(Debug, Default)]
 pub struct HudView {
@@ -74,7 +81,10 @@ impl Huds {
         overlay.update(move |s, _: &mut Tx| {
             s.hud = Some(hud);
             // 18% of the way up the pointer's display (Swift `area.minY + area.height * 0.18`).
-            let margin = rune::displays().iter().find(|d| d.primary).map_or(120.0, |d| d.size.1 as f32 / d.scale as f32 * 0.18);
+            let margin = match cornermark_platform::pointer_screen() {
+                Some((frame, visible)) => bottom_margin(frame, visible),
+                None => rune::displays().iter().find(|d| d.primary).map_or(120.0, |d| d.size.1 as f32 / d.scale as f32 * 0.18),
+            };
             placed.set_placement(Some(OverlayPlacement::Edge { edge: ScreenEdge::Bottom, margin, align: rune::Align::Center, inset: 0.0 }));
             placed.show();
         });
