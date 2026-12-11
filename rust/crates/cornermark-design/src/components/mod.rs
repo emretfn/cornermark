@@ -19,7 +19,7 @@ pub use button::{Button, IconButton};
 pub use controls::{Checkbox, PositionGrid, SidebarItem, TextInput};
 pub use parts::{Badge, ImageWell, KeyCaps, Separator, Surface, label};
 pub use segments::{SegmentStyle, Segments, Tracking};
-pub use select::{Select, SelectItem};
+pub use select::{OpenedBy, Select, SelectItem, SelectKey, SelectOutcome, SelectState, place_menu};
 pub use slider::{Slider, SliderStyle};
 
 use rune::{Color, El};
@@ -62,7 +62,9 @@ fn color_of(t: Theme, role: Option<Role>) -> Color {
 /// and press. The element becomes a hover group, so its text and glyphs follow with [`ink`].
 pub(crate) fn surface(el: El, t: Theme, i: Interaction, look: impl Fn(InteractionState) -> Look) -> El {
     let rest = look(i.state());
-    let mut el = el.fill(color_of(t, rest.fill));
+    // Swift redraws a state change at once: no colour springs, and parts that come and go (a
+    // check) don't fade.
+    let mut el = el.fill(color_of(t, rest.fill)).motion(rune::Spring::NONE).instant_changes();
     let any_border = rest.border.is_some() || (i.live() && (look(InteractionState::Hover).border.is_some()));
     if any_border {
         el = el.border(1.0, color_of(t, rest.border));

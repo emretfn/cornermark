@@ -28,3 +28,31 @@ fn a_pressed_button_shrinks_to_96_percent_except_under_reduce_motion() {
     let reduced = primary_widths(true);
     assert_eq!(reduced[2], reduced[0]);
 }
+
+/// The select menu's (scale, opacity) a moment after a press opens it.
+fn menu_entrance(reduced: bool) -> (f32, f32) {
+    let mut rt = gallery::app().headless_runtime(gallery::SIZE, Env::new(false, 1.0));
+    rt.set_system_reduced_motion(reduced);
+    rt.frame(0.0);
+    rt.frame(1.0);
+    rt.key(rune::KeyEvent { key: rune::Key::Escape, mods: rune::Mods::default() });
+    rt.frame(1.0);
+    let mut all = Vec::new();
+    nodes(&rt.accessibility_json(), &mut all);
+    let field = all.iter().rev().find(|n| n["role"] == "combo-box" && n["name"] == "Ratio").unwrap();
+    let (x, y) = (field["bounds"][0].as_f64().unwrap() as f32 + 20.0, field["bounds"][1].as_f64().unwrap() as f32 + 14.0);
+    rt.pointer_down(x, y);
+    rt.frame(1.0 / 60.0);
+    rt.frame(0.03);
+    let e = rt.elements().into_iter().find(|e| e.role == "menu").expect("an open menu");
+    (e.scale, e.opacity)
+}
+
+#[test]
+fn a_select_menu_grows_as_it_fades_in_except_under_reduce_motion_where_it_only_fades() {
+    let (scale, opacity) = menu_entrance(false);
+    assert!(scale < 1.0 && opacity < 1.0, "{scale} {opacity}");
+    let (scale, opacity) = menu_entrance(true);
+    assert_eq!(scale, 1.0);
+    assert!(opacity < 1.0, "still fades: {opacity}");
+}

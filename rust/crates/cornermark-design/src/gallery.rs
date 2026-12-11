@@ -6,10 +6,11 @@
 use cornermark_l10n::{tr, tr_ctx};
 use rune::{App, AppSpec, Cx, Direction, El, TextEdit, Tx, col, el, row};
 
+use crate::glyph;
 use crate::look::{ButtonVariant, IconTone, InteractionState, Selection, SurfaceStyle, Tone};
 use crate::{
-    Badge, Button, Checkbox, ComponentSize, IconButton, ImageWell, KeyCaps, PositionGrid, Role, SegmentStyle, Segments, Select, SelectItem,
-    Separator, SidebarItem, Slider, SliderStyle, Surface, TextInput, Theme, Tracking, label, radius, space, text,
+    Badge, Button, Checkbox, ComponentSize, IconButton, ImageWell, KeyCaps, OpenedBy, PositionGrid, Role, SegmentStyle, Segments, Select,
+    SelectItem, SelectState, Separator, SidebarItem, Slider, SliderStyle, Surface, TextInput, Theme, Tracking, label, radius, space, text,
 };
 
 /// The gallery's size in points.
@@ -25,8 +26,11 @@ pub struct Gallery {
     pub thickness: f64,
     pub padding: f64,
     pub quality: f64,
+    pub quality_pick: usize,
     pub ratio: usize,
-    pub ratio_open: bool,
+    pub ratio_menu: SelectState,
+    /// The specimens' menus, which stay closed.
+    pub spare_menu: SelectState,
     pub position: usize,
     pub section: usize,
 }
@@ -42,8 +46,15 @@ impl Default for Gallery {
             thickness: 0.4,
             padding: 48.0,
             quality: 1.0,
+            quality_pick: 1,
             ratio: 2,
-            ratio_open: true,
+            ratio_menu: {
+                let mut m = SelectState::default();
+                m.open(&ratios(), 2, OpenedBy::Keys);
+                m.hover(&ratios(), 3);
+                m
+            },
+            spare_menu: SelectState::default(),
             position: 6,
             section: 0,
         }
@@ -52,7 +63,7 @@ impl Default for Gallery {
 
 /// The gallery as an app (windowed when run, headless under `--snap`).
 pub fn app() -> App<Gallery> {
-    App::new(AppSpec::new("Cornermark Design", SIZE, Gallery::default, view))
+    App::new(AppSpec { families: crate::FAMILIES, ..AppSpec::new("Cornermark Design", SIZE, Gallery::default, view) })
 }
 
 fn direction() -> Direction {
@@ -77,7 +88,7 @@ pub fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
                 .child(sliders(s, t))
                 .child(checks_and_inputs(s, t)),
         )
-        .child(col().gap(space::S16).child(navigation(s, t)).child(small_parts(t)).child(surfaces(t)).child(select(s, t)))
+        .child(col().gap(space::S16).child(navigation(s, t)).child(small_parts(t)).child(surfaces(t)).child(select(s, t, cx)))
 }
 
 fn heading(t: Theme, title: &str) -> El {
@@ -105,7 +116,12 @@ fn buttons(t: Theme) -> El {
         .child(Button::new(tr("Cancel")).size(ComponentSize::Small).build(t))
         .child(Button::new(tr_ctx("Capture", "button")).symbol("camera.viewfinder").build(t))
         .child(Button::new(tr("Record MP4")).variant(ButtonVariant::Primary).size(ComponentSize::Large).shortcut("↩").build(t))
-        .child(Button::new(tr("Undo")).variant(ButtonVariant::Ghost).symbol("arrow.uturn.backward").build(t));
+        .child(
+            Button::new(tr("Undo"))
+                .variant(ButtonVariant::Ghost)
+                .symbol(glyph::directional("arrow.uturn.backward", cornermark_l10n::is_right_to_left()))
+                .build(t),
+        );
     section(t, "Button", grid.child(sizes))
 }
 
@@ -143,7 +159,7 @@ fn icon_buttons(t: Theme) -> El {
 
 fn segments(s: &Gallery, t: Theme) -> El {
     let tools =
-        ["cursorarrow", "arrow.up.right", "line.diagonal", "rectangle", "textformat", "1.circle", "pencil", "crop", "photo.artframe"];
+        ["cursorarrow", "arrow.up.right", "line.diagonal", "rectangle", "textformat", "1.circle", "pencil.tip", "crop", "photo.artframe"];
     let names =
         [tr("Select"), tr("Arrow"), tr("Line"), tr("Rectangle"), tr("Text"), tr("Highlighter"), tr("Pencil"), tr("Crop"), tr("Background")];
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -173,7 +189,11 @@ fn segments(s: &Gallery, t: Theme) -> El {
         Segments::labels(&styles).selected(s.style).segment_state(1, InteractionState::Hover).build(t, |g: &mut Gallery, i, _| g.style = i);
     let quality = [tr("Low"), tr("Medium##quality"), tr("High")];
     let quality: Vec<&str> = quality.iter().map(String::as_str).collect();
-    let track = Segments::labels(&quality).style(SegmentStyle::Track).fill_width(240.0, &[]).selected(1).build(t, noop);
+    let track = Segments::labels(&quality)
+        .style(SegmentStyle::Track)
+        .fill_width(240.0, &[])
+        .selected(s.quality_pick)
+        .build(t, |g: &mut Gallery, i, _| g.quality_pick = i);
     let off = Segments::labels(&quality).style(SegmentStyle::Track).fill_width(240.0, &[]).selected(2).disabled(true).build(t, noop);
     let undo = [tr("Undo"), tr("Redo")];
     let undo: Vec<&str> = undo.iter().map(String::as_str).collect();
@@ -345,28 +365,36 @@ fn surfaces(t: Theme) -> El {
     section(t, "Surface · ImageWell", col().gap(space::S8).child(band).child(wells))
 }
 
-fn select(s: &Gallery, t: Theme) -> El {
-    let ratios = || {
-        vec![
-            SelectItem::new(tr("Auto")),
-            SelectItem::Separator,
-            SelectItem::new("1:1"),
-            SelectItem::new("4:3"),
-            SelectItem::new("16:9"),
-            SelectItem::Separator,
-            SelectItem::new("9:16"),
-        ]
+/// The ratio menu's items, as the video editor's Ratio select has them.
+fn ratios() -> Vec<SelectItem> {
+    vec![
+        SelectItem::new(tr("Auto")),
+        SelectItem::Separator,
+        SelectItem::new("1:1"),
+        SelectItem::new("4:3"),
+        SelectItem::new("16:9"),
+        SelectItem::Separator,
+        SelectItem::new("9:16"),
+    ]
+}
+
+fn select(s: &Gallery, t: Theme, cx: &Cx<Gallery>) -> El {
+    let closed = |key: &str, state| {
+        Select::new(key, tr("Ratio"), ratios(), 0).width(120.0).pinned(state).build(t, |g: &mut Gallery| &mut g.spare_menu, noop)
     };
-    let closed = |state| Select::new(tr("Ratio"), ratios(), 0).width(120.0).state(state).build(t, |_: &mut Gallery, _, _| {}, noop);
-    let open = Select::new(tr("Ratio"), ratios(), s.ratio).width(120.0).open(s.ratio_open).highlighted(3).build(
+    let open = Select::new("ratio", tr("Ratio"), ratios(), s.ratio).width(120.0).state(&s.ratio_menu).place_in(cx).build(
         t,
-        |g: &mut Gallery, o, _| g.ratio_open = o,
+        |g: &mut Gallery| &mut g.ratio_menu,
         |g: &mut Gallery, i, _| g.ratio = i,
     );
-    let swatches =
-        Select::new(tr("Background"), vec![SelectItem::swatch(tr("Background"), crate::Srgb { r: 0.2, g: 0.45, b: 0.85, a: 1.0 })], 0)
-            .width(150.0)
-            .build(t, |_: &mut Gallery, _, _| {}, noop);
+    let swatches = Select::new(
+        "background",
+        tr("Background"),
+        vec![SelectItem::swatch(tr("Background"), crate::Srgb { r: 0.2, g: 0.45, b: 0.85, a: 1.0 })],
+        0,
+    )
+    .width(150.0)
+    .build(t, |g: &mut Gallery| &mut g.spare_menu, noop);
     section(
         t,
         "Select",
@@ -376,11 +404,46 @@ fn select(s: &Gallery, t: Theme) -> El {
             .child(
                 col()
                     .gap(space::S8)
-                    .child(closed(InteractionState::Normal))
-                    .child(closed(InteractionState::Hover))
-                    .child(closed(InteractionState::Disabled))
+                    .child(closed("ratio-normal", InteractionState::Normal))
+                    .child(closed("ratio-hover", InteractionState::Hover))
+                    .child(closed("ratio-disabled", InteractionState::Disabled))
                     .child(swatches),
             )
             .child(open),
     )
+}
+
+/// The icon sheet's size in points.
+pub const ICON_SHEET_SIZE: (f32, f32) = (1420.0, 1060.0);
+
+/// Every icon by family, at 14 and 28 points with its name: the sheet the maintainer reviews
+/// (`cargo run -p cornermark-design -- --icons --snap icons.png --scale 2 --theme light`).
+pub fn icon_sheet() -> App<()> {
+    App::new(AppSpec { families: crate::FAMILIES, ..AppSpec::new("Cornermark Icons", ICON_SHEET_SIZE, || (), icon_sheet_view) })
+}
+
+fn icon_sheet_view(_: &(), cx: &mut Cx<()>) -> El {
+    let t = Theme::from_cx(cx);
+    let mut page = col().w_full().h_full().padding(space::S24).gap(space::S16).fill(t.c(Role::BgWindow));
+    page = page.child(label(t, "İkonlar · 16 grid · 1.25 pt · currentColor", text::HEADING, Role::TextPrimary));
+    for (family, title) in crate::glyph::FAMILIES {
+        let mut cells = row().w_full().gap(space::S8).flex_wrap();
+        for (_, name, i) in crate::glyph::catalog().filter(|(f, _, _)| *f == family) {
+            cells = cells.child(
+                col()
+                    .w(132.0)
+                    .gap(space::S4)
+                    .child(
+                        row()
+                            .gap(space::S8)
+                            .center_y()
+                            .child(rune::icon(i, 14.0).color(t.c(Role::TextPrimary)))
+                            .child(rune::icon(i, 28.0).color(t.c(Role::TextPrimary))),
+                    )
+                    .child(label(t, name.to_owned(), text::CAPTION, Role::TextSecondary).max_w(132.0)),
+            );
+        }
+        page = page.child(col().gap(space::S8).child(label(t, title, text::CAPTION_STRONG, Role::TextSecondary)).child(cells));
+    }
+    page
 }

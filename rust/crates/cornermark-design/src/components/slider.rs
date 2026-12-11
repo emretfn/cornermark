@@ -110,15 +110,26 @@ impl Slider {
         if let Some(n) = steps {
             s = s.range_step(span / (n - 1) as f64);
         }
+        // Screen readers read the value as the field writes it (Swift `accessibilityValueDescription`).
         if let Some(v) = &self.value_text {
-            s = s.help(v.clone());
+            s = s.a11y_value(v.clone());
         }
         if disabled {
             return s.disabled(true);
         }
         let drag_change = on_change.clone();
         let step_settle = settle.clone();
+        // Keys land on marks but don't snap to presets (Swift `Slider.set`).
+        let key_settle = move |v: f64| -> f64 {
+            let v = v.clamp(min, max);
+            match steps {
+                Some(n) => min + ((v - min) / (span / (n - 1) as f64)).round() * (span / (n - 1) as f64),
+                None => v,
+            }
+        };
+        let key_change = on_change.clone();
         let rtl = cornermark_l10n::is_right_to_left();
+        let key_rtl = rtl;
         // Arrows step a twentieth of the range, or one mark.
         let unit = steps.map_or(span / 20.0, |n| span / (n - 1) as f64);
         s.focusable(true)
@@ -131,6 +142,25 @@ impl Slider {
                 let reach = if rtl { 1.0 - reach } else { reach };
                 drag_change(st, settle(min + reach * span), tx);
             })
+            // Keys (Swift `Slider.keyDown`): an arrow steps a twentieth of the range or one mark,
+            // Shift five times as far (not on a stepped slider); the value grows toward the left in a
+            // right-to-left language, so Left steps up there. Home and End go to the ends.
+            .on_key(move |st: &mut S, e: &rune::KeyEvent, tx: &mut Tx| {
+                let far = if e.mods.shift && steps.is_none() { 5.0 } else { 1.0 };
+                let toward = if key_rtl { -1.0 } else { 1.0 };
+                let target = match e.key {
+                    rune::Key::Left => value - unit * far * toward,
+                    rune::Key::Right => value + unit * far * toward,
+                    rune::Key::Down => value - unit * far,
+                    rune::Key::Up => value + unit * far,
+                    rune::Key::Home => min,
+                    rune::Key::End => max,
+                    _ => return false,
+                };
+                key_change(st, key_settle(target), tx);
+                true
+            })
+            // Assistive technology's increment and decrement: one step.
             .on_step(move |st: &mut S, delta: i32, tx: &mut Tx| on_change(st, step_settle(value + unit * delta as f64), tx))
     }
 
@@ -150,6 +180,8 @@ impl Slider {
         };
         el().w(self.width)
             .h(size::CONTROL_SMALL)
+            .motion(rune::Spring::NONE)
+            .instant_changes()
             .child(
                 el().absolute(0.0, (size::CONTROL_SMALL - TRACK_HEIGHT) / 2.0)
                     .size(self.width, TRACK_HEIGHT)

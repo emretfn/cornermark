@@ -111,7 +111,7 @@ Artırılmış kontrastta `textSecondary` n12'ye, `border` n8'e, `borderSubtle` 
 
 ## Tipografi
 
-Sistem fontu kullanılır: SF Pro boyuta göre optik kesim ve harf aralığını kendisi ayarlar, bu yüzden elle izleme yoktur. Büyük harfli başlık da yoktur, çünkü Türkçe i/İ dönüşümünü bozar ve doğal yazım daha sakindir.
+Sistem fontu kullanılır: SF Pro boyuta göre optik kesim ve harf aralığını kendisi ayarlar, bu yüzden elle izleme yoktur. Windows'ta sistemin arayüz fontu Segoe UI Variable kullanılır (`docs/windows-deviations.md`); font hiçbir platformda uygulamayla gelmez, sistemden yüklenir. Büyük harfli başlık da yoktur, çünkü Türkçe i/İ dönüşümünü bozar ve doğal yazım daha sakindir.
 
 | Token | Boyut / satır | Ağırlık | Görev |
 | --- | --- | --- | --- |
@@ -136,7 +136,7 @@ Dört tabanlı ölçek, sıkı araç çubukları için 2 ve 6 eklenmiştir: `Spa
 | `Size.control` | 28 | Standart kontrol, araç düğmesi |
 | `Size.controlLarge` | 36 | Yakalama araç çubuğu düğmesi |
 | `Size.controlXLarge` | 44 | Büyük Hızlı Erişim kartının düğmeleri |
-| `Size.iconSmall`, `icon`, `iconLarge`, `iconXLarge` | 12, 14, 16, 20 | SF Symbol nokta boyutu |
+| `Size.iconSmall`, `icon`, `iconLarge`, `iconXLarge` | 12, 14, 16, 20 | İkon nokta boyutu |
 
 ## Köşe
 
@@ -174,6 +174,23 @@ Gölge derinlik içindir, kenarlık yapı içindir. Her seviye bir gölge çifti
 | `Motion.enterScale` | 0.96 | Giriş başlangıcı, sıfırdan büyüme yok |
 
 Sürüklemeyle devam eden hareket yay kullanır: sönüm 1.0, tepki 0.3. Fırlatma varsa sönüm 0.8. `Motion.isReduced` doğruysa konum ve ölçek hareketi yerine yalnızca opaklık kullanılır.
+
+## İkonlar
+
+Arayüzün ikonları kendi çizdiğimiz settir ve macOS'ta da Windows'ta da aynıdır. Her ikon Swift sürümünün çizdiği SF Symbol'ün yerini alır, aynı anlamı taşır ve onun adıyla çağrılır (`chevron.down`, `mic.slash.fill`), böylece ekranlar adlarını değiştirmeden taşınır. Uygulama simgesi ve menü çubuğu/tepsi simgesi bu setin dışındadır, oldukları gibi kalır.
+<!-- 2026-12-11: "Panodaki gibi bir kural yazsak ve kendi iconlarımızı çizsek? Panonun iconları çok hoşuma gidiyordu" -->
+
+- **Yakalama:** vizör, alan, pencere, ekran, kaydırmalı yakalama, zamanlayıcı, metin tanıma, QR, fotoğraf, film şeridi.
+- **Kayıt ve kamera:** kayıt noktası, durdurma, video, kamera, web kamerası, el feneri, izin kalkanı.
+- **Ses ve girdi:** mikrofon, hoparlör, klavye, imleç ve tıklama; kapalı biçimleri eğik çizgiyle.
+- **Editör araçları:** ok, çizgi, şekiller, metin, adım, kalem, vurgulayıcı, kırpma, damlalık, palet, döndürme, çevirme, yakınlaştırma.
+- **Eylemler ve gezinme:** geri al, yinele, kopyala, kaydet, paylaş, klasör, çöp, iğne, kilit, göz, ayarlar, oklar ve köşeli oklar.
+- **Durum:** onay, çarpı, bilgi, soru, uyarı üçgeni, sekizgen, yasak dairesi.
+- **Oynatma:** oynat, duraklat, başa ve sona git.
+
+`.fill` adlı biçimler dolu çizilir, ama aynı silueti taşır. Okuma yönünü gösteren ikonlar ancak ekran isterse `glyph::directional` ile sağdan sola döner, Swift'teki `Glyph.directional` gibi; bileşenler ikonu kendiliğinden çevirmez. Onay kutusunun işareti bir ikon değil, kontrolün kendi çizgisidir (2 pt).
+
+Hepsi 16'lık grid üzerinde, 1.25 pt çizgiyle çizilir ve `currentColor` kullanır.
 
 ## Bileşenler
 

@@ -62,6 +62,13 @@ fn state_reaches_assistive_technology() {
     assert!(find(&all, "button", "Microphone").iter().all(|n| has_state(n, "selected")));
     assert!(find(&all, "button", "Keystrokes").iter().all(|n| has_state(n, "unselected")));
     assert!(find(&all, "button", "General").iter().all(|n| has_state(n, "selected")));
+    // As in Swift, every icon button and sidebar row reads "Selected" or "Not selected".
+    for (role_name, label) in [("button", "Microphone"), ("button", "General"), ("button", "Select")] {
+        assert!(find(&all, role_name, label).iter().all(|n| n["value"] == "Selected"), "{label}");
+    }
+    for (role_name, label) in [("button", "Keystrokes"), ("button", "Shortcuts"), ("button", "Area"), ("button", "Crop")] {
+        assert!(find(&all, role_name, label).iter().all(|n| n["value"] == "Not selected"), "{label}");
+    }
     // The picked tile of a group is checked.
     assert!(find(&all, "radio-button", "Arrow").iter().any(|n| has_state(n, "checked")));
     // A slider gives its value and range, and the text it writes.
@@ -69,7 +76,7 @@ fn state_reaches_assistive_technology() {
     let p = padding.first().expect("a Padding slider");
     assert_eq!(p["range"][0], 48.0);
     assert_eq!(p["range"][2], 200.0);
-    assert_eq!(p["description"], "48");
+    assert_eq!(p["value"], "48");
     // A select reads as a pop-up with its value, expanded while its menu is open, and its rows
     // as menu items with the picked one checked.
     let ratio = find(&all, "combo-box", "Ratio");

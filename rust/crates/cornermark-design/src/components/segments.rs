@@ -1,9 +1,9 @@
 //! `Segments`: separate tiles (tools) or one track with a sliding thumb (settings).
 
-use rune::{El, Spring, Tx, el, row, text};
+use rune::{Curve, Easing, El, Tx, el, row, text};
 
 use super::{Interaction, ink, press};
-use crate::glyph::{directional, glyph};
+use crate::glyph::glyph;
 use crate::look::{self, InteractionState};
 use crate::{ComponentSize, Elevation, Role, Theme, motion, radius, space, text as type_};
 
@@ -29,7 +29,7 @@ pub enum Tracking {
 }
 
 enum Content {
-    Symbols(Vec<&'static str>),
+    Symbols(Vec<String>),
     Labels,
 }
 
@@ -55,9 +55,9 @@ const DIVIDER_LENGTH: f32 = space::S16;
 
 impl Segments {
     /// One tile per symbol, `size` square (or `tile_width` wide).
-    pub fn symbols(symbols: &[&'static str], labels: &[&str]) -> Segments {
+    pub fn symbols(symbols: &[&str], labels: &[&str]) -> Segments {
         assert_eq!(symbols.len(), labels.len(), "one label per symbol");
-        Segments::with(Content::Symbols(symbols.to_vec()), labels, ComponentSize::Regular)
+        Segments::with(Content::Symbols(symbols.iter().map(|s| (*s).to_owned()).collect()), labels, ComponentSize::Regular)
     }
 
     /// One tile per label: its text plus 12 points each side, small by default.
@@ -165,7 +165,6 @@ impl Segments {
         let size = if track { ComponentSize::Regular } else { self.size };
         let n = self.labels.len();
         let momentary = self.tracking == Tracking::Momentary;
-        let rtl = cornermark_l10n::is_right_to_left();
 
         let mut out = row().h(size.height()).center_y();
         out = match (track, momentary) {
@@ -176,8 +175,10 @@ impl Segments {
         if track {
             out = out.padding(TRACK_PADDING).radius(radius::MD).continuous_corners().fill(t.c(Role::BgControl));
             if let Some(pick) = self.selected {
-                // The thumb sits behind the pick and slides to a new one (0.20 s ease-out). Rune
-                // turns travel into a fade under Reduce Motion.
+                // The thumb sits behind the pick. A click slides it there from the old pick, 0.20 s
+                // ease-out; keys, code and Reduce Motion move it at once (the press handler makes
+                // a key's commit instant, a commit no input caused is instant, and Rune lands
+                // frame motion at once under Reduce Motion).
                 let x = TRACK_PADDING + (0..pick).map(|i| self.tile_width_of(i)).sum::<f32>();
                 let inner = size.height() - 2.0 * TRACK_PADDING;
                 let mut thumb = el()
@@ -185,7 +186,11 @@ impl Segments {
                     .size(self.tile_width_of(pick), inner)
                     .radius(radius::SM)
                     .continuous_corners()
-                    .motion(Spring::new(motion::BASE, 0.0))
+                    .test_id("segments-thumb")
+                    .frame_motion({
+                        let [x1, y1, x2, y2] = motion::EASE_OUT;
+                        Curve::tween(motion::BASE, Easing::cubic(x1, y1, x2, y2))
+                    })
                     .a11y_hidden();
                 thumb = if self.disabled {
                     thumb.fill(t.c(Role::BgControlActive))
@@ -216,6 +221,8 @@ impl Segments {
                 .radius(if size == ComponentSize::Small { radius::SM } else { radius::MD })
                 .continuous_corners()
                 .fill(fill(rest.fill))
+                .motion(rune::Spring::NONE)
+                .instant_changes()
                 .label(self.labels[i].clone())
                 .help(self.labels[i].clone());
             tile = if width > 0.0 { tile.w(width) } else { tile.px(space::S12) };
@@ -236,7 +243,7 @@ impl Segments {
                 tile = tile.hover_group();
             }
             let content = match &self.content {
-                Content::Symbols(symbols) => glyph(&directional(symbols[i], rtl), size.icon_size(), t.c(rest.text)),
+                Content::Symbols(symbols) => glyph(&symbols[i], size.icon_size(), t.c(rest.text)),
                 Content::Labels => text(self.labels[i].clone()).font(type_::LABEL).color(t.c(rest.text)).a11y_hidden(),
             };
             tile = tile.child(ink(content, t, inter, move |s| look(s).text));
@@ -245,7 +252,13 @@ impl Segments {
                 tile.disabled(true)
             } else {
                 let pick = on_pick.clone();
-                tile.focusable(true).on_press(move |s: &mut S, tx: &mut Tx| pick(s, i, tx))
+                tile.focusable(true).on_press(move |s: &mut S, tx: &mut Tx| {
+                    // Only a pointer press slides the thumb; Space or assistive technology moves it at once.
+                    if tx.press_point().is_none() {
+                        tx.instant();
+                    }
+                    pick(s, i, tx)
+                })
             };
             if !track && i + 1 < n {
                 tile = tile.mr(space::S4);

@@ -16,8 +16,20 @@ mod tokens;
 
 pub use color::{Appearance, Role, Srgb};
 pub use components::{
-    Badge, Button, Checkbox, IconButton, ImageWell, KeyCaps, PositionGrid, SegmentStyle, Segments, Select, SelectItem, Separator,
-    SidebarItem, Slider, SliderStyle, Surface, TextInput, Tracking, label,
+    Badge, Button, Checkbox, IconButton, ImageWell, KeyCaps, OpenedBy, PositionGrid, SegmentStyle, Segments, Select, SelectItem, SelectKey,
+    SelectOutcome, SelectState, Separator, SidebarItem, Slider, SliderStyle, Surface, TextInput, Tracking, label, place_menu,
 };
 pub use theme::Theme;
 pub use tokens::{ComponentSize, Elevation, ShadowLayer, motion, radius, size, space, text};
+
+/// The app's faces, `(sans, mono)` for `AppSpec::families`: the platform's UI font, loaded from
+/// the system at run time and never bundled. macOS: SF Pro and SF Mono, as the Swift app draws.
+/// Windows: Segoe UI Variable and the system monospace (a Windows convention, recorded in
+/// `docs/windows-deviations.md`). Elsewhere (tests on Linux only): Rune's Inter.
+pub const FAMILIES: (&str, &str) = if cfg!(target_os = "macos") {
+    ("system-ui", "ui-monospace")
+} else if cfg!(windows) {
+    ("Segoe UI Variable", "ui-monospace")
+} else {
+    ("Inter", "ui-monospace")
+};

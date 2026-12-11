@@ -1,11 +1,20 @@
 //! `Checkbox`, `SidebarItem`, `TextInput` and `PositionGrid`.
 
-use rune::{El, TextEdit, Tx, col, el, row, text, text_input};
+use cornermark_l10n::tr;
+use rune::{El, TextEdit, Tx, col, el, icon, row, text, text_input};
 
 use super::{Interaction, ink, interaction_setters, press};
 use crate::glyph::glyph;
 use crate::look::{self, InteractionState};
 use crate::{ComponentSize, Role, Theme, radius, size, space, text as type_};
+
+/// The box's check, a control mark rather than an icon: the path Swift's `Checkbox.drawMark`
+/// strokes, 2 points wide.
+static CHECK_MARK: rune::Icon = rune::Icon {
+    name: "cornermark-checkbox-mark",
+    view: 16.0,
+    body: r#"<path d="M3.84 7.68L6.88 10.88L12.16 4.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};
 
 /// A 16-point box and its label. On, it is the graphite `bgInverse` with a light check. Add the
 /// toggle with `.on_press(..)`.
@@ -36,7 +45,8 @@ impl Checkbox {
         let side = size::ICON_LARGE;
         let fill = |r: Option<Role>| r.map_or(rune::Color::TRANSPARENT, |r| t.c(r));
 
-        let mut boxed = el().size(side, side).center().radius(radius::XS).continuous_corners().fill(fill(rest.fill));
+        let mut boxed =
+            el().size(side, side).center().radius(radius::XS).continuous_corners().fill(fill(rest.fill)).motion(rune::Spring::NONE);
         if rest.border.is_some() || (!on && i.live()) {
             boxed = boxed.border(1.0, fill(rest.border));
         }
@@ -45,13 +55,14 @@ impl Checkbox {
             boxed = boxed.group_fill(fill(hover.fill)).press_fill(fill(pressed.fill));
         }
         if on {
-            boxed = boxed.child(glyph("checkbox.mark", side, t.c(rest.mark)));
+            boxed = boxed.child(icon(&CHECK_MARK, side).color(t.c(rest.mark)).a11y_hidden());
         }
         let mut b = row()
             .h(self.size.height())
             .center_y()
             .gap(space::S8)
             .hover_group()
+            .instant_changes()
             .role("checkbox")
             .checked(on)
             .label(self.title.clone())
@@ -99,9 +110,12 @@ impl SidebarItem {
             .radius(radius::MD)
             .continuous_corners()
             .fill(fill(rest.fill))
+            .motion(rune::Spring::NONE)
+            .instant_changes()
             .role("button")
             .label(self.title.clone())
-            .a11y_selected(selected);
+            .a11y_selected(selected)
+            .a11y_value(if selected { tr("Selected") } else { tr("Not selected") });
         if i.live() {
             b = b.hover_group().hover_fill(fill(look(InteractionState::Hover).fill)).press_fill(fill(look(InteractionState::Pressed).fill));
         }
@@ -268,6 +282,8 @@ fn cell<S: 'static>(
         .radius(radius::XS)
         .continuous_corners()
         .fill(fill.map_or(rune::Color::TRANSPARENT, |r| t.c(r)))
+        .motion(rune::Spring::NONE)
+        .instant_changes()
         .role("radio")
         .checked(on)
         .label(label.to_owned())

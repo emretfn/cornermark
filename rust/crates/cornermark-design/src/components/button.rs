@@ -1,9 +1,10 @@
 //! `Button` and `IconButton`.
 
+use cornermark_l10n::tr;
 use rune::{El, el, row, text};
 
 use super::{Interaction, ink, interaction_setters, press, surface};
-use crate::glyph::{directional, glyph};
+use crate::glyph::glyph;
 use crate::look::{self, ButtonVariant, IconTone, InteractionState, Selection};
 use crate::{ComponentSize, Role, Theme, size, space, text as type_};
 
@@ -14,7 +15,7 @@ pub struct Button {
     title: String,
     variant: ButtonVariant,
     size: ComponentSize,
-    symbol: Option<&'static str>,
+    symbol: Option<String>,
     shortcut: Option<String>,
     interaction: Interaction,
 }
@@ -42,8 +43,8 @@ impl Button {
     }
 
     /// A glyph before the title (an SF Symbol name from [`crate::glyph`]).
-    pub fn symbol(mut self, name: &'static str) -> Self {
-        self.symbol = Some(name);
+    pub fn symbol(mut self, name: impl Into<String>) -> Self {
+        self.symbol = Some(name.into());
         self
     }
 
@@ -77,7 +78,7 @@ impl Button {
             .label(self.title.clone());
         b = surface(b, t, i, |s| variant.look(s));
         if let Some(name) = self.symbol {
-            let g = glyph(&directional(name, cornermark_l10n::is_right_to_left()), self.size.icon_size(), t.c(text_role(i.state())));
+            let g = glyph(&name, self.size.icon_size(), t.c(text_role(i.state())));
             b = b.child(ink(g, t, i, text_role).mr(gap));
         }
         b = b.child(ink(text(self.title).font(style).a11y_hidden(), t, i, text_role));
@@ -98,7 +99,7 @@ fn finish(el: El, i: Interaction) -> El {
 /// accent, a neutral fill, the inverse graphite tile, or a bordered tile (`selection`). Its label
 /// is the tooltip and the spoken name. Add the action with `.on_press(..)`.
 pub struct IconButton {
-    symbol: &'static str,
+    symbol: String,
     label: String,
     size: ComponentSize,
     tone: IconTone,
@@ -108,6 +109,7 @@ pub struct IconButton {
     marks_selection: bool,
     mark_backdrop: Role,
     slashes_glyph: bool,
+    value: Option<String>,
     interaction: Interaction,
 }
 
@@ -118,9 +120,9 @@ const MARK_DIAMETER: f32 = 12.0;
 pub const MARK_OVERFLOW: f32 = 4.0;
 
 impl IconButton {
-    pub fn new(symbol: &'static str, label: impl Into<String>) -> IconButton {
+    pub fn new(symbol: impl Into<String>, label: impl Into<String>) -> IconButton {
         IconButton {
-            symbol,
+            symbol: symbol.into(),
             label: label.into(),
             size: ComponentSize::Regular,
             tone: IconTone::Plain,
@@ -130,6 +132,7 @@ impl IconButton {
             marks_selection: false,
             mark_backdrop: Role::BgWindow,
             slashes_glyph: false,
+            value: None,
             interaction: Interaction::default(),
         }
     }
@@ -176,6 +179,13 @@ impl IconButton {
         self
     }
 
+    /// What screen readers read as the value in place of "Selected" / "Not selected", such as
+    /// a toggle's "Waiting for permission".
+    pub fn value(mut self, text: impl Into<String>) -> Self {
+        self.value = Some(text.into());
+        self
+    }
+
     interaction_setters!();
 
     pub fn build(self, t: Theme) -> El {
@@ -192,12 +202,17 @@ impl IconButton {
         if tone == IconTone::Plain {
             b = b.continuous_corners();
         }
+        // Swift reads every icon button's value: "Selected" or "Not selected", in the current
+        // language, unless the screen worded its own.
         if let Some(sel) = self.selected {
             b = b.a11y_selected(sel);
         }
+        b = b.a11y_value(self.value.unwrap_or_else(|| if selected { tr("Selected") } else { tr("Not selected") }));
         b = surface(b, t, i, look);
         let rest = look(i.state());
-        let symbol = directional(self.symbol, cornermark_l10n::is_right_to_left());
+        // As in Swift, a glyph is drawn as named; a screen that wants it to turn in a right-to-left
+        // language names it through `glyph::directional`.
+        let symbol = self.symbol.clone();
         b = b.child(ink(glyph(&symbol, point, t.c(rest.text)), t, i, move |s| look(s).text));
         if self.slashes_glyph {
             // Drawn top-left to bottom-right over the glyph: a 4pt cut in the button's fill, then

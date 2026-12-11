@@ -27,14 +27,22 @@ pub fn assert_gallery_matches_golden(name: &str, args: &[&str]) {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Text draws in each platform's own UI face (SF Pro, Segoe UI Variable), so each platform has its
+/// own goldens: `<name>.macos.png`, `<name>.windows.png`.
 fn golden(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots").join(format!("{name}.png"))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots").join(format!("{name}.{}.png", std::env::consts::OS))
 }
 
 pub fn assert_matches_golden(actual: &Path, name: &str) {
     let golden = golden(name);
     if std::env::var_os("CORNERMARK_UPDATE_SNAPSHOTS").is_some() {
         std::fs::copy(actual, &golden).unwrap();
+        return;
+    }
+    if !golden.exists() {
+        // No approved image for this platform yet (Windows goldens are made on a Windows machine:
+        // run with CORNERMARK_UPDATE_SNAPSHOTS=1 there and look at them). Say so loudly.
+        eprintln!("SKIPPED {name}: no golden {} on this platform", golden.display());
         return;
     }
     let (aw, ah, a) = decode(actual);

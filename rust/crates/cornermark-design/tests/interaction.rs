@@ -47,11 +47,14 @@ fn a_click_picks_and_toggles() {
     assert_eq!(rt.state.position, 7);
     click(&mut rt, "button", "Shortcuts", &mut t);
     assert_eq!(rt.state.section, 1);
-    // An item of the open menu picks and closes it; the trigger opens it again.
-    click(&mut rt, "menu-item-radio", "16:9", &mut t);
-    assert_eq!((rt.state.ratio, rt.state.ratio_open), (4, false));
+    // The menu the gallery opened with closed at the first click elsewhere; the field opens it,
+    // an item picks and closes it, and the field opens it again.
+    assert!(!rt.state.ratio_menu.is_open());
     click(&mut rt, "combo-box", "Ratio", &mut t);
-    assert!(rt.state.ratio_open);
+    click(&mut rt, "menu-item-radio", "16:9", &mut t);
+    assert_eq!((rt.state.ratio, rt.state.ratio_menu.is_open()), (4, false));
+    click(&mut rt, "combo-box", "Ratio", &mut t);
+    assert!(rt.state.ratio_menu.is_open());
 }
 
 #[test]
@@ -75,4 +78,80 @@ fn a_press_anywhere_on_a_field_slider_sets_the_value_and_snaps_to_a_preset() {
     rt.pointer_up(b[0] + b[2] * (131.0 / 200.0), y);
     rt.frame(1.0);
     assert_eq!(rt.state.padding, 128.0);
+}
+
+/// The live track's thumb, `[x, width]` as drawn now.
+fn thumb(rt: &Runtime<Gallery>) -> [f32; 2] {
+    let e = rt.elements().into_iter().find(|e| e.test_id.as_deref() == Some("segments-thumb")).expect("a thumb");
+    [e.rect[0], e.rect[2]]
+}
+
+#[test]
+fn a_click_slides_the_track_thumb_while_keys_and_code_move_it_at_once() {
+    let mut rt = gallery::app().headless_runtime(gallery::SIZE, Env::new(false, 1.0));
+    rt.frame(0.0);
+    rt.frame(1.0);
+    let medium = thumb(&rt);
+    let mut all = Vec::new();
+    nodes(&rt.accessibility_json(), &mut all);
+    let high = all.iter().find(|n| n["role"] == "radio-button" && n["name"] == "High").unwrap();
+    let b: Vec<f32> = high["bounds"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
+    rt.pointer_down(b[0] + b[2] / 2.0, b[1] + b[3] / 2.0);
+    rt.pointer_up(b[0] + b[2] / 2.0, b[1] + b[3] / 2.0);
+    // `frame` takes the time since the last frame.
+    rt.frame(1.0 / 60.0);
+    rt.frame(0.05);
+    let sliding = thumb(&rt);
+    assert_eq!(rt.state.quality_pick, 2);
+    assert!(sliding[0] > medium[0] + 1.0 && sliding[0] < b[0] - 1.0, "mid-slide at {sliding:?}, from {medium:?} to {b:?}");
+    rt.frame(0.5);
+    let at_high = thumb(&rt);
+    assert!((at_high[0] - b[0]).abs() < 0.5, "{at_high:?} vs {b:?}");
+
+    // Space on the focused choice before it: at once.
+    rt.key(rune::KeyEvent { key: rune::Key::Tab, mods: rune::Mods { shift: true, ..rune::Mods::default() } });
+    rt.frame(1.0 / 60.0);
+    rt.key(rune::KeyEvent { key: rune::Key::Text(" ".into()), mods: rune::Mods::default() });
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.quality_pick, 1);
+    assert_eq!(thumb(&rt), medium, "keys move it at once");
+
+    // A change from code (nothing in the window asked for it): at once.
+    rt.update(|g, _| g.quality_pick = 0);
+    rt.frame(1.0 / 60.0);
+    assert!(thumb(&rt)[0] < medium[0] - 10.0);
+    let low = thumb(&rt);
+    rt.frame(0.5);
+    assert_eq!(thumb(&rt), low);
+}
+
+#[test]
+fn arrows_step_a_twentieth_shift_five_times_and_home_and_end_go_to_the_ends() {
+    let mut rt = gallery::app().headless_runtime(gallery::SIZE, Env::new(false, 1.0));
+    rt.frame(0.0);
+    let mut all = Vec::new();
+    nodes(&rt.accessibility_json(), &mut all);
+    let n = all.iter().find(|n| n["role"] == "slider" && n["name"] == "Padding").unwrap();
+    let b: Vec<f32> = n["bounds"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
+    // A press at 50% (100) focuses it.
+    let (x, y) = (b[0] + b[2] * 0.5, b[1] + b[3] / 2.0);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.padding, 100.0);
+    let press = |rt: &mut Runtime<Gallery>, key: rune::Key, shift: bool| {
+        rt.key(rune::KeyEvent { key, mods: rune::Mods { shift, ..rune::Mods::default() } });
+        rt.frame(1.0 / 60.0);
+        rt.state.padding
+    };
+    // 200 / 20 = 10 a step.
+    assert_eq!(press(&mut rt, rune::Key::Right, false), 110.0);
+    assert_eq!(press(&mut rt, rune::Key::Up, false), 120.0);
+    assert_eq!(press(&mut rt, rune::Key::Left, true), 70.0);
+    assert_eq!(press(&mut rt, rune::Key::Down, true), 20.0);
+    // Keys don't snap to presets (64, 128): 20 + 50 = 70.
+    assert_eq!(press(&mut rt, rune::Key::Right, true), 70.0);
+    assert_eq!(press(&mut rt, rune::Key::Home, false), 0.0);
+    assert_eq!(press(&mut rt, rune::Key::Down, false), 0.0, "clamped");
+    assert_eq!(press(&mut rt, rune::Key::End, false), 200.0);
 }

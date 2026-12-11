@@ -653,6 +653,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cornermark-core"
+version = "0.6.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cornermark-design"
 version = "0.6.0"
 dependencies = [
@@ -667,13 +674,6 @@ name = "cornermark-l10n"
 version = "0.6.0"
 dependencies = [
  "rune-i18n",
- "serde_json",
-]
-
-[[package]]
-name = "cornermark-core"
-version = "0.6.0"
-dependencies = [
  "serde_json",
 ]
 
