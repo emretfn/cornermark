@@ -12,6 +12,7 @@ use cornermark_capture::Bitmap;
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_core::selection::{
     Arrow, DisplayGeometry, Gesture, Handle, HitZone, Input, Intent, Key as MachineKey, Modifiers, OverlayState, SelectionMachine,
+    WindowSnapshot,
 };
 use cornermark_design::{Elevation, Role, Theme, radius, size, space, text as type_};
 use cornermark_l10n::tr_args;
@@ -276,10 +277,42 @@ fn chrome(pane: &Pane, m: &SelectionMachine, picture: Option<&Bitmap>, t: Theme)
                 loupe(&mut out, pane, cursor, picture, t);
             }
         }
-        // Window picking (C4), the countdown (C3) and scrolling (C5) draw their own chrome.
+        OverlayState::WindowHover(w) => {
+            let (pw, ph) = pane.size();
+            let r = w.as_ref().and_then(|w| intersect(pane.local(&w.frame), [0.0, 0.0, pw, ph]));
+            dim(&mut out, [0.0, 0.0, pw, ph], r, t);
+            if let (Some(w), Some(r)) = (w, r) {
+                window_highlight(&mut out, r, Some(w), t);
+            }
+        }
+        OverlayState::WindowPicked(w) => {
+            let (pw, ph) = pane.size();
+            let r = intersect(pane.local(&w.frame), [0.0, 0.0, pw, ph]);
+            dim(&mut out, [0.0, 0.0, pw, ph], r, t);
+            // The panel in the middle shows the size, so the picked window keeps only its outline.
+            if let Some(r) = r {
+                window_highlight(&mut out, r, None, t);
+            }
+        }
+        // The countdown (C3) and scrolling (C5) draw their own chrome.
         _ => {}
     }
     out
+}
+
+/// The window under the pointer: an accent wash, a dark halo and an accent border, and its app
+/// and size in a pill in the middle (Swift `drawWindowHighlight`). `r` is its visible part in pane
+/// points; `label` is the window to name, `None` for the outline alone.
+fn window_highlight(out: &mut Vec<El>, r: [f64; 4], label: Option<&WindowSnapshot>, t: Theme) {
+    out.push(at(r).key("capture.window").fill(t.c(Role::AccentWash)));
+    // Swift strokes a 1 pt halo centred 0.5 pt outside, and a 2 pt border centred 1 pt inside.
+    out.push(at(inset(r, -1.0)).border(1.0, t.c(Role::SelectionHalo)));
+    out.push(at(r).border(2.0, t.c(Role::AccentSolid)));
+    let Some(w) = label else { return };
+    let dims = readout_size(w.frame.width(), w.frame.height());
+    let content = [w.app_name.as_str(), dims.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join("  ");
+    let (pw, ph) = (text_width(&content).ceil() + 2.0 * f64::from(space::S8), f64::from(size::CONTROL_SMALL));
+    out.push(pill([r[0] + r[2] / 2.0 - pw / 2.0, r[1] + r[3] / 2.0 - ph / 2.0, pw, ph], &content, t));
 }
 
 /// The dim with a hole, the border and handles, and the size badge on the display that carries it.
@@ -494,7 +527,22 @@ pub fn preview_pane() -> Pane {
     pane
 }
 
-/// The overlay's states for snapshots: `--scene capture-armed | capture-dragging | capture-across`.
+/// Two windows over the golden displays, front to back (the selection fixtures' Terminal and Notes).
+pub fn preview_windows() -> Vec<WindowSnapshot> {
+    vec![
+        WindowSnapshot { id: 12, title: "Terminal".into(), app_name: "Terminal".into(), frame: Rect::new(200.0, 120.0, 300.0, 200.0) },
+        WindowSnapshot { id: 11, title: "Notes".into(), app_name: "Notes".into(), frame: Rect::new(40.0, 60.0, 260.0, 200.0) },
+    ]
+}
+
+/// Turns the pane's session into a window capture over [`preview_windows`], pointer at `at`.
+fn window_scene(p: &mut Pane, at: Point) {
+    let displays = cornermark_capture::synthetic::golden_displays();
+    *p.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::window(displays, preview_windows(), at));
+}
+
+/// The overlay's states for snapshots: `--scene capture-armed | capture-dragging | capture-across |
+/// capture-window | capture-window-behind`.
 /// A named state of the overlay, for `--scene`.
 pub type Scene = (&'static str, fn(&mut Pane));
 
@@ -510,6 +558,13 @@ pub const SCENES: &[Scene] = &[
         let m = Modifiers::NONE;
         p.send(Input::Down(Point::new(450.0, 280.0), m));
         p.send(Input::Drag(Point::new(780.0, 60.0), m));
+    }),
+    // The pointer on the front window: it is highlighted and named.
+    ("capture-window", |p| window_scene(p, Point::new(350.0, 250.0))),
+    // The pointer where only the window behind shows: the highlight moves to it, over the front one.
+    ("capture-window-behind", |p| {
+        window_scene(p, Point::new(350.0, 250.0));
+        p.send(Input::Move(Point::new(100.0, 100.0)));
     }),
 ];
 
