@@ -495,7 +495,10 @@ pub fn preview_pane() -> Pane {
 }
 
 /// The overlay's states for snapshots: `--scene capture-armed | capture-dragging | capture-across`.
-pub const SCENES: &[(&str, fn(&mut Pane))] = &[
+/// A named state of the overlay, for `--scene`.
+pub type Scene = (&'static str, fn(&mut Pane));
+
+pub const SCENES: &[Scene] = &[
     ("capture-armed", |_| {}),
     ("capture-dragging", |p| {
         let m = Modifiers::NONE;

@@ -12,6 +12,7 @@
 
 pub mod output;
 pub mod overlay;
+pub mod self_test;
 pub mod session;
 
 use std::collections::HashMap;

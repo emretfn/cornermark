@@ -167,6 +167,13 @@ pub mod screen {
         super::os::screen::windows()
     }
 
+    /// How many displays the system lets this process capture. Zero when Screen Recording is not
+    /// in effect for it, even if the preflight read says granted (macOS keeps listing a
+    /// process's own windows either way).
+    pub fn shared_display_count() -> Result<usize, ScreenError> {
+        super::os::screen::shared_display_count()
+    }
+
     /// One window by itself through a single-window filter, whatever covers it.
     pub fn capture_window(id: u32, include_shadow: bool) -> Result<Image, ScreenError> {
         super::os::screen::capture_window(id, include_shadow)

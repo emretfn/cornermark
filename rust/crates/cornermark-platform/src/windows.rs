@@ -75,6 +75,10 @@ pub mod screen {
         Err(ScreenError::Unsupported)
     }
 
+    pub fn shared_display_count() -> Result<usize, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
     pub fn capture_window(_id: u32, _include_shadow: bool) -> Result<Image, ScreenError> {
         Err(ScreenError::Unsupported)
     }

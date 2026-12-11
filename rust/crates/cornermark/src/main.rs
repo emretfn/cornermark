@@ -9,6 +9,11 @@
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let headless = args.iter().any(|a| matches!(a.as_str(), "--snap" | "--tree" | "--script" | "--list-scenes"));
+    if let Some(i) = args.iter().position(|a| a == "--capture-self-test") {
+        let report = args.get(i + 1).map_or_else(|| std::env::temp_dir().join("cornermark-capture-self-test.txt"), Into::into);
+        cornermark::capture::self_test::run(report);
+        return;
+    }
     if headless && args.iter().any(|a| a == "--menu-panel") {
         cornermark::menu::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--menu-panel")).run();
     } else if headless && args.iter().any(|a| a == "--capture-overlay") {

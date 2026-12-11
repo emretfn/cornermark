@@ -131,7 +131,9 @@ pub fn encode(image: &Bitmap, format: SaveFormat) -> std::io::Result<Vec<u8>> {
         SaveFormat::Jpeg => {
             let rgb: Vec<u8> = image
                 .rgba()
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .flat_map(|p| {
                     let a = u32::from(p[3]);
                     [0, 1, 2].map(|c| ((u32::from(p[c]) * a + 255 * (255 - a) + 127) / 255) as u8)

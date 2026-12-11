@@ -117,7 +117,7 @@ fn error(e: *mut NSError) -> ScreenError {
     // SAFETY: ScreenCaptureKit passes a valid error or null.
     match unsafe { e.as_ref() } {
         Some(e) if e.code() == USER_DECLINED => ScreenError::PermissionDenied,
-        Some(e) => ScreenError::Other(e.localizedDescription().to_string()),
+        Some(e) => ScreenError::Other(format!("{} ({} {})", e.localizedDescription(), e.domain(), e.code())),
         None => ScreenError::Other("ScreenCaptureKit gave no answer".into()),
     }
 }
@@ -180,7 +180,7 @@ fn rgba(image: *const c_void) -> Result<Image, ScreenError> {
         }
         CGContextDrawImage(context, CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(w as f64, h as f64)), image);
         CGContextRelease(context);
-        for px in buffer.chunks_exact_mut(4) {
+        for px in buffer.as_chunks_mut::<4>().0 {
             let a = u32::from(px[3]);
             if a != 0 && a != 255 {
                 for c in &mut px[..3] {
@@ -262,21 +262,45 @@ pub fn windows() -> Result<Vec<Window>, ScreenError> {
     Ok(list)
 }
 
+/// An object ScreenCaptureKit handed over on its queue, moved to the thread that waits for it.
+struct Handover<T>(T);
+// SAFETY: ScreenCaptureKit's content objects are immutable snapshots that Swift passes across
+// tasks freely; this one is only read on the receiving thread.
+unsafe impl<T> Send for Handover<T> {}
+
 pub fn capture_window(id: u32, include_shadow: bool) -> Result<Image, ScreenError> {
-    let (reply, rx) = reply();
-    with_content(false, reply, move |content, reply| {
-        // SAFETY: property reads and a filter built from this content's own window.
-        unsafe {
-            let Some(window) = content.windows().iter().find(|w| w.windowID() == id) else {
-                return send(reply, Err(ScreenError::Other("The window is no longer available".into())));
-            };
-            let filter = SCContentFilter::initWithDesktopIndependentWindow(SCContentFilter::alloc(), &window);
-            let scale = f64::from(filter.pointPixelScale());
-            let rect = filter.contentRect();
-            let config = configuration((rect.size.width * scale).round() as usize, (rect.size.height * scale).round() as usize);
-            config.setIgnoreShadowsSingleWindow(!include_shadow);
-            screenshot(&filter, &config, reply);
+    let (found, rx) = reply::<Handover<Retained<SCWindow>>>();
+    with_content(false, found, move |content, reply| {
+        // SAFETY: property reads.
+        let window = unsafe { content.windows().iter().find(|w| w.windowID() == id) };
+        match window {
+            Some(window) => send(reply, Ok(Handover(window))),
+            None => send(reply, Err(ScreenError::Other("The window is no longer available".into()))),
         }
+    });
+    // The screenshot is asked for from this thread, not from inside ScreenCaptureKit's own
+    // completion handler (as Swift's `await` sequence does).
+    let Handover(window) = wait(rx)?;
+    let (shot, rx) = reply();
+    // SAFETY: a filter built from the window ScreenCaptureKit listed, and a fresh configuration.
+    unsafe {
+        let filter = SCContentFilter::initWithDesktopIndependentWindow(SCContentFilter::alloc(), &window);
+        let scale = f64::from(filter.pointPixelScale());
+        let rect = filter.contentRect();
+        let config = configuration((rect.size.width * scale).round() as usize, (rect.size.height * scale).round() as usize);
+        config.setIgnoreShadowsSingleWindow(!include_shadow);
+        screenshot(&filter, &config, &shot);
+    }
+    wait(rx)
+}
+
+/// How many displays ScreenCaptureKit shares with this app. Zero while it does not let the app
+/// capture (Screen Recording not in effect for this process), even when the preflight says granted.
+pub fn shared_display_count() -> Result<usize, ScreenError> {
+    let (reply, rx) = reply();
+    with_content(true, reply, |content, reply| {
+        // SAFETY: property read.
+        send(reply, Ok(unsafe { content.displays() }.count()))
     });
     wait(rx)
 }
