@@ -1,0 +1,273 @@
+{
+  "config": {
+    "aspect": {
+      "case": "free"
+    },
+    "displays": [
+      {
+        "frame": {
+          "height": 400.0,
+          "width": 600.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        "id": 1,
+        "scale": 1.0
+      },
+      {
+        "frame": {
+          "height": 300.0,
+          "width": 400.0,
+          "x": 600.0,
+          "y": 0.0
+        },
+        "id": 2,
+        "scale": 2.0
+      }
+    ],
+    "flow": {
+      "case": "immediate"
+    },
+    "intent": {
+      "case": "area"
+    },
+    "remembered": null,
+    "timerSeconds": 3,
+    "windows": [
+      {
+        "appName": "Terminal",
+        "frame": {
+          "height": 200.0,
+          "width": 300.0,
+          "x": 200.0,
+          "y": 120.0
+        },
+        "id": 12,
+        "title": "Terminal"
+      },
+      {
+        "appName": "Notes",
+        "frame": {
+          "height": 200.0,
+          "width": 260.0,
+          "x": 40.0,
+          "y": 60.0
+        },
+        "id": 11,
+        "title": "Notes"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "cursor": {
+        "x": 10.0,
+        "y": 10.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "begin",
+        "cursor": {
+          "x": 10.0,
+          "y": 10.0
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "armed"
+      }
+    },
+    {
+      "cursor": {
+        "x": 650.3,
+        "y": 100.7
+      },
+      "cursorDisplay": 2,
+      "input": {
+        "case": "down",
+        "value0": {
+          "x": 650.3,
+          "y": 100.7
+        },
+        "value1": {
+          "rawValue": 0
+        }
+      },
+      "liveRect": {
+        "height": 0.0,
+        "width": 0.0,
+        "x": 650.5,
+        "y": 100.5
+      },
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "dragging",
+        "value": {
+          "aspect": {
+            "case": "free"
+          },
+          "current": {
+            "x": 650.5,
+            "y": 100.5
+          },
+          "fromCenter": false,
+          "movingFrom": null,
+          "space": {
+            "bounds": {
+              "height": 400.0,
+              "width": 1000.0,
+              "x": 0.0,
+              "y": 0.0
+            },
+            "displays": [
+              {
+                "frame": {
+                  "height": 400.0,
+                  "width": 600.0,
+                  "x": 0.0,
+                  "y": 0.0
+                },
+                "id": 1,
+                "scale": 1.0
+              },
+              {
+                "frame": {
+                  "height": 300.0,
+                  "width": 400.0,
+                  "x": 600.0,
+                  "y": 0.0
+                },
+                "id": 2,
+                "scale": 2.0
+              }
+            ]
+          },
+          "start": {
+            "x": 650.5,
+            "y": 100.5
+          }
+        }
+      }
+    },
+    {
+      "cursor": {
+        "x": 700.26,
+        "y": 151.1
+      },
+      "cursorDisplay": 2,
+      "input": {
+        "case": "drag",
+        "value0": {
+          "x": 700.26,
+          "y": 151.1
+        },
+        "value1": {
+          "rawValue": 0
+        }
+      },
+      "liveRect": {
+        "height": 50.5,
+        "width": 50.0,
+        "x": 650.5,
+        "y": 100.5
+      },
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "dragging",
+        "value": {
+          "aspect": {
+            "case": "free"
+          },
+          "current": {
+            "x": 700.5,
+            "y": 151.0
+          },
+          "fromCenter": false,
+          "movingFrom": null,
+          "space": {
+            "bounds": {
+              "height": 400.0,
+              "width": 1000.0,
+              "x": 0.0,
+              "y": 0.0
+            },
+            "displays": [
+              {
+                "frame": {
+                  "height": 400.0,
+                  "width": 600.0,
+                  "x": 0.0,
+                  "y": 0.0
+                },
+                "id": 1,
+                "scale": 1.0
+              },
+              {
+                "frame": {
+                  "height": 300.0,
+                  "width": 400.0,
+                  "x": 600.0,
+                  "y": 0.0
+                },
+                "id": 2,
+                "scale": 2.0
+              }
+            ]
+          },
+          "start": {
+            "x": 650.5,
+            "y": 100.5
+          }
+        }
+      }
+    },
+    {
+      "cursor": {
+        "x": 700.26,
+        "y": 151.1
+      },
+      "cursorDisplay": 2,
+      "input": {
+        "case": "up",
+        "value0": {
+          "x": 700.26,
+          "y": 151.1
+        },
+        "value1": {
+          "rawValue": 0
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "finished",
+        "value": {
+          "case": "capture",
+          "value0": {
+            "case": "area",
+            "value": {
+              "rect": {
+                "height": 50.5,
+                "width": 50.0,
+                "x": 650.5,
+                "y": 100.5
+              }
+            }
+          },
+          "value1": {
+            "case": "area"
+          }
+        }
+      }
+    }
+  ]
+}

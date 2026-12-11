@@ -1,0 +1,31 @@
+# Swift performance baseline
+
+The Rust port must not regress on any metric below (spec #64, Performance). Numbers are taken on the
+maintainer's Mac, never in CI. Re-measure the Rust build on the same Mac with the same method.
+
+Mac: Apple M2 Pro, 10 cores, 32 GB, macOS 26.5.2. Swift 6.3.3 (Xcode 26.6). Release 0.6.0 sources (850cc06).
+
+| Metric | Swift baseline | How |
+| --- | --- | --- |
+| Export of a fixed one-minute project with zoom and motion blur | **41.0 s** wall (median of 3: 44.7, 41.0, 40.9), 71 s CPU, 1.3 GB peak, hardware H.264 (`ave.avc`), 408 MB out | `scripts/perf/baseline.sh 3` |
+| Cold start | not measured | needs the release app launched with its status item and hot keys |
+| Idle CPU and resident memory | not measured | same |
+| Shortcut to first overlay frame | not measured | needs a real or posted global shortcut and a screen capture |
+| Capture to Quick Access card | not measured | needs a real screen capture |
+| CPU while recording 1080p60 | not measured | needs a real screen recording |
+
+## The export benchmark
+
+`scripts/perf/baseline.sh` builds `HarnessExport` in release (with `-enable-testing`, which its `@testable`
+imports need), writes a synthetic 60 s, 2560 × 1440, 60 fps H.264 movie with `scripts/perf/make-movie.swift`, and
+runs `HarnessExport run heavy` on it: the `heavy` project has three follow-cursor zooms (2.2×, 3×, 1.8×), a 1.4×
+pointer with click presses, a gradient background with padding, shadow and corner radius, and motion blur at a
+180° shutter over zooms and pointer. Output is the original 2560 × 1440 at 60 fps (3600 frames, 35 745 drawings).
+Nothing touches the screen, input, microphone or camera. Run 1 overlapped other build work on the Mac.
+
+## What is missing and why
+
+The other five metrics need the agent to capture the display, post or tap real input, record the screen, or run
+the user's installed app, which the agent permission rules in #64 forbid. They have to be measured by the
+maintainer on this Mac before milestone 3 compares the overlay and capture paths, for example with Instruments'
+App Launch and Activity Monitor templates on the release `Cornermark.app`.

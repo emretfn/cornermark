@@ -1,0 +1,34 @@
+{
+  "annotations" : [
+
+  ],
+  "background" : {
+    "alignment" : "center",
+    "autoBalance" : false,
+    "cornerRadius" : 20,
+    "fill" : {
+      "solid" : {
+        "_0" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        }
+      }
+    },
+    "padding" : 64,
+    "shadow" : false
+  },
+  "base" : "gray-100",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    100,
+    100
+  ],
+  "pointScale" : 1
+}
