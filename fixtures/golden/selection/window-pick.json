@@ -1,0 +1,194 @@
+{
+  "config": {
+    "aspect": {
+      "case": "free"
+    },
+    "displays": [
+      {
+        "frame": {
+          "height": 400.0,
+          "width": 600.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        "id": 1,
+        "scale": 1.0
+      },
+      {
+        "frame": {
+          "height": 300.0,
+          "width": 400.0,
+          "x": 600.0,
+          "y": 0.0
+        },
+        "id": 2,
+        "scale": 2.0
+      }
+    ],
+    "flow": {
+      "case": "window"
+    },
+    "intent": {
+      "case": "area"
+    },
+    "remembered": null,
+    "timerSeconds": 3,
+    "windows": [
+      {
+        "appName": "Terminal",
+        "frame": {
+          "height": 200.0,
+          "width": 300.0,
+          "x": 200.0,
+          "y": 120.0
+        },
+        "id": 12,
+        "title": "Terminal"
+      },
+      {
+        "appName": "Notes",
+        "frame": {
+          "height": 200.0,
+          "width": 260.0,
+          "x": 40.0,
+          "y": 60.0
+        },
+        "id": 11,
+        "title": "Notes"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "cursor": {
+        "x": 5.0,
+        "y": 5.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "begin",
+        "cursor": {
+          "x": 5.0,
+          "y": 5.0
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "window"
+      },
+      "state": {
+        "case": "windowHover",
+        "value": null
+      }
+    },
+    {
+      "cursor": {
+        "x": 100.0,
+        "y": 100.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "move",
+        "value": {
+          "x": 100.0,
+          "y": 100.0
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "window"
+      },
+      "state": {
+        "case": "windowHover",
+        "value": {
+          "appName": "Notes",
+          "frame": {
+            "height": 200.0,
+            "width": 260.0,
+            "x": 40.0,
+            "y": 60.0
+          },
+          "id": 11,
+          "title": "Notes"
+        }
+      }
+    },
+    {
+      "cursor": {
+        "x": 250.0,
+        "y": 150.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "move",
+        "value": {
+          "x": 250.0,
+          "y": 150.0
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "window"
+      },
+      "state": {
+        "case": "windowHover",
+        "value": {
+          "appName": "Terminal",
+          "frame": {
+            "height": 200.0,
+            "width": 300.0,
+            "x": 200.0,
+            "y": 120.0
+          },
+          "id": 12,
+          "title": "Terminal"
+        }
+      }
+    },
+    {
+      "cursor": {
+        "x": 250.0,
+        "y": 150.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "down",
+        "value0": {
+          "x": 250.0,
+          "y": 150.0
+        },
+        "value1": {
+          "rawValue": 2
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "finished",
+        "value": {
+          "case": "capture",
+          "value0": {
+            "case": "window",
+            "toggleShadow": true,
+            "value0": {
+              "appName": "Terminal",
+              "frame": {
+                "height": 200.0,
+                "width": 300.0,
+                "x": 200.0,
+                "y": 120.0
+              },
+              "id": 12,
+              "title": "Terminal"
+            }
+          },
+          "value1": {
+            "case": "window"
+          }
+        }
+      }
+    }
+  ]
+}

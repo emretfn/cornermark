@@ -68,4 +68,20 @@ final class GoldenFixturesTests: XCTestCase {
         XCTAssertEqual(output("ar", "{count} seconds", count: 2), "ثانيتان")
         XCTAssertEqual(output("en", "{count} days", count: 1), "1 day")
     }
+
+    func testSelectionTracesRecordEveryStateTheMachinePasses() throws {
+        let files = try Golden.generate(.selection)
+        let trace = try XCTUnwrap(try json(files, "selection/immediate-area-drag.json") as? [String: Any])
+        let steps = try XCTUnwrap(trace["steps"] as? [[String: Any]])
+        XCTAssertEqual((steps.first?["state"] as? NSDictionary), ["case": "armed"] as NSDictionary)
+        let last = try XCTUnwrap(steps.last?["state"] as? NSDictionary)
+        XCTAssertEqual(last.value(forKeyPath: "value.case") as? String, "capture")
+        XCTAssertEqual(last.value(forKeyPath: "value.value0.value.rect") as? NSDictionary,
+                       ["x": 100, "y": 80, "width": 200, "height": 120] as NSDictionary)
+
+        let shift = try XCTUnwrap(try json(files, "selection/immediate-shift-square.json") as? [String: Any])
+        let shiftSteps = try XCTUnwrap(shift["steps"] as? [[String: Any]])
+        XCTAssertEqual(shiftSteps[2]["liveRect"] as? NSDictionary, ["x": 100, "y": 100, "width": 200, "height": 200] as NSDictionary)
+        XCTAssertEqual(shiftSteps[3]["liveRect"] as? NSDictionary, ["x": 100, "y": 100, "width": 200, "height": 60] as NSDictionary)
+    }
 }
