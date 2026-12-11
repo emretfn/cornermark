@@ -1,0 +1,93 @@
+name: Rust
+
+# The Rust port (spec #64) in rust/. Builds and tests on macOS and Windows x64, cross-compiles
+# Windows ARM64. Tests render headless Rune scenes on the runner's GPU (Metal on macOS, D3D12
+# WARP on Windows); none captures the screen, taps input or asks for a permission.
+on:
+  push:
+    branches: [feat/rust-port]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+defaults:
+  run:
+    working-directory: rust
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml) with the Intel target
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: macos
+          cache-on-failure: true
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test (headless snapshots on Metal)
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Build for Intel
+        run: cargo build --locked -p cornermark --target x86_64-apple-darwin
+      # No dev certificate on the runner: bundle signs ad-hoc and the check skips the
+      # certificate part of the requirement (it runs on the maintainer's Mac).
+      - name: Bundle Cornermark Dev.app and check its identity
+        run: |
+          scripts/bundle.sh --ad-hoc
+          scripts/check-bundle.sh "target/bundle/Cornermark Dev.app"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: windows
+          cache-on-failure: true
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test (D3D12 WARP)
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Build (release)
+        run: cargo build --release --locked -p cornermark
+
+  windows-arm64:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain with the ARM64 target
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: windows-arm64
+          cache-on-failure: true
+      # Cross-compiled only: hosted runners can't run it.
+      - name: Build (aarch64-pc-windows-msvc)
+        run: cargo build --release --locked -p cornermark --target aarch64-pc-windows-msvc
