@@ -156,13 +156,39 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
 }
 
 /// The live app's features. Each feature's ticket overrides its method here; the rest report
-/// "not available yet". Settings opens its window (S2); in a headless run, which has none, it
-/// reports not available.
-#[derive(Debug, Default)]
-pub struct ShellFeatures;
+/// "not available yet". Settings (S2) and What's New (M2) open their windows; in a headless run,
+/// which has none, they report not available. Check for Updates (M2) runs in the shell, which
+/// `shell` reaches; without it (a bare `ShellFeatures::default()`) it reports not available.
+#[derive(Default)]
+pub struct ShellFeatures {
+    pub shell: Option<rune::AppHandle<crate::Shell>>,
+}
+
+impl ShellFeatures {
+    pub fn new(shell: rune::AppHandle<crate::Shell>) -> ShellFeatures {
+        ShellFeatures { shell: Some(shell) }
+    }
+}
+
+impl std::fmt::Debug for ShellFeatures {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ShellFeatures").field("shell", &self.shell.is_some()).finish()
+    }
+}
 
 impl Features for ShellFeatures {
     fn open_settings(&mut self) -> Outcome {
         if crate::settings::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::Settings) }
+    }
+
+    /// Runs on the shell's next turn (Swift `Task { await updates.perform() }`).
+    fn check_for_updates(&mut self) -> Outcome {
+        let Some(shell) = &self.shell else { return Outcome::NotAvailableYet(Feature::Updates) };
+        shell.update(|s, tx| s.perform_update(tx));
+        Outcome::Done
+    }
+
+    fn whats_new(&mut self) -> Outcome {
+        if crate::whats_new::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::WhatsNew) }
     }
 }

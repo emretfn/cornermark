@@ -40,6 +40,15 @@ pub fn system_locale() -> Option<String> {
     os::system_locale().filter(|l| !l.is_empty())
 }
 
+/// A date as the system writes it in its long style, with no time (`November 3, 2026`,
+/// `3. November 2026`): Swift's `Date.FormatStyle(date: .long, time: .omitted)` on macOS,
+/// `GetDateFormatEx(DATE_LONGDATE)` on Windows, ISO `2026-11-03` elsewhere. `seconds` counts from
+/// 1970; `locale` is a BCP 47 tag (`de-CH`, `ar-u-nu-arab`); `utc` writes the day in UTC instead of
+/// the system's time zone (tests).
+pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
+    os::long_date(seconds, locale, utc)
+}
+
 /// Whether the app may use a camera or microphone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceAccess {
@@ -83,4 +92,21 @@ pub fn open_settings_link(url: &str) -> bool {
 /// until it closes; `None` when cancelled or unavailable.
 pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     os::pick_folder(prompt)
+}
+
+/// `2026-11-03` in UTC: the date where no system formatter is available.
+#[allow(dead_code)]
+fn iso_date(seconds: f64) -> String {
+    let days = (seconds / 86_400.0).floor() as i64;
+    // Howard Hinnant's civil_from_days.
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
 }

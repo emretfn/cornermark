@@ -333,7 +333,7 @@ impl ReleaseEntry {
             });
         }
         // Stable, like Swift's sort, so equal versions keep GitHub's order.
-        entries.sort_by(|a, b| b.version.cmp(&a.version));
+        entries.sort_by_key(|e| std::cmp::Reverse(e.version));
         Ok(entries)
     }
 }

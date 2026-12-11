@@ -78,3 +78,37 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     }
     panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
 }
+
+pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
+    use objc2::AllocAnyThread;
+    use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSLocale, NSString, NSTimeZone};
+    let formatter = NSDateFormatter::new();
+    // Swift's `Date.FormatStyle` keeps the user's calendar whatever the locale (a Persian or Thai
+    // interface on a Gregorian Mac still writes Gregorian dates, with no era). Naming the calendar in
+    // the locale picks that calendar's own pattern, as Swift does; setting it on the formatter alone
+    // would keep the locale's pattern and add an era.
+    let calendar = NSCalendar::autoupdatingCurrentCalendar().calendarIdentifier().to_string();
+    let identifier = icu_locale(locale, &calendar);
+    let locale = NSLocale::initWithLocaleIdentifier(NSLocale::alloc(), &NSString::from_str(&identifier));
+    formatter.setLocale(Some(&locale));
+    // `Date.FormatStyle(date: .long)` is the skeleton year, full month, day (swift-foundation), not
+    // the formatter's long style: Thai's long style adds an era the skeleton does not.
+    formatter.setLocalizedDateFormatFromTemplate(&NSString::from_str("yMMMMd"));
+    if utc {
+        let zone = NSTimeZone::timeZoneForSecondsFromGMT(0);
+        formatter.setTimeZone(Some(&zone));
+    }
+    formatter.stringFromDate(&NSDate::dateWithTimeIntervalSince1970(seconds)).to_string()
+}
+
+/// A BCP 47 tag in ICU's form, the one Foundation formats with, on `calendar`:
+/// `ar-u-nu-arab` → `ar@numbers=arab;calendar=gregorian`. A formatter on the raw extension writes
+/// nothing at all. Other extension keys are dropped.
+fn icu_locale(tag: &str, calendar: &str) -> String {
+    let (base, extension) = tag.split_once("-u-").unwrap_or((tag, ""));
+    let parts: Vec<&str> = extension.split('-').collect();
+    match parts.iter().position(|p| *p == "nu").and_then(|i| parts.get(i + 1)) {
+        Some(system) => format!("{base}@numbers={system};calendar={calendar}"),
+        None => format!("{base}@calendar={calendar}"),
+    }
+}

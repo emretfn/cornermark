@@ -38,3 +38,8 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     let _ = prompt;
     None
 }
+
+pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
+    let _ = (locale, utc);
+    super::iso_date(seconds)
+}
