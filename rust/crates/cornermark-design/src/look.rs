@@ -276,7 +276,9 @@ impl SurfaceStyle {
         use crate::{Elevation, radius};
         match self {
             SurfaceStyle::Hud => SurfaceLook { elevation: Some(Elevation::HUD), fill: BgHud, radius: radius::LG, border: Border },
-            SurfaceStyle::Raised => SurfaceLook { elevation: Some(Elevation::RAISED), fill: BgRaised, radius: radius::MD, border: BorderSubtle },
+            SurfaceStyle::Raised => {
+                SurfaceLook { elevation: Some(Elevation::RAISED), fill: BgRaised, radius: radius::MD, border: BorderSubtle }
+            }
             SurfaceStyle::Floating => {
                 SurfaceLook { elevation: Some(Elevation::FLOATING), fill: BgRaised, radius: radius::XL, border: BorderSubtle }
             }

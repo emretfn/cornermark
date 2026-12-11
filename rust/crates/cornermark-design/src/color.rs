@@ -159,7 +159,13 @@ impl Appearance {
             Border if hc => n(8, 8),
             Border => n(7, 7),
             BorderStrong => n(8, 8),
-            ImageOutline => if d { Srgb::WHITE.alpha(0.10) } else { Srgb::BLACK.alpha(0.10) },
+            ImageOutline => {
+                if d {
+                    Srgb::WHITE.alpha(0.10)
+                } else {
+                    Srgb::BLACK.alpha(0.10)
+                }
+            }
             SelectionStroke => Srgb::WHITE,
             SelectionHalo => Srgb::BLACK.alpha(0.45),
             AccentSubtle => family(Family::Accent, |r| r.subtle),
