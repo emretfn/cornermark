@@ -10,10 +10,12 @@ public indirect enum JSON: Equatable {
     case string(String)
     case array([JSON])
     case object([String: JSON])
+    /// Written on one line, for long lists of samples that are easier to diff a row at a time.
+    case inline(JSON)
 
     public var data: Data { Data((render(indent: 0) + "\n").utf8) }
 
-    private func render(indent: Int) -> String {
+    private func render(indent: Int, inline: Bool = false) -> String {
         let pad = String(repeating: "  ", count: indent + 1)
         let close = String(repeating: "  ", count: indent)
         switch self {
@@ -25,18 +27,20 @@ public indirect enum JSON: Equatable {
             guard d.isFinite else { return d.isNaN ? "\"nan\"" : (d > 0 ? "\"inf\"" : "\"-inf\"") }
             return d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) + ".0" : "\(d)"
         case .string(let s): return Self.quote(s)
+        case .inline(let v): return v.render(indent: 0, inline: true)
         case .array(let a):
             if a.isEmpty { return "[]" }
-            if a.allSatisfy(\.isScalar) { return "[" + a.map { $0.render(indent: 0) }.joined(separator: ", ") + "]" }
+            if inline || a.allSatisfy(\.isScalar) { return "[" + a.map { $0.render(indent: 0, inline: inline) }.joined(separator: ", ") + "]" }
             return "[\n" + a.map { pad + $0.render(indent: indent + 1) }.joined(separator: ",\n") + "\n" + close + "]"
         case .object(let o):
             if o.isEmpty { return "{}" }
+            if inline { return "{" + o.keys.sorted().map { Self.quote($0) + ": " + o[$0]!.render(indent: 0, inline: true) }.joined(separator: ", ") + "}" }
             return "{\n" + o.keys.sorted().map { pad + Self.quote($0) + ": " + o[$0]!.render(indent: indent + 1) }.joined(separator: ",\n") + "\n" + close + "}"
         }
     }
 
     private var isScalar: Bool {
-        switch self { case .array, .object: return false; default: return true }
+        switch self { case .array, .object, .inline: return false; default: return true }
     }
 
     private static func quote(_ s: String) -> String {

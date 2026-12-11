@@ -5,13 +5,25 @@ import CornermarkGolden
 /// The fixtures are the Swift app's answers that the Rust port must reproduce. Expected values here come from the
 /// Swift tests and harness checks that already pin the same behavior, not from the generator.
 final class GoldenFixturesTests: XCTestCase {
+    /// One full run shared by the tests, because a run takes a while in a debug build.
+    nonisolated(unsafe) static var cache: [String: Data]?
+    static func all() throws -> [String: Data] {
+        if let cache { return cache }
+        let files = try Golden.generateAll()
+        cache = files
+        return files
+    }
+    static func generated(_ category: Golden.Category) throws -> [String: Data] {
+        try all().filter { $0.key.hasPrefix(category.rawValue + "/") }
+    }
+
     func json(_ files: [String: Data], _ path: String, file: StaticString = #filePath, line: UInt = #line) throws -> Any {
         let data = try XCTUnwrap(files[path], "missing \(path); have \(files.keys.sorted())", file: file, line: line)
         return try JSONSerialization.jsonObject(with: data)
     }
 
     func testURLActionsRecordTheSwiftParse() throws {
-        let files = try Golden.generate(.urlActions)
+        let files = try Self.generated(.urlActions)
         let cases = try XCTUnwrap(try json(files, "url-actions/parses.json") as? [[String: Any]])
         func result(_ url: String) -> NSDictionary? {
             (cases.first { $0["url"] as? String == url }?["result"] as? NSDictionary)
@@ -40,7 +52,7 @@ final class GoldenFixturesTests: XCTestCase {
     /// until the fixtures are regenerated with `swift run GoldenFixtures`.
     func testCheckedInFixturesMatchAFreshRun() throws {
         let root = Golden.defaultRoot(packageFile: #filePath)
-        let fresh = try Golden.generateAll()
+        let fresh = try Self.all()
         let onDisk = try Golden.read(root)
         XCTAssertEqual(Set(onDisk.keys), Set(fresh.keys), "regenerate with `swift run GoldenFixtures`")
         for (path, data) in fresh where onDisk[path] != data {
@@ -49,11 +61,14 @@ final class GoldenFixturesTests: XCTestCase {
     }
 
     func testTwoRunsGiveTheSameBytes() throws {
-        XCTAssertEqual(try Golden.generateAll(), try Golden.generateAll())
+        let again = try Golden.generateAll()
+        let first = try Self.all()
+        XCTAssertEqual(Set(again.keys), Set(first.keys))
+        for (path, data) in first where again[path] != data { XCTFail("\(path) changed between two runs") }
     }
 
     func testTranslationLookupsMatchTheSwiftRuntime() throws {
-        let files = try Golden.generate(.l10n)
+        let files = try Self.generated(.l10n)
         let categories = try XCTUnwrap(try json(files, "l10n/plural-categories.json") as? [String: [String: String]])
         XCTAssertEqual(categories["ar"]?["2"], "two")
         XCTAssertEqual(categories["ru"]?["21"], "one")
@@ -71,7 +86,7 @@ final class GoldenFixturesTests: XCTestCase {
     }
 
     func testSelectionTracesRecordEveryStateTheMachinePasses() throws {
-        let files = try Golden.generate(.selection)
+        let files = try Self.generated(.selection)
         let trace = try XCTUnwrap(try json(files, "selection/immediate-area-drag.json") as? [String: Any])
         let steps = try XCTUnwrap(trace["steps"] as? [[String: Any]])
         XCTAssertEqual((steps.first?["state"] as? NSDictionary), ["case": "armed"] as NSDictionary)
@@ -87,7 +102,7 @@ final class GoldenFixturesTests: XCTestCase {
     }
 
     func testRenderedDocumentsMatchTheRendererTests() throws {
-        let files = try Golden.generate(.render)
+        let files = try Self.generated(.render)
         let shadow = try PNG(XCTUnwrap(files["render/background-solid-shadow.png"]))
         XCTAssertEqual(shadow.size, [228, 228])
         XCTAssertEqual(shadow[114, 114].r, 128, accuracy: 2)
@@ -99,7 +114,7 @@ final class GoldenFixturesTests: XCTestCase {
     }
 
     func testAreaCapturesComposeAcrossDisplays() throws {
-        let files = try Golden.generate(.capture)
+        let files = try Self.generated(.capture)
         let both = try XCTUnwrap(try json(files, "capture/areas.json") as? [[String: Any]])
         let across = try XCTUnwrap(both.first { $0["name"] as? String == "across-displays" })
         XCTAssertEqual(across["pointScale"] as? Double, 2, "the sharper display sets the scale")
@@ -107,7 +122,7 @@ final class GoldenFixturesTests: XCTestCase {
         XCTAssertEqual(png.size, [400, 200])
     }
     func testScrollStitchesRecordOutcomesAndTheStitchedPage() throws {
-        let files = try Golden.generate(.stitch)
+        let files = try Self.generated(.stitch)
         let clean = try XCTUnwrap(try json(files, "stitch/overlapping-slices.json") as? [String: Any])
         let outcomes = try XCTUnwrap(clean["outcomes"] as? [NSDictionary])
         XCTAssertEqual(outcomes, [["case": "started"], ["case": "appended", "lines": 140], ["case": "appended", "lines": 160],
@@ -115,6 +130,48 @@ final class GoldenFixturesTests: XCTestCase {
         XCTAssertEqual(clean["lineCount"] as? Int, 1000)
         XCTAssertEqual(try PNG(XCTUnwrap(files["stitch/overlapping-slices.png"])).size, [60, 1000])
         XCTAssertNotNil(files["stitch/overlapping-slices/frame-0.png"])
+    }
+
+    func testVideoTracksFollowTheProjectsZoomsAndPointer() throws {
+        let files = try Self.generated(.video)
+        XCTAssertNotNil(files["video/projects/zoom-follow.project.json"])
+        let zoom = try XCTUnwrap(try json(files, "video/tracks/zoom-follow.json") as? [String: Any])
+        let samples = try XCTUnwrap(zoom["samples"] as? [[String: Any]])
+        func crop(at t: Double) -> NSDictionary? {
+            samples.first { abs(($0["t"] as? Double ?? -1) - t) < 1e-9 }.flatMap { ($0["state"] as? NSDictionary)?["crop"] as? NSDictionary }
+        }
+        XCTAssertEqual(crop(at: 0.5), ["x": 0, "y": 0, "width": 1, "height": 1], "before the zoom the whole picture shows")
+        XCTAssertEqual(crop(at: 4)?["width"] as? Double ?? 0, 0.5, accuracy: 1e-9, "a 2x zoom shows half the width")
+
+        let natural = try XCTUnwrap(try json(files, "video/tracks/cursor-natural.json") as? [String: Any])
+        let first = try XCTUnwrap((natural["samples"] as? [[String: Any]])?.first?["state"] as? NSDictionary)
+        XCTAssertEqual(first.value(forKeyPath: "cursor.x") as? Double, 400, "natural motion starts on the recorded pointer")
+    }
+
+    func testExportPlansAndCompositedFrames() throws {
+        let files = try Self.generated(.video)
+        let plans = try XCTUnwrap(try json(files, "video/export-plans.json") as? [[String: Any]])
+        let plain = try XCTUnwrap(plans.first { $0["project"] as? String == "plan-1280x720" && $0["settings"] as? String == "original-high" && $0["sourceBytes"] is NSNull })
+        XCTAssertEqual(plain["width"] as? Int, 1280); XCTAssertEqual(plain["height"] as? Int, 720)
+        XCTAssertEqual(plain["fps"] as? Int, 60); XCTAssertEqual(plain["frameCount"] as? Int, 120)
+
+        let frames = try XCTUnwrap(try json(files, "video/frames.json") as? [[String: Any]])
+        let frame = try XCTUnwrap(frames.first)
+        let png = try PNG(XCTUnwrap(files["video/" + (frame["image"] as? String ?? "")]))
+        XCTAssertEqual(png.size, [frame["width"] as? Int ?? 0, frame["height"] as? Int ?? 0])
+    }
+
+    func testVoiceCleanupRendersLevelToTheTargetLoudness() throws {
+        let files = try Self.generated(.voice)
+        let renders = try XCTUnwrap(try json(files, "voice/renders.json") as? [[String: Any]])
+        let leveled = renders.filter { ($0["chain"] as? String)?.contains("leveling") == true }
+        XCTAssertFalse(leveled.isEmpty)
+        for row in leveled {
+            XCTAssertEqual(row["outputLoudness"] as? Double ?? 0, -16, accuracy: 0.5, "Leveling brings \(row["input"] ?? "") to -16 LUFS")
+        }
+        let wav = try XCTUnwrap(files["voice/hum-and-tone/low-cut.wav"])
+        XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
+        XCTAssertEqual(wav.count, 44 + 48_000 * 4, "same length as the 1 s input")
     }
 }
 
