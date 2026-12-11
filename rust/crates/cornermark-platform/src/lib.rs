@@ -84,3 +84,110 @@ pub fn open_settings_link(url: &str) -> bool {
 pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     os::pick_folder(prompt)
 }
+
+/// The local wall-clock time now: `[year, month, day, hour, minute, second]`, month and day from 1.
+/// Names files (`Cornermark 2026-11-03 at 14.05.09.png`).
+pub fn local_now() -> [i32; 6] {
+    os::local_now()
+}
+
+/// The sound after a capture: macOS plays "Grab" (or the alert sound when the system has no
+/// such sound), as the Swift app does. Windows plays nothing yet (docs/windows-deviations.md).
+pub fn play_capture_sound() {
+    os::play_capture_sound();
+}
+
+/// Still pictures of the screen (the Capture boundary's system side). Coordinates are global
+/// AppKit points: y up, origin at the bottom left of the main display.
+///
+/// Nothing here asks for a permission. Callers read [`screen_capture_allowed`] first and do not
+/// call in when it is false: ScreenCaptureKit itself would open the system's prompt.
+pub mod screen {
+    /// A connected display.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct Display {
+        /// `CGDirectDisplayID` on macOS.
+        pub id: u32,
+        /// `[x, y, width, height]` in global points.
+        pub frame: [f64; 4],
+        /// Pixels per point.
+        pub scale: f64,
+    }
+
+    /// A window on screen.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct Window {
+        /// `CGWindowID` on macOS.
+        pub id: u32,
+        pub title: String,
+        pub app_name: String,
+        /// `[x, y, width, height]` in global points.
+        pub frame: [f64; 4],
+        /// 0 for normal windows.
+        pub layer: i64,
+        /// Whether this process owns it.
+        pub own: bool,
+    }
+
+    /// 8-bit sRGB RGBA, straight alpha, top row first.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Image {
+        pub width: u32,
+        pub height: u32,
+        pub rgba: Vec<u8>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum ScreenError {
+        PermissionDenied,
+        NoDisplay,
+        /// No implementation on this system yet.
+        Unsupported,
+        Other(String),
+    }
+
+    /// The connected displays, read from the display configuration (no capture, no permission).
+    pub fn displays() -> Result<Vec<Display>, ScreenError> {
+        super::os::screen::displays()
+    }
+
+    /// What display `id` shows, at `width` × `height` pixels, without any window of this process.
+    pub fn capture_display(id: u32, width: u32, height: u32) -> Result<Image, ScreenError> {
+        super::os::screen::capture_display(id, width, height)
+    }
+
+    /// The windows on screen, front to back, this process's own included and marked.
+    pub fn windows() -> Result<Vec<Window>, ScreenError> {
+        super::os::screen::windows()
+    }
+
+    /// One window by itself through a single-window filter, whatever covers it.
+    pub fn capture_window(id: u32, include_shadow: bool) -> Result<Image, ScreenError> {
+        super::os::screen::capture_window(id, include_shadow)
+    }
+}
+
+/// UTC now as `[year, month, day, hour, minute, second]` (civil-from-days), for systems whose
+/// local time is not read yet.
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
+fn utc_now() -> [i32; 6] {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    civil(secs)
+}
+
+/// `[year, month, day, hour, minute, second]` of `secs` after 1970-01-01 00:00:00.
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
+fn civil(secs: i64) -> [i32; 6] {
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // Howard Hinnant's days-to-civil.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    [year as i32, month as i32, day as i32, (rem / 3600) as i32, (rem % 3600 / 60) as i32, (rem % 60) as i32]
+}

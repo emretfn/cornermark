@@ -38,3 +38,30 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     let _ = prompt;
     None
 }
+
+pub fn local_now() -> [i32; 6] {
+    super::utc_now()
+}
+
+pub fn play_capture_sound() {}
+
+/// Screen capture on this system arrives with its own ticket (Windows: W2).
+pub mod screen {
+    use crate::screen::{Display, Image, ScreenError, Window};
+
+    pub fn displays() -> Result<Vec<Display>, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn capture_display(_id: u32, _width: u32, _height: u32) -> Result<Image, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn windows() -> Result<Vec<Window>, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn capture_window(_id: u32, _include_shadow: bool) -> Result<Image, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+}

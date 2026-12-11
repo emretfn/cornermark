@@ -78,3 +78,48 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     }
     panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
 }
+
+pub mod screen;
+
+#[repr(C)]
+struct Tm {
+    sec: i32,
+    min: i32,
+    hour: i32,
+    mday: i32,
+    mon: i32,
+    year: i32,
+    wday: i32,
+    yday: i32,
+    isdst: i32,
+    gmtoff: std::ffi::c_long,
+    zone: *mut std::ffi::c_char,
+}
+
+unsafe extern "C" {
+    fn time(out: *mut i64) -> i64;
+    fn localtime_r(clock: *const i64, result: *mut Tm) -> *mut Tm;
+}
+
+pub fn local_now() -> [i32; 6] {
+    // SAFETY: `localtime_r` fills the struct it is given and keeps no pointer to it.
+    unsafe {
+        let now = time(std::ptr::null_mut());
+        let mut tm: Tm = std::mem::zeroed();
+        if localtime_r(&now, &mut tm).is_null() {
+            return [1970, 1, 1, 0, 0, 0];
+        }
+        [tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec]
+    }
+}
+
+pub fn play_capture_sound() {
+    use objc2_app_kit::{NSBeep, NSSound};
+    use objc2_foundation::NSString;
+    match NSSound::soundNamed(&NSString::from_str("Grab")) {
+        Some(grab) => {
+            grab.play();
+        }
+        None => NSBeep(),
+    }
+}
