@@ -415,7 +415,7 @@ fn select(s: &Gallery, t: Theme, cx: &Cx<Gallery>) -> El {
 }
 
 /// The icon sheet's size in points.
-pub const ICON_SHEET_SIZE: (f32, f32) = (1420.0, 1060.0);
+pub const ICON_SHEET_SIZE: (f32, f32) = (1420.0, 1340.0);
 
 /// Every icon by family, at 14 and 28 points with its name: the sheet the maintainer reviews
 /// (`cargo run -p cornermark-design -- --icons --snap icons.png --scale 2 --theme light`).

@@ -17,7 +17,7 @@ mod slider;
 
 pub use button::{Button, IconButton};
 pub use controls::{Checkbox, PositionGrid, SidebarItem, TextInput};
-pub use parts::{Badge, ImageWell, KeyCaps, Separator, Surface, label};
+pub use parts::{Badge, ImageWell, KeyCaps, Separator, Surface, key_label, label};
 pub use segments::{SegmentStyle, Segments, Tracking};
 pub use select::{OpenedBy, Select, SelectItem, SelectKey, SelectOutcome, SelectState, place_menu};
 pub use slider::{Slider, SliderStyle};

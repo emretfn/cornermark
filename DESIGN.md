@@ -188,6 +188,7 @@ Arayüzün ikonları kendi çizdiğimiz settir ve macOS'ta da Windows'ta da ayn�
 - **Eylemler ve gezinme:** geri al, yinele, kopyala, kaydet, paylaş, klasör, çöp, iğne, kilit, göz, ayarlar, oklar ve köşeli oklar.
 - **Durum:** onay, çarpı, bilgi, soru, uyarı üçgeni, sekizgen, yasak dairesi.
 - **Oynatma:** oynat, duraklat, başa ve sona git.
+- **Tuşlar:** kısayol etiketlerinin tuş simgeleri: ⌘ ⌥ ⌃ ⇧, ↩ ⏎ ⎋ ⌫ ⌦ ⇥, dört ok, ↖ ↘ ⇞ ⇟ ve ␣. Kısayol yazan her yer (menü paneli, `KeyCaps`) bunları fonttan değil bu ikonlardan çizer; fontlar bu simgeleri ya hiç taşımaz ya da sıkışık çizer.
 
 `.fill` adlı biçimler dolu çizilir, ama aynı silueti taşır. Okuma yönünü gösteren ikonlar ancak ekran isterse `glyph::directional` ile sağdan sola döner, Swift'teki `Glyph.directional` gibi; bileşenler ikonu kendiliğinden çevirmez. Onay kutusunun işareti bir ikon değil, kontrolün kendi çizgisidir (2 pt).
 
@@ -212,7 +213,7 @@ Web tarafındaki karşılıklar: token CSS değişkeni, bileşen `NSView` veya `
 | `PositionGrid` | Dokuz hücreli konum seçici; her hücre bir radyo düğmesi, seçili hücre `Segments` seçim renklerini taşır | Video editöründe kamera ve tuş rozeti konumu |
 | `Separator` | `horizontal`, `vertical` | Gruplar arası çizgi |
 | `Badge` | `neutral`, `accent`, `danger`, `warning`, `success`; ikon ve metin birlikte | Durum bildirimi |
-| `KeyCaps` | Her tuş birleşimi için bir kapak: `bgControl` zemin, `border` kenar, `Radius.xs`, `label` font (sistem fontu tuş simgelerini kendi boyunda çizer), `textPrimary`; yalnızca okunur | Ayarlar'daki video editörü kısayol listesi |
+| `KeyCaps` | Her tuş birleşimi için bir kapak: `bgControl` zemin, `border` kenar, `Radius.xs`, `label` font, `textPrimary`; tuş simgeleri (⌘ ⌥ ⌃ ⇧ ↩ ⏎ ⎋ ⌫ ⌦ ⇥, oklar, ↖ ↘ ⇞ ⇟ ␣) fonttan değil ikon setinin `key.*` ikonlarından çizilir (`key_label`); yalnızca okunur | Ayarlar'daki video editörü kısayol listesi |
 | `Label` | `DS.Text` stili ve renk rolü | Her metin |
 
 Yüzen pencereler (Hızlı Erişim kartı gibi) saydam pencere, `Surface(.panel)` ve sistemin pencere gölgesini kullanır. Gölge için kenar payı açılmaz, çünkü pay kartın çevresindeki tıklamaları yutar. Elle çizilen `Elevation`, yakalama katmanı gibi tek pencerede çizilen yüzeyler içindir.

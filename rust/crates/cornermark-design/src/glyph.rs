@@ -9,7 +9,7 @@
 use rune::{El, Icon, icon};
 
 /// The icon families, in the order DESIGN.md lists them.
-pub const FAMILIES: [(&str, &str); 7] = [
+pub const FAMILIES: [(&str, &str); 8] = [
     ("capture", "Yakalama"),
     ("record", "Kayıt ve kamera"),
     ("audio", "Ses ve girdi"),
@@ -17,6 +17,7 @@ pub const FAMILIES: [(&str, &str); 7] = [
     ("actions", "Eylemler ve gezinme"),
     ("status", "Durum"),
     ("playback", "Oynatma"),
+    ("keys", "Tuşlar"),
 ];
 
 macro_rules! glyphs {
@@ -142,6 +143,52 @@ glyphs! {
     playback: "pause.fill" => r#"<g fill="currentColor"><rect x="3.75" y="2.5" width="3" height="11" rx=".9"/><rect x="9.25" y="2.5" width="3" height="11" rx=".9"/></g>"#,
     playback: "backward.end.fill" => r#"<g fill="currentColor"><rect x="2.75" y="3" width="2" height="10" rx=".75"/><path d="M13.25 3.6C13.25 3.04 12.62 2.71 12.16 3.03L5.8 7.43C5.4 7.71 5.4 8.29 5.8 8.57L12.16 12.97C12.62 13.29 13.25 12.96 13.25 12.4Z"/></g>"#,
     playback: "forward.end.fill" => r#"<g fill="currentColor"><rect x="11.25" y="3" width="2" height="10" rx=".75"/><path d="M2.75 3.6C2.75 3.04 3.38 2.71 3.84 3.03L10.2 7.43C10.6 7.71 10.6 8.29 10.2 8.57L3.84 12.97C3.38 13.29 2.75 12.96 2.75 12.4Z"/></g>"#,
+    keys: "key.command" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6H10V10H6ZM6 6V4.5C6 3.4 5.1 2.5 4 2.5C2.9 2.5 2 3.4 2 4.5C2 5.6 2.9 6 4 6ZM10 6V4.5C10 3.4 10.9 2.5 12 2.5C13.1 2.5 14 3.4 14 4.5C14 5.6 13.1 6 12 6ZM6 10V11.5C6 12.6 5.1 13.5 4 13.5C2.9 13.5 2 12.6 2 11.5C2 10.4 2.9 10 4 10ZM10 10V11.5C10 12.6 10.9 13.5 12 13.5C13.1 13.5 14 12.6 14 11.5C14 10.4 13.1 10 12 10Z"/></g>"#,
+    keys: "key.option" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5H5.5L10 11.5H14"/><path d="M9.5 4.5H14"/></g>"#,
+    keys: "key.control" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5L8 5L12.5 9.5"/></g>"#,
+    keys: "key.shift" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25L13.75 8.25H10.75V13.5H5.25V8.25H2.25Z"/></g>"#,
+    keys: "key.return" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3V7.25C13 8.35 12.1 9.25 11 9.25H3.25"/><path d="M6.25 6.25L3.25 9.25L6.25 12.25"/></g>"#,
+    keys: "key.enter" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3.5V9.75H3.25"/><path d="M6 7L3.25 9.75L6 12.5"/></g>"#,
+    keys: "key.escape" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8.75 2.3A5.75 5.75 0 1 1 2.3 8.75"/><path d="M2.5 2.5L7.25 7.25"/><path d="M2.5 2.5H6M2.5 2.5V6"/></g>"#,
+    keys: "key.delete" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5H13C13.55 3.5 14 3.95 14 4.5V11.5C14 12.05 13.55 12.5 13 12.5H5.5L1.75 8Z"/><path d="M7.5 6L11 9.5M11 6L7.5 9.5"/></g>"#,
+    keys: "key.forwarddelete" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5H3C2.45 3.5 2 3.95 2 4.5V11.5C2 12.05 2.45 12.5 3 12.5H10.5L14.25 8Z"/><path d="M5 6L8.5 9.5M8.5 6L5 9.5"/></g>"#,
+    keys: "key.tab" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8H12.25"/><path d="M8.75 4.5L12.25 8L8.75 11.5"/><path d="M14 3.5V12.5"/></g>"#,
+    keys: "key.left" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8H2.5"/><path d="M6.5 4L2.5 8L6.5 12"/></g>"#,
+    keys: "key.right" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8H13.5"/><path d="M9.5 4L13.5 8L9.5 12"/></g>"#,
+    keys: "key.up" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5"/><path d="M4 6.5L8 2.5L12 6.5"/></g>"#,
+    keys: "key.down" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5V13.5"/><path d="M4 9.5L8 13.5L12 9.5"/></g>"#,
+    keys: "key.home" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 12.5L3.5 3.5"/><path d="M3.5 9V3.5H9"/></g>"#,
+    keys: "key.end" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5L12.5 12.5"/><path d="M12.5 7V12.5H7"/></g>"#,
+    keys: "key.pageup" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5V13.5"/><path d="M4.5 6L8 2.5L11.5 6"/><path d="M5.5 9H10.5M5.5 11.5H10.5"/></g>"#,
+    keys: "key.pagedown" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V2.5"/><path d="M4.5 10L8 13.5L11.5 10"/><path d="M5.5 7H10.5M5.5 4.5H10.5"/></g>"#,
+    keys: "key.space" => r#"<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9V12H13.5V9"/></g>"#,
+}
+
+/// The key glyph a shortcut label draws for `symbol`, such as `⌘` → `key.command`. Shortcut
+/// labels never draw these characters from a font: the faces lack them or space them badly.
+pub fn key_symbol(symbol: char) -> Option<&'static str> {
+    Some(match symbol {
+        '\u{2318}' => "key.command",
+        '\u{2325}' => "key.option",
+        '\u{2303}' => "key.control",
+        '\u{21E7}' => "key.shift",
+        '\u{21A9}' => "key.return",
+        '\u{23CE}' => "key.enter",
+        '\u{238B}' => "key.escape",
+        '\u{232B}' => "key.delete",
+        '\u{2326}' => "key.forwarddelete",
+        '\u{21E5}' => "key.tab",
+        '\u{2190}' => "key.left",
+        '\u{2192}' => "key.right",
+        '\u{2191}' => "key.up",
+        '\u{2193}' => "key.down",
+        '\u{2196}' => "key.home",
+        '\u{2198}' => "key.end",
+        '\u{21DE}' => "key.pageup",
+        '\u{21DF}' => "key.pagedown",
+        '\u{2423}' => "key.space",
+        _ => return None,
+    })
 }
 
 /// The family of each icon, in catalog order: `(family, name)`.

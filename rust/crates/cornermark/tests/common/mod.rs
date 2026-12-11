@@ -3,6 +3,8 @@
 //! To create or update a golden, run with `CORNERMARK_UPDATE_SNAPSHOTS=1`, then look at the PNG
 //! before committing it.
 
+#![allow(dead_code)]
+
 use std::path::{Path, PathBuf};
 
 /// The largest share of pixels allowed to differ by more than `CHANNEL_TOLERANCE` on any
@@ -20,6 +22,32 @@ pub fn assert_app_matches_golden(name: &str) {
     let out = dir.join(format!("{name}.png"));
     cornermark::app().args(["--snap", out.to_str().unwrap(), "--scale", "2"].map(String::from)).try_run().unwrap();
     assert_matches_golden(&out, name);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Renders the menu panel's `scene` headless in `theme` to `<name>.png` and compares it with its
+/// golden. The panel's text falls back to each platform's fonts for what Inter and IBM Plex Mono
+/// lack (⌃⌥⇧, Arabic), so its goldens are per platform: `<name>.macos.png`, `<name>.windows.png`;
+/// a platform without one says SKIPPED and passes.
+pub fn assert_menu_matches_golden(name: &str, scene: &str, theme: &str) {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let mut probe = cornermark::menu::MenuPanel::default();
+    let scenes = cornermark::menu::scenes::ALL;
+    (scenes.iter().find(|(n, _)| *n == scene).expect("a scene").1)(&mut probe);
+    let (w, h) = cornermark::menu::view::overlay_size(&probe.model);
+    let dir = std::env::temp_dir().join(format!("cornermark-snapshot-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join(format!("{name}.png"));
+    let args = ["--snap", out.to_str().unwrap(), "--scene", scene, "--scale", "2", "--theme", theme, "--size", &format!("{w}x{h}")];
+    cornermark::menu::preview_app().args(args.map(String::from)).try_run().unwrap();
+    let platform_name = format!("{name}.{}", std::env::consts::OS);
+    if std::env::var_os("CORNERMARK_UPDATE_SNAPSHOTS").is_none() && !golden(&platform_name).exists() {
+        eprintln!("SKIPPED {name}: no golden {} on this platform", golden(&platform_name).display());
+    } else {
+        assert_matches_golden(&out, &platform_name);
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

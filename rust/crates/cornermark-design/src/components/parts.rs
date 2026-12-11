@@ -2,7 +2,7 @@
 
 use rune::{El, TextStyle, el, row, text};
 
-use crate::glyph::glyph;
+use crate::glyph::{glyph, key_symbol};
 use crate::look::{SurfaceStyle, Tone};
 use crate::{Role, Theme, radius, size, space, text as type_};
 
@@ -32,6 +32,38 @@ impl Surface {
         }
     }
 }
+
+/// A shortcut written as `keys`, such as "⌃⇧2" or "⌥←": the key symbols are drawn as icons
+/// from the set (`glyph::key_symbol`), never from a font, and the rest as text in `style`, all in
+/// `role`. Keys read left to right in every language. Hidden from assistive technology: the
+/// control that shows it speaks the shortcut in words.
+pub fn key_label(t: Theme, keys: &str, style: TextStyle, role: Role) -> El {
+    let color = t.c(role);
+    // A symbol is as tall as the text's capitals and a little wider, with a hairline between
+    // neighbours so ⌃⌥⇧ never touch.
+    let side = style.size + 1.0;
+    let mut out = row().center_y().gap(KEY_GAP).dir(rune::Direction::Ltr).a11y_hidden();
+    let mut run = String::new();
+    let flush = |out: El, run: &mut String| {
+        if run.is_empty() {
+            return out;
+        }
+        out.child(text(std::mem::take(run)).font(style).color(color))
+    };
+    for c in keys.chars() {
+        match key_symbol(c) {
+            Some(name) => {
+                out = flush(out, &mut run);
+                out = out.child(glyph(name, side, color));
+            }
+            None => run.push(c),
+        }
+    }
+    flush(out, &mut run)
+}
+
+/// The space between a shortcut's symbols and its key name.
+const KEY_GAP: f32 = 1.0;
 
 /// A status: a glyph and words, so state never rides on colour alone.
 pub struct Badge {
@@ -95,7 +127,7 @@ impl KeyCaps {
                     .fill(t.c(Role::BgControl))
                     .border(1.0, t.c(Role::Border))
                     .a11y_hidden()
-                    .child(text(key).font(type_::LABEL).color(t.c(Role::TextPrimary))),
+                    .child(key_label(t, &key, type_::LABEL, Role::TextPrimary)),
             );
         }
         caps

@@ -26,14 +26,17 @@ fn text_of(tree: &Value, key: &str) -> String {
     all.into_iter().find(|(k, _)| k == key).map(|(_, t)| t).unwrap_or_else(|| panic!("no text keyed {key} in {tree:#}"))
 }
 
+/// Quit's label in the menu panel, and on Windows in the tray's right-click menu.
 fn quit_label() -> String {
-    tray::menu()
-        .into_iter()
-        .find_map(|item| match item {
-            TrayItem::Action { id, label, .. } if id == "quit" => Some(label),
-            _ => None,
-        })
-        .expect("a quit item")
+    let panel = cornermark::actions::spec(cornermark::actions::ActionId::Quit).title();
+    for item in tray::menu() {
+        if let TrayItem::Action { id, label, .. } = item
+            && id == "quit"
+        {
+            assert_eq!(label, panel);
+        }
+    }
+    panel
 }
 
 /// Keys of strings that are not interface text and stay as they are in every language: the

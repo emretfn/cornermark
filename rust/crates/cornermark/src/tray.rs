@@ -1,25 +1,48 @@
-//! The menu bar or tray item: an icon and a menu that quits.
+//! The menu bar or tray item. Its click opens the menu panel; macOS has no menu on it (the Swift
+//! status item toggles the panel on either button), Windows adds a right-click menu that quits,
+//! as tray utilities there do (`docs/windows-deviations.md`).
 
 use cornermark_l10n::tr;
 use rune::{TrayEvent, TrayIcon, TrayItem, TraySpec};
 
-use crate::identity::Identity;
+use crate::identity::{self, Identity};
 
-/// The menu item that quits, as the Swift app's menu calls it.
+/// The menu item that quits, as the Swift app's panel calls it.
 pub(crate) const QUIT: &str = "quit";
 
-/// The menu, in the current language. Built again when it opens and when the language changes.
+/// The right-click menu, in the current language: none on macOS, Quit Cornermark on Windows.
+/// Built again when it opens and when the language changes.
 pub fn menu() -> Vec<TrayItem> {
-    vec![TrayItem::action(QUIT, tr("Quit Cornermark"))]
+    if cfg!(target_os = "macos") { Vec::new() } else { vec![TrayItem::action(QUIT, tr("Quit Cornermark"))] }
 }
 
-/// Whether a tray event asks the app to quit.
-pub fn wants_quit(event: &TrayEvent) -> bool {
-    matches!(event, TrayEvent::Menu(id) if id == QUIT)
+/// What a click on the item does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    TogglePanel,
+    Quit,
+    Nothing,
+}
+
+/// The click a tray event is. On macOS a secondary click arrives as `MenuOpened` (the item has
+/// no menu) and toggles the panel, as Swift's status button does on either mouse button.
+pub fn click(event: &TrayEvent) -> Click {
+    match event {
+        TrayEvent::Activate { .. } => Click::TogglePanel,
+        TrayEvent::MenuOpened if cfg!(target_os = "macos") => Click::TogglePanel,
+        TrayEvent::Menu(id) if id == QUIT => Click::Quit,
+        _ => Click::Nothing,
+    }
+}
+
+/// Text beside the icon: `DEV` in the development build, so it is never taken for the release
+/// (Swift `AppVariant.statusBadge`). Updates and recording add theirs in later milestones.
+pub fn title(id: Identity) -> &'static str {
+    if id == identity::DEV { "DEV" } else { "" }
 }
 
 pub(crate) fn spec(id: Identity) -> TraySpec {
-    TraySpec::new(id.bundle_id, id.name, icon()).tooltip(id.name).menu(menu())
+    TraySpec::new(id.bundle_id, id.name, icon()).tooltip(id.name).menu(menu()).menu_on_primary_click(false)
 }
 
 /// A viewfinder: four corner brackets, black on transparent, 36 px for 18 pt. A template on

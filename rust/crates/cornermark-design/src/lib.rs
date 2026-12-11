@@ -17,7 +17,7 @@ mod tokens;
 pub use color::{Appearance, Role, Srgb};
 pub use components::{
     Badge, Button, Checkbox, IconButton, ImageWell, KeyCaps, OpenedBy, PositionGrid, SegmentStyle, Segments, Select, SelectItem, SelectKey,
-    SelectOutcome, SelectState, Separator, SidebarItem, Slider, SliderStyle, Surface, TextInput, Tracking, label, place_menu,
+    SelectOutcome, SelectState, Separator, SidebarItem, Slider, SliderStyle, Surface, TextInput, Tracking, key_label, label, place_menu,
 };
 pub use theme::Theme;
 pub use tokens::{ComponentSize, Elevation, ShadowLayer, motion, radius, size, space, text};
