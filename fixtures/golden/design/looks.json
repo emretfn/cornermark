@@ -1,0 +1,997 @@
+{
+  "badge": {
+    "accent": {
+      "border": "accentBorder",
+      "fill": "accentSubtle",
+      "text": "accentText"
+    },
+    "danger": {
+      "border": "dangerBorder",
+      "fill": "dangerSubtle",
+      "text": "dangerText"
+    },
+    "neutral": {
+      "border": "border",
+      "fill": "bgControl",
+      "text": "textSecondary"
+    },
+    "success": {
+      "border": "successBorder",
+      "fill": "successSubtle",
+      "text": "successText"
+    },
+    "warning": {
+      "border": "warningBorder",
+      "fill": "warningSubtle",
+      "text": "warningText"
+    }
+  },
+  "button": {
+    "danger": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "dangerSolid",
+        "text": "onDanger"
+      },
+      "normal": {
+        "border": null,
+        "fill": "dangerSolid",
+        "text": "onDanger"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "dangerSolid",
+        "text": "onDanger"
+      }
+    },
+    "dangerGhost": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "dangerSubtle",
+        "text": "dangerText"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "dangerText"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "dangerSubtle",
+        "text": "dangerText"
+      }
+    },
+    "ghost": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "primary": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "accentSolidHover",
+        "text": "onAccent"
+      },
+      "normal": {
+        "border": null,
+        "fill": "accentSolid",
+        "text": "onAccent"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "accentSolidHover",
+        "text": "onAccent"
+      }
+    },
+    "secondary": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    }
+  },
+  "checkbox": {
+    "off": {
+      "disabled": {
+        "border": "border",
+        "fill": null,
+        "mark": "textDisabled",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "borderStrong",
+        "fill": "bgControlHover",
+        "mark": "onInverse",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": "borderStrong",
+        "fill": "bgControl",
+        "mark": "onInverse",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "mark": "onInverse",
+        "text": "textPrimary"
+      }
+    },
+    "on": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControlActive",
+        "mark": "textDisabled",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "mark": "onInverse",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgInverse",
+        "mark": "onInverse",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "mark": "onInverse",
+        "text": "textPrimary"
+      }
+    }
+  },
+  "iconButton": {
+    "overlay/accent/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "normal": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "pressed": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      }
+    },
+    "overlay/accent/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "overlay/inverse/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "text": "onInverse"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgInverse",
+        "text": "onInverse"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "text": "onInverse"
+      }
+    },
+    "overlay/inverse/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "overlay/neutral/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "overlay/neutral/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgHud",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "overlay/tile/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "overlay/tile/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "plain/accent/selected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "normal": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "pressed": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      }
+    },
+    "plain/accent/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "plain/inverse/selected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "text": "onInverse"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgInverse",
+        "text": "onInverse"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "text": "onInverse"
+      }
+    },
+    "plain/inverse/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "plain/neutral/selected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "plain/neutral/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "plain/tile/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "plain/tile/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "round/accent/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "normal": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "pressed": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      }
+    },
+    "round/accent/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "round/inverse/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "text": "onInverse"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgInverse",
+        "text": "onInverse"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgInverseHover",
+        "text": "onInverse"
+      }
+    },
+    "round/inverse/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "round/neutral/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "round/neutral/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "round/tile/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": "borderStrong",
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "round/tile/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    }
+  },
+  "segments": {
+    "tiles/label/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "normal": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "pressed": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      }
+    },
+    "tiles/label/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "tiles/quiet/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "normal": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "pressed": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      }
+    },
+    "tiles/quiet/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "tiles/symbol/selected": {
+      "disabled": {
+        "border": null,
+        "fill": "bgControl",
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "normal": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      },
+      "pressed": {
+        "border": "accentBorder",
+        "fill": "accentSubtle",
+        "text": "accentText"
+      }
+    },
+    "tiles/symbol/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": "bgControlHover",
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": "bgControlActive",
+        "text": "textPrimary"
+      }
+    },
+    "track/selected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": null,
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textPrimary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": null,
+        "text": "textPrimary"
+      }
+    },
+    "track/unselected": {
+      "disabled": {
+        "border": null,
+        "fill": null,
+        "text": "textDisabled"
+      },
+      "hover": {
+        "border": null,
+        "fill": null,
+        "text": "textPrimary"
+      },
+      "normal": {
+        "border": null,
+        "fill": null,
+        "text": "textSecondary"
+      },
+      "pressed": {
+        "border": null,
+        "fill": null,
+        "text": "textPrimary"
+      }
+    }
+  },
+  "select": {
+    "disabled": {
+      "border": null,
+      "fill": "bgControl",
+      "text": "textDisabled"
+    },
+    "hover": {
+      "border": null,
+      "fill": "bgControlHover",
+      "text": "textPrimary"
+    },
+    "normal": {
+      "border": null,
+      "fill": "bgControl",
+      "text": "textPrimary"
+    },
+    "pressed": {
+      "border": null,
+      "fill": "bgControlActive",
+      "text": "textPrimary"
+    }
+  },
+  "sidebarItem": {
+    "selected": {
+      "disabled": {
+        "fill": null,
+        "symbol": "textDisabled",
+        "title": "textDisabled"
+      },
+      "hover": {
+        "fill": "bgControlActive",
+        "symbol": "textPrimary",
+        "title": "textPrimary"
+      },
+      "normal": {
+        "fill": "bgControlActive",
+        "symbol": "textPrimary",
+        "title": "textPrimary"
+      },
+      "pressed": {
+        "fill": "bgControlActive",
+        "symbol": "textPrimary",
+        "title": "textPrimary"
+      }
+    },
+    "unselected": {
+      "disabled": {
+        "fill": null,
+        "symbol": "textDisabled",
+        "title": "textDisabled"
+      },
+      "hover": {
+        "fill": "bgControlHover",
+        "symbol": "textPrimary",
+        "title": "textPrimary"
+      },
+      "normal": {
+        "fill": null,
+        "symbol": "textSecondary",
+        "title": "textPrimary"
+      },
+      "pressed": {
+        "fill": "bgControlActive",
+        "symbol": "textPrimary",
+        "title": "textPrimary"
+      }
+    }
+  },
+  "surface": {
+    "floating": {
+      "border": "separator",
+      "elevation": "floating",
+      "fill": "bgRaised",
+      "radius": 16.0
+    },
+    "hud": {
+      "border": "border",
+      "elevation": "hud",
+      "fill": "bgHud",
+      "radius": 12.0
+    },
+    "panel": {
+      "border": "separator",
+      "elevation": null,
+      "fill": "bgSurface",
+      "radius": 16.0
+    },
+    "raised": {
+      "border": "separator",
+      "elevation": "raised",
+      "fill": "bgRaised",
+      "radius": 8.0
+    }
+  }
+}
