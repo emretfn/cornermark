@@ -5,6 +5,7 @@ import Foundation
 public enum Golden {
     public enum Category: String, CaseIterable, Sendable {
         case urlActions = "url-actions"
+        case l10n
     }
 
     /// Files by path relative to the fixture root, such as `url-actions/parses.json`.
@@ -12,6 +13,7 @@ public enum Golden {
         let files: [String: Data]
         switch category {
         case .urlActions: files = URLActionFixtures.files()
+        case .l10n: files = L10nFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
     }

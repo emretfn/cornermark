@@ -50,4 +50,22 @@ final class GoldenFixturesTests: XCTestCase {
     func testTwoRunsGiveTheSameBytes() throws {
         XCTAssertEqual(try Golden.generateAll(), try Golden.generateAll())
     }
+
+    func testTranslationLookupsMatchTheSwiftRuntime() throws {
+        let files = try Golden.generate(.l10n)
+        let categories = try XCTUnwrap(try json(files, "l10n/plural-categories.json") as? [String: [String: String]])
+        XCTAssertEqual(categories["ar"]?["2"], "two")
+        XCTAssertEqual(categories["ru"]?["21"], "one")
+        XCTAssertEqual(categories["fr"]?["1000000"], "many")
+        XCTAssertEqual(categories.count, 40)
+
+        let lookups = try XCTUnwrap(try json(files, "l10n/lookups.json") as? [String: [[String: Any]]])
+        func output(_ lang: String, _ key: String, count: Int? = nil) -> String? {
+            lookups[lang]?.first { $0["key"] as? String == key && $0["count"] as? Int == count }?["output"] as? String
+        }
+        XCTAssertEqual(output("tr", "General"), "Genel")
+        XCTAssertEqual(output("tr", "{count} days", count: 3), "3 gün")
+        XCTAssertEqual(output("ar", "{count} seconds", count: 2), "ثانيتان")
+        XCTAssertEqual(output("en", "{count} days", count: 1), "1 day")
+    }
 }
