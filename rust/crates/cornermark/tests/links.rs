@@ -40,3 +40,21 @@ fn a_link_on_another_scheme_is_ignored() {
     let tree = tree_after_opening(&["https://example.com/capture-area"], "other");
     assert!(!tree.contains("example.com"), "a foreign link reached the app: {tree}");
 }
+
+#[test]
+fn a_link_to_a_feature_not_ported_yet_says_so_and_the_app_keeps_running() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let tree = tree_after_opening(&["cornermark-dev://capture-area", "cornermark-dev://record/camera?mirror=1"], "later");
+    assert!(tree.contains("Not available yet: camera"), "the outcome is not in the app's state: {tree}");
+}
+
+#[test]
+fn a_link_the_app_does_not_understand_is_ignored_with_its_reason() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let tree = tree_after_opening(&["cornermark-dev://record?window=0"], "refused");
+    assert!(tree.contains(r#"Ignored: invalidRecording(\"window\")"#), "the refusal is not in the app's state: {tree}");
+}
