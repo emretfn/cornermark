@@ -32,3 +32,10 @@ pub fn claim_instance(app_id: &str, schemes: &[&str]) -> bool {
     rune::url_schemes(schemes.iter().copied());
     os::claim_instance(app_id)
 }
+
+/// The system's locale for numbers and dates, as the OS names it: macOS `NSLocale.current`
+/// (`de_CH`, `en_US@rg=dezzzz`), Windows' user locale name (`de-CH`), elsewhere `LC_ALL`,
+/// `LC_NUMERIC` or `LANG`. `None` when unknown. Reading it needs no permission.
+pub fn system_locale() -> Option<String> {
+    os::system_locale().filter(|l| !l.is_empty())
+}

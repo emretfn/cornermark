@@ -1,5 +1,6 @@
 //! The menu bar or tray item: an icon and a menu that quits.
 
+use cornermark_l10n::tr;
 use rune::{TrayEvent, TrayIcon, TrayItem, TraySpec};
 
 use crate::identity::Identity;
@@ -7,8 +8,9 @@ use crate::identity::Identity;
 /// The menu item that quits, as the Swift app's menu calls it.
 pub(crate) const QUIT: &str = "quit";
 
+/// The menu, in the current language. Built again when it opens and when the language changes.
 pub fn menu() -> Vec<TrayItem> {
-    vec![TrayItem::action(QUIT, "Quit Cornermark")]
+    vec![TrayItem::action(QUIT, tr("Quit Cornermark"))]
 }
 
 /// Whether a tray event asks the app to quit.
