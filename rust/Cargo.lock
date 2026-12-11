@@ -664,7 +664,9 @@ dependencies = [
 name = "cornermark-platform"
 version = "0.6.0"
 dependencies = [
+ "objc2-foundation 0.3.2",
  "rune",
+ "windows",
 ]
 
 [[package]]

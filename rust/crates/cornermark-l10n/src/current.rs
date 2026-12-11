@@ -44,15 +44,28 @@ pub fn revision() -> u64 {
     REVISION.load(Ordering::SeqCst)
 }
 
-/// Switches the interface language. Returns false, and tells no one, when nothing changes;
+/// Switches the interface language, numbers in the language's default locale (tests, tools).
+/// The app uses [`set_language_in`]. Returns false, and tells no one, when nothing changes;
 /// otherwise every [`on_change`] listener has run by the time it returns.
 pub fn set_language(language: Language) -> bool {
+    replace(Localizer::new(language))
+}
+
+/// Switches the interface language on a system whose locale is `system_locale` (macOS
+/// `NSLocale.current` identifier such as `de_CH`, or a Windows locale name such as `de-CH`):
+/// when the system already runs in `language`, numbers keep its region settings, as the Swift app
+/// does. A change of locale alone counts as a change. Returns false when nothing changes.
+pub fn set_language_in(language: Language, system_locale: &str) -> bool {
+    replace(Localizer::with_system_locale(language, system_locale))
+}
+
+fn replace(next: Localizer) -> bool {
     {
         let mut s = state().write().unwrap_or_else(|e| e.into_inner());
-        if s.language() == language && !s.is_pseudo() {
+        if s.language() == next.language() && s.locale_tag() == next.locale_tag() && !s.is_pseudo() {
             return false;
         }
-        *s = Arc::new(Localizer::new(language));
+        *s = Arc::new(next);
     }
     notify();
     true

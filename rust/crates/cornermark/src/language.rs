@@ -16,6 +16,16 @@ pub fn at_launch() -> Language {
     Language::resolve(rune_i18n::system_languages().iter().map(String::as_str))
 }
 
+/// Sets the interface language at launch. Numbers keep the system's region settings when the
+/// system already runs in that language (`de_CH` stays Swiss), as the Swift app does.
+pub fn set_at_launch() {
+    let language = at_launch();
+    match cornermark_platform::system_locale() {
+        Some(locale) => l10n::set_language_in(language, &locale),
+        None => l10n::set_language(language),
+    };
+}
+
 /// The direction views lay out in for the current language.
 pub fn direction() -> Direction {
     if l10n::is_right_to_left() { Direction::Rtl } else { Direction::Ltr }

@@ -6,3 +6,13 @@ pub fn claim_instance(app_id: &str) -> bool {
     rune::set_app_id(app_id);
     rune::single_instance(app_id)
 }
+
+pub fn system_locale() -> Option<String> {
+    use ::windows::Win32::Globalization::GetUserDefaultLocaleName;
+    // LOCALE_NAME_MAX_LENGTH is 85 UTF-16 units, the terminating NUL included.
+    let mut buffer = [0u16; 85];
+    // SAFETY: the API writes at most `buffer.len()` units into the buffer it is given.
+    let written = unsafe { GetUserDefaultLocaleName(&mut buffer) };
+    let len = usize::try_from(written).ok()?.checked_sub(1)?;
+    String::from_utf16(&buffer[..len]).ok()
+}

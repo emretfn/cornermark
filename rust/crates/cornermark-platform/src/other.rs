@@ -4,3 +4,11 @@ pub fn claim_instance(app_id: &str) -> bool {
     let _ = app_id;
     true
 }
+
+pub fn system_locale() -> Option<String> {
+    ["LC_ALL", "LC_NUMERIC", "LANG"]
+        .into_iter()
+        .filter_map(|v| std::env::var(v).ok())
+        .find(|v| !v.is_empty() && v != "C" && v != "POSIX")
+        .map(|v| v.split('.').next().unwrap_or_default().to_owned())
+}

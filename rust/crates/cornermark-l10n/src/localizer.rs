@@ -25,6 +25,8 @@ pub type Pseudo = Arc<dyn Fn(&str) -> String + Send + Sync>;
 #[derive(Clone)]
 pub struct Localizer {
     language: Language,
+    /// The BCP 47 tag numbers are written in.
+    locale: String,
     catalog: &'static Catalog,
     formats: Arc<LocaleFormats>,
     pseudo: Option<Pseudo>,
@@ -37,14 +39,21 @@ impl fmt::Debug for Localizer {
 }
 
 impl Localizer {
-    /// Lookups in `language` from its shipped catalog.
+    /// Lookups in `language` from its shipped catalog, numbers in the language's default locale.
     pub fn new(language: Language) -> Localizer {
-        Localizer {
-            language,
-            catalog: Catalog::embedded(language),
-            formats: Arc::new(LocaleFormats::new(format::number_locale(language))),
-            pseudo: None,
-        }
+        Localizer::make(language, None)
+    }
+
+    /// Lookups in `language` on a system whose locale is `system_locale` (`de_CH`, `de-CH`,
+    /// `en_US@rg=dezzzz`): when the system already runs in `language`, numbers keep its region
+    /// settings; otherwise they use the language's default locale. Strings are the same either way.
+    pub fn with_system_locale(language: Language, system_locale: &str) -> Localizer {
+        Localizer::make(language, Some(system_locale))
+    }
+
+    fn make(language: Language, system_locale: Option<&str>) -> Localizer {
+        let locale = format::locale_for(language, system_locale);
+        Localizer { language, catalog: Catalog::embedded(language), formats: Arc::new(LocaleFormats::new(&locale)), locale, pseudo: None }
     }
 
     /// For checks: `language`'s direction and numbers, but every string, translated or not, is the
@@ -65,9 +74,9 @@ impl Localizer {
         self.language.is_right_to_left()
     }
 
-    /// The BCP 47 tag numbers and dates are formatted in (`ar-u-nu-arab` for Arabic).
-    pub fn locale_tag(&self) -> &'static str {
-        format::number_locale(self.language)
+    /// The BCP 47 tag numbers and dates are formatted in (`de-CH`, `ar-u-nu-arab`).
+    pub fn locale_tag(&self) -> &str {
+        &self.locale
     }
 
     fn lookup(&self, key: &str) -> Option<CatalogEntry> {

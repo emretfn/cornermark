@@ -61,6 +61,45 @@ pub(crate) fn number_locale(language: Language) -> &'static str {
     }
 }
 
+/// The locale numbers are written in when the system's locale is `system` (a macOS identifier
+/// such as `de_CH` or `en_US@rg=dezzzz`, or a BCP 47 tag such as `de-CH`): the system's own when
+/// it already runs in `language`, so its region settings are kept (Swift `L10n.apply`), else the
+/// language's default ([`number_locale`]). Returned as a BCP 47 tag.
+pub(crate) fn locale_for(language: Language, system: Option<&str>) -> String {
+    match system {
+        Some(system) if Language::from_preference(system.split('@').next().unwrap_or("")) == Some(language) => bcp47(system),
+        _ => number_locale(language).to_owned(),
+    }
+}
+
+/// A macOS locale identifier as a BCP 47 tag: `de_CH` → `de-CH`, `ar@numbers=arab` →
+/// `ar-u-nu-arab`, `en_US@rg=dezzzz` → `en-DE` (the region override decides the region).
+fn bcp47(identifier: &str) -> String {
+    let (main, keywords) = identifier.split_once('@').unwrap_or((identifier, ""));
+    let mut parts: Vec<String> = main.split(['_', '-']).filter(|p| !p.is_empty()).map(str::to_owned).collect();
+    let mut numbers = None;
+    for keyword in keywords.split(';') {
+        match keyword.split_once('=') {
+            Some(("numbers", n)) if !n.is_empty() => numbers = Some(n.to_ascii_lowercase()),
+            Some(("rg", r)) if r.len() >= 2 && r[..2].chars().all(|c| c.is_ascii_alphabetic()) => {
+                let region = r[..2].to_ascii_uppercase();
+                // The region is a later subtag (the first is the language): two letters or three digits.
+                match parts.iter().skip(1).position(|p| p.len() == 2 || (p.len() == 3 && p.chars().all(|c| c.is_ascii_digit()))) {
+                    Some(i) => parts[i + 1] = region,
+                    None => parts.push(region),
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut tag = parts.join("-");
+    if let Some(n) = numbers {
+        tag.push_str("-u-nu-");
+        tag.push_str(&n);
+    }
+    tag
+}
+
 pub(crate) fn write(value: &Arg<'_>, formats: &LocaleFormats) -> String {
     match value {
         Arg::Text(s) => s.to_string(),

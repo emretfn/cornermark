@@ -21,6 +21,6 @@ pub use localizer::{CONTEXT_SEPARATOR, Localizer, Pseudo, english_text};
 mod current;
 
 pub use current::{
-    LocalizedText, Subscription, current, is_right_to_left, language, on_change, revision, set_language, set_pseudo_language, tr, tr_args,
-    tr_ctx, tr_ctx_args, tr_key, tr_key_ctx, tr_plural, tr_plural_args,
+    LocalizedText, Subscription, current, is_right_to_left, language, on_change, revision, set_language, set_language_in,
+    set_pseudo_language, tr, tr_args, tr_ctx, tr_ctx_args, tr_key, tr_key_ctx, tr_plural, tr_plural_args,
 };

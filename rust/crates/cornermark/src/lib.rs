@@ -44,7 +44,7 @@ pub fn run() {
     if !cornermark_platform::claim_instance(id.bundle_id, &[id.url_scheme]) {
         return;
     }
-    cornermark_l10n::set_language(language::at_launch());
+    language::set_at_launch();
     language::apply_to_rune(&cornermark_l10n::current());
     let app = app();
     let handle = app.handle();
