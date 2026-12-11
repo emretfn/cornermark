@@ -27,8 +27,9 @@ pub fn assert_gallery_matches_golden(name: &str, args: &[&str]) {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Text draws in each platform's own UI face (SF Pro, Segoe UI Variable), so each platform has its
-/// own goldens: `<name>.macos.png`, `<name>.windows.png`.
+/// Text is Inter and IBM Plex Mono everywhere, but what they lack (Arabic, key symbols such as
+/// ⌥) falls back to each platform's own fonts, so each platform has its own goldens:
+/// `<name>.macos.png`, `<name>.windows.png`.
 fn golden(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots").join(format!("{name}.{}.png", std::env::consts::OS))
 }

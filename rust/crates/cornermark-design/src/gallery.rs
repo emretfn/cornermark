@@ -63,6 +63,7 @@ impl Default for Gallery {
 
 /// The gallery as an app (windowed when run, headless under `--snap`).
 pub fn app() -> App<Gallery> {
+    crate::register_fonts();
     App::new(AppSpec { families: crate::FAMILIES, ..AppSpec::new("Cornermark Design", SIZE, Gallery::default, view) })
 }
 
@@ -419,6 +420,7 @@ pub const ICON_SHEET_SIZE: (f32, f32) = (1420.0, 1060.0);
 /// Every icon by family, at 14 and 28 points with its name: the sheet the maintainer reviews
 /// (`cargo run -p cornermark-design -- --icons --snap icons.png --scale 2 --theme light`).
 pub fn icon_sheet() -> App<()> {
+    crate::register_fonts();
     App::new(AppSpec { families: crate::FAMILIES, ..AppSpec::new("Cornermark Icons", ICON_SHEET_SIZE, || (), icon_sheet_view) })
 }
 

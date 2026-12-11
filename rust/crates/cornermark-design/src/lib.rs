@@ -22,14 +22,18 @@ pub use components::{
 pub use theme::Theme;
 pub use tokens::{ComponentSize, Elevation, ShadowLayer, motion, radius, size, space, text};
 
-/// The app's faces, `(sans, mono)` for `AppSpec::families`: the platform's UI font, loaded from
-/// the system at run time and never bundled. macOS: SF Pro and SF Mono, as the Swift app draws.
-/// Windows: Segoe UI Variable and the system monospace (a Windows convention, recorded in
-/// `docs/windows-deviations.md`). Elsewhere (tests on Linux only): Rune's Inter.
-pub const FAMILIES: (&str, &str) = if cfg!(target_os = "macos") {
-    ("system-ui", "ui-monospace")
-} else if cfg!(windows) {
-    ("Segoe UI Variable", "ui-monospace")
-} else {
-    ("Inter", "ui-monospace")
-};
+/// The app's faces, `(sans, mono)` for `AppSpec::families`: the same on macOS and Windows
+/// (DESIGN.md "Tipografi"). Inter (400, 500, 600) is the face Rune embeds; IBM Plex Mono, which
+/// Rune embeds for the web, ships in this crate (`fonts/`, SIL OFL) and [`register_fonts`] adds
+/// it. Neither comes from the system. Scripts Inter has no glyphs for (Arabic, Hebrew, Persian,
+/// CJK, Thai, Devanagari, Tamil, Bengali, …) fall back to the system's fonts for that script.
+pub const FAMILIES: (&str, &str) = ("Inter", "IBM Plex Mono");
+
+/// IBM Plex Mono Regular, as Rune ships it (`crates/rune/assets`).
+static PLEX_MONO: &[u8] = include_bytes!("../fonts/IBMPlexMono-Regular.ttf");
+
+/// Adds the monospaced face to the process's fonts. Call it before building an app or window
+/// that uses [`FAMILIES`]; calling it again does nothing.
+pub fn register_fonts() {
+    rune::text::add_static_font(PLEX_MONO);
+}

@@ -86,8 +86,8 @@ impl ComponentSize {
     }
 }
 
-/// The type scale. The system face sets its own tracking, so none is added; no style is all caps
-/// (that breaks Turkish i/İ). Weights: regular 400, medium 500, semibold 600.
+/// The type scale: Inter, readouts in IBM Plex Mono ([`crate::FAMILIES`]); no added tracking and
+/// no all-caps style (that breaks Turkish i/İ). Weights: regular 400, medium 500, semibold 600.
 pub mod text {
     use super::TextStyle;
 
@@ -108,8 +108,7 @@ pub mod text {
     pub const READOUT: TextStyle = TextStyle::new(11.0, 500.0).lh(14.0).mono();
     /// The height while scrolling capture: monospaced.
     pub const READOUT_LARGE: TextStyle = TextStyle::new(20.0, 600.0).lh(26.0).mono();
-    /// The countdown. Swift draws it in SF Pro Rounded; Rune has no rounded face, so it uses the
-    /// app's face at the same size and weight.
+    /// The countdown, in Inter like all text (DESIGN.md "Tipografi").
     pub const NUMERAL: TextStyle = TextStyle::new(96.0, 600.0).lh(96.0);
 }
 
