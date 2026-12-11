@@ -1,4 +1,5 @@
-//! Area capture (C1; Swift `CaptureController` + `AppCoordinator.beginCapture/handleCaptured`).
+//! Area, window and full-display capture (C1, C4; Swift `CaptureController` +
+//! `AppCoordinator.beginCapture/handleCaptured`).
 //!
 //! The capture shortcut or `cornermark://capture-area` reaches [`Capturer::begin`] through
 //! [`crate::dispatch::ShellFeatures`]. Screen Recording is read without asking; without it the
@@ -20,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use cornermark_capture::{CaptureFailure, DisplaySnapshot, FakeScreenSource, ScreenSource, SystemSource};
+use cornermark_capture::{CaptureFailure, DisplaySnapshot, FakeScreenSource, ScreenSource, SystemSource, WindowSnapshot};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_core::selection::{DisplayGeometry, Finish};
 use rune::{AppHandle, DisplayTarget, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec};
@@ -179,10 +180,11 @@ impl Capturer {
         Capturer(inner)
     }
 
-    /// Opens the overlay for `mode` (Swift `beginCapture`). Area only for now: the other modes
-    /// arrive with C3–C5 and R1 and report not available.
+    /// Starts a capture in `mode` (Swift `beginCapture`): area and window captures open the
+    /// overlay, a full-display capture takes the display under the pointer at once. The other
+    /// modes arrive with C3, C5 and R1 and report not available.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
-        if mode != CaptureMode::Area {
+        if !matches!(mode, CaptureMode::Area | CaptureMode::Window | CaptureMode::Fullscreen) {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
         let inner = &self.0;
@@ -194,13 +196,28 @@ impl Capturer {
         let serial = inner.serial.fetch_add(1, Ordering::SeqCst) + 1;
         let me = self.0.clone();
         std::thread::spawn(move || {
-            let result = me.services.source.displays();
-            let app = me.app.clone();
-            app.update(move |_, _| match result {
-                Ok(displays) if !displays.is_empty() => me.present(serial, displays),
-                Ok(_) => me.failed(serial, CaptureFailure::NoDisplay),
-                Err(e) => me.failed(serial, e),
+            let source = me.services.source.clone();
+            let result = source.displays().and_then(|displays| {
+                // Swift asks for the windows only when the overlay picks one, and fails without them.
+                let windows = if mode == CaptureMode::Window { source.windows()? } else { Vec::new() };
+                Ok((displays, windows))
             });
+            match result {
+                Ok((displays, _)) if mode == CaptureMode::Fullscreen => {
+                    if me.serial.load(Ordering::SeqCst) == serial {
+                        let pointer = (me.services.pointer)().unwrap_or(Point::new(0.0, 0.0));
+                        me.deliver(serial, session::fullscreen(&displays, pointer));
+                    }
+                }
+                result => {
+                    let app = me.app.clone();
+                    app.update(move |_, _| match result {
+                        Ok((displays, windows)) if !displays.is_empty() => me.present(serial, displays, windows, mode),
+                        Ok(_) => me.failed(serial, CaptureFailure::NoDisplay),
+                        Err(e) => me.failed(serial, e),
+                    });
+                }
+            }
         });
         Dispatched::Done
     }
@@ -275,7 +292,7 @@ impl Inner {
     }
 
     /// Shows the frozen displays with the selection chrome (Swift `present`). UI thread.
-    fn present(&self, serial: u64, displays: Vec<DisplaySnapshot>) {
+    fn present(&self, serial: u64, displays: Vec<DisplaySnapshot>, windows: Vec<WindowSnapshot>, mode: CaptureMode) {
         if self.serial.load(Ordering::SeqCst) != serial {
             return;
         }
@@ -284,7 +301,12 @@ impl Inner {
             Point::new(f.mid_x(), f.mid_y())
         });
         let key_display = displays.iter().find(|d| d.geometry.frame.contains(cursor)).or(displays.first()).map(|d| d.geometry.id);
-        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::area(displays.clone(), cursor));
+        let session = match mode {
+            CaptureMode::Window => Session::window(displays.clone(), windows, cursor),
+            _ => Session::area(displays.clone(), cursor),
+        };
+        let shadow = lock(&self.settings).value().window_shadow;
+        *self.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(session.with_source(self.services.source.clone(), shadow));
         let shown: Vec<u32> = displays.iter().map(|d| d.geometry.id).collect();
         for display in displays {
             let pane = self.pane(&display.geometry);
@@ -388,26 +410,31 @@ impl Inner {
             if let Some(rect) = session.last_selection() {
                 *me.last_selection.lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
             }
-            match outcome {
-                Outcome::Captured(shot) => {
-                    let settings = lock(&me.settings).value().clone();
-                    let done = output::deliver(&shot.image, &settings, me.services.outputs.as_ref());
-                    if let Some(hud) = done.hud.clone() {
-                        me.huds.show(hud);
-                    }
-                    let listeners = me.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                    for listener in listeners {
-                        listener(&shot, &done);
-                    }
-                }
-                Outcome::Cancelled => {}
-                Outcome::Failed(failure) => me.failed(serial, failure),
-            }
+            me.deliver(serial, outcome);
         });
+    }
+
+    /// Copies and saves a capture as the settings say, or reports why there is none. Any thread.
+    fn deliver(&self, serial: u64, outcome: Outcome) {
+        match outcome {
+            Outcome::Captured(shot) => {
+                let settings = lock(&self.settings).value().clone();
+                let done = output::deliver(&shot.image, &settings, self.services.outputs.as_ref());
+                if let Some(hud) = done.hud.clone() {
+                    self.huds.show(hud);
+                }
+                let listeners = self.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                for listener in listeners {
+                    listener(&shot, &done);
+                }
+            }
+            Outcome::Cancelled => {}
+            Outcome::Failed(failure) => self.failed(serial, failure),
+        }
     }
 }
 
-/// Adds area capture to `app`: links and shortcuts that capture now reach it.
+/// Adds capture to `app`: links and shortcuts that capture now reach it.
 pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, services: Services) -> Capturer {
     let capturer = Capturer::new(app.handle(), settings, services);
     let features = capturer.clone();
