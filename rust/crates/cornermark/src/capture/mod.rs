@@ -137,8 +137,13 @@ struct Inner {
     keys_on: Mutex<Option<u32>>,
     huds: Huds,
     last_selection: Mutex<Option<Rect>>,
+    delivered: Mutex<Vec<Delivered>>,
     me: OnceLock<Weak<Inner>>,
 }
+
+/// Hears a capture after [`output::deliver`] handled it: the picture and what was done. Runs on
+/// the capture's worker thread.
+pub type Delivered = Arc<dyn Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync>;
 
 /// The overlay name of display `id`'s pane: headless scripts select a pane by it.
 pub fn pane_name(id: u32) -> &'static str {
@@ -168,6 +173,7 @@ impl Capturer {
             panes: Mutex::default(),
             keys_on: Mutex::default(),
             last_selection: Mutex::default(),
+            delivered: Mutex::default(),
             me: OnceLock::new(),
         });
         inner.me.set(Arc::downgrade(&inner)).ok();
@@ -234,6 +240,17 @@ impl Capturer {
     /// The HUD's last message.
     pub fn last_hud(&self) -> Option<Hud> {
         self.0.huds.last()
+    }
+
+    /// Calls `f` after each capture is delivered, in the order added: the Quick Access card (C2),
+    /// and later the history entry (C8) and the editor (E1).
+    pub fn on_delivered(&self, f: impl Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync + 'static) {
+        self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::new(f));
+    }
+
+    /// The app's HUD, shared with whatever else confirms things.
+    pub fn huds(&self) -> Huds {
+        self.0.huds.clone()
     }
 
     /// The overlay windows' numbers (macOS `CGWindowID`s), for filters that must leave them out.
@@ -403,8 +420,12 @@ impl Inner {
             Outcome::Captured(shot) => {
                 let settings = lock(&self.settings).value().clone();
                 let done = output::deliver(&shot.image, &settings, self.services.outputs.as_ref());
-                if let Some(hud) = done.hud {
+                if let Some(hud) = done.hud.clone() {
                     self.huds.show(hud);
+                }
+                let listeners = self.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                for listener in listeners {
+                    listener(&shot, &done);
                 }
             }
             Outcome::Cancelled => {}
