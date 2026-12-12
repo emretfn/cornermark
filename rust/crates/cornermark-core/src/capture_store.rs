@@ -260,6 +260,23 @@ impl CaptureStore {
         self.add_entry(poster_png, Size::new(f64::from(pixel_size.0), f64::from(pixel_size.1)), kind, 1.0, Some(video), at)
     }
 
+    /// Lists an exported video the store keeps (Swift `addOwnedVideo(moving:)`): `file` moves into
+    /// the entry's own folder, so deleting the entry deletes it. Put it in
+    /// [`CaptureStore::incoming_directory`] first, on the same volume, so the move is a rename.
+    pub fn add_owned_video(
+        &self,
+        file: &Path,
+        duration: f64,
+        poster_png: &[u8],
+        kind: CaptureKind,
+        pixel_size: (u32, u32),
+        at: Moment,
+    ) -> Result<CaptureRecord, StoreError> {
+        let size = Size::new(f64::from(pixel_size.0), f64::from(pixel_size.1));
+        let video = RecordedVideo::at(file, VideoFormat::Video, duration);
+        self.add_entry_moving(poster_png, size, kind, 1.0, Some(video), Some(file), at)
+    }
+
     fn add_entry(
         &self,
         png: &[u8],
@@ -269,12 +286,34 @@ impl CaptureStore {
         video: Option<RecordedVideo>,
         at: Moment,
     ) -> Result<CaptureRecord, StoreError> {
+        self.add_entry_moving(png, pixel_size, kind, point_scale, video, None, at)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn add_entry_moving(
+        &self,
+        png: &[u8],
+        pixel_size: Size,
+        kind: CaptureKind,
+        point_scale: f64,
+        mut video: Option<RecordedVideo>,
+        moving: Option<&Path>,
+        at: Moment,
+    ) -> Result<CaptureRecord, StoreError> {
         let id = new_id();
         let directory_name = directory_name(at.local, id);
         let dir = self.root.join(&directory_name);
+        let target = moving.and_then(|m| m.file_name()).map(|name| dir.join(name));
+        if let (Some(v), Some(target)) = (video.as_mut(), &target) {
+            *v = RecordedVideo::at(target, v.format, v.duration);
+        }
         let record = CaptureRecord { id, created_at: at.since_reference, kind, pixel_size, directory_name, point_scale, video };
         std::fs::create_dir_all(&dir)?;
-        let result = write_atomic(&dir.join(IMAGE_FILE_NAME), png).and_then(|()| {
+        let moved = match (moving, &target) {
+            (Some(from), Some(to)) => std::fs::rename(from, to),
+            _ => Ok(()),
+        };
+        let result = moved.and_then(|()| write_atomic(&dir.join(IMAGE_FILE_NAME), png)).and_then(|()| {
             let mut records = self.lock();
             records.push(record.clone());
             self.save_index(&records).inspect_err(|_| {
@@ -282,6 +321,9 @@ impl CaptureStore {
             })
         });
         if let Err(e) = result {
+            if let (Some(from), Some(to)) = (moving, &target) {
+                let _ = std::fs::rename(to, from);
+            }
             let _ = std::fs::remove_dir_all(&dir);
             return Err(e.into());
         }

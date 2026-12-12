@@ -259,6 +259,17 @@ impl Services {
     }
 }
 
+impl Services {
+    /// Where recordings go when the settings name no folder: the Desktop, or `<root>/saved` in
+    /// an isolated debug instance (what [`Services::live`] uses).
+    pub fn default_folder_for_this_instance() -> Arc<dyn Fn() -> PathBuf + Send + Sync> {
+        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten().map(PathBuf::from);
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
+        let folder = isolated.map_or_else(|| home.join("Desktop"), |root| root.join("saved"));
+        Arc::new(move || folder.clone())
+    }
+}
+
 /// Hears every change of [`Status`] (phase, area). Called on the thread that made the change.
 pub type Listener = Arc<dyn Fn(Status) + Send + Sync>;
 

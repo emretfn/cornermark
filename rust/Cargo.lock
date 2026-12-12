@@ -781,12 +781,14 @@ dependencies = [
  "cornermark-record",
  "cornermark-render",
  "cornermark-updater",
+ "cornermark-video",
  "embed-resource",
  "image",
  "png",
  "rune",
  "rune-i18n",
  "serde_json",
+ "tempfile",
  "unicode-segmentation",
  "ureq",
 ]
@@ -886,6 +888,22 @@ dependencies = [
  "minisign",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "cornermark-video"
+version = "0.6.0"
+dependencies = [
+ "bytemuck",
+ "cornermark-core",
+ "cornermark-platform",
+ "cornermark-record",
+ "cornermark-render",
+ "png",
+ "pollster",
+ "serde_json",
+ "tempfile",
+ "wgpu",
 ]
 
 [[package]]

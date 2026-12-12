@@ -168,13 +168,24 @@ pub struct VideoInfo {
 
 /// Decodes the first video track of `path`, handing each picture and its time to `each`.
 pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
-    super::os::media::read_video(path, None, each)
+    super::os::media::read_video(path, 0, &mut |t, f| {
+        each(t, f);
+        true
+    })
+}
+
+/// Decodes `path`'s video track from `start_ns` on, handing each picture and its time to `each`
+/// until it answers false (the video editor's reader). Pictures may begin a little before
+/// `start_ns`, at the key frame the decoder starts from. `VideoInfo.frame_times_ns` lists only
+/// the pictures handed over.
+pub fn read_video_from(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFrame) -> bool) -> Result<VideoInfo, MediaError> {
+    super::os::media::read_video(path, start_ns, each)
 }
 
 /// The size and duration of `path`'s video track, decoding one picture (a GIF needs the length
 /// before its frames).
 pub fn video_info(path: &Path) -> Result<VideoInfo, MediaError> {
-    super::os::media::read_video(path, Some(1), &mut |_, _| {})
+    super::os::media::read_video(path, 0, &mut |_, _| false)
 }
 
 /// Copies the pictures of `input` as they are into a new, complete `output` (Swift
@@ -192,6 +203,9 @@ pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
 /// The first picture of `path`'s video track, decoding nothing after it (a recording's poster).
 pub fn first_frame(path: &Path) -> Result<BgraFrame, MediaError> {
     let mut first = None;
-    super::os::media::read_video(path, Some(1), &mut |_, f| first = Some(f.clone()))?;
+    super::os::media::read_video(path, 0, &mut |_, f| {
+        first = Some(f.clone());
+        false
+    })?;
     first.ok_or_else(|| MediaError::Failed("No picture".into()))
 }

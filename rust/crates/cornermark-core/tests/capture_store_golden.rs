@@ -216,3 +216,31 @@ fn an_unreadable_index_is_kept_aside_and_history_rebuilt_from_the_folders() {
 fn locations_with_spaces_and_accents_are_foundation_s() {
     assert_eq!(file_url(Path::new("/Users/me/Movies/Loop ü.gif"), false), "file:///Users/me/Movies/Loop%20%C3%BC.gif");
 }
+
+/// Swift `addOwnedVideo(moving:)`: an exported video moves into its entry's folder, so deleting
+/// the entry deletes the video too.
+#[test]
+fn an_owned_video_moves_into_its_entry_and_leaves_with_it() {
+    let root = std::env::temp_dir().join(format!("cornermark-history-owned-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let store = CaptureStore::open(&root).unwrap();
+    std::fs::create_dir_all(store.incoming_directory()).unwrap();
+    let exported = store.incoming_directory().join("My Project.mp4");
+    std::fs::write(&exported, b"movie").unwrap();
+    let at = Moment { since_reference: NOW, local: [2026, 12, 12, 14, 30, 15] };
+    let png = b"\x89PNG\r\n\x1a\n";
+    let record = store.add_owned_video(&exported, 2.5, png, CaptureKind::Area, (640, 360), at).unwrap();
+    let video = record.video.clone().unwrap();
+    assert_eq!(video.format, VideoFormat::Video);
+    assert_eq!(video.duration, 2.5);
+    assert_eq!(video.path(), store.paths(&record).directory.join("My Project.mp4"));
+    assert!(!exported.exists(), "moved, not copied");
+    assert_eq!(std::fs::read(video.path()).unwrap(), b"movie");
+    store.delete(record.id).unwrap();
+    assert!(!video.path().exists());
+    // A file that cannot move leaves no entry behind.
+    let missing = store.incoming_directory().join("gone.mp4");
+    assert!(store.add_owned_video(&missing, 1.0, png, CaptureKind::Area, (2, 2), at).is_err());
+    assert!(store.list(&CaptureFilter::default()).is_empty());
+    std::fs::remove_dir_all(root).unwrap();
+}

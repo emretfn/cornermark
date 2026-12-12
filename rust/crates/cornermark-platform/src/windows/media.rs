@@ -351,7 +351,9 @@ fn scanned_duration(path: &Path) -> Option<i64> {
     }
 }
 
-pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+/// Decodes pictures from the last key frame at or before `start_ns` on, handing each to `each` until
+/// it answers false.
+pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFrame) -> bool) -> Result<VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }
@@ -379,6 +381,14 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             .and_then(|t| t.GetUINT64(&MF_MT_FRAME_RATE))
             .map(|r| if r as u32 == 0 { 0.0 } else { f64::from((r >> 32) as u32) / f64::from(r as u32) })
             .unwrap_or(0.0);
+        if start_ns > 0 {
+            // A VT_I8 of 100 ns units (`GUID_NULL` time format).
+            let mut at = windows::Win32::System::Com::StructuredStorage::PROPVARIANT::default();
+            let value = &mut *at.Anonymous.Anonymous;
+            value.vt = windows::Win32::System::Variant::VT_I8;
+            value.Anonymous.hVal = start_ns / 100;
+            reader.SetCurrentPosition(&windows::core::GUID::zeroed(), &at).map_err(|e| failed("SetCurrentPosition", e))?;
+        }
         let mut times = Vec::new();
         loop {
             let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
@@ -393,8 +403,7 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             let frame = sample_bgra(&sample, w, h, stride)?;
             let ns = time * 100;
             times.push(ns);
-            each(ns, &frame);
-            if limit.is_some_and(|n| times.len() >= n) {
+            if !each(ns, &frame) {
                 break;
             }
         }
