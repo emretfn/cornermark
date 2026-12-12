@@ -147,6 +147,13 @@ pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
     os::save_project_file(name)
 }
 
+/// Asks where to save a copy of a video project (Swift's video editor Save As panel: a
+/// `.cornermarkvideo` package on macOS, a folder named `….cornermarkvideo` on Windows), `name`
+/// filled in. Blocks until it closes; `None` when cancelled or unavailable.
+pub fn save_video_project_file(name: &str) -> Option<std::path::PathBuf> {
+    os::save_video_project_file(name)
+}
+
 /// A picture file's pixels: straight sRGB RGBA, top row first, and the resolution it names.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecodedImage {
