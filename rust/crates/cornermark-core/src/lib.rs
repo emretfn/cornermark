@@ -10,6 +10,7 @@ pub mod camera;
 pub mod capture_store;
 pub mod clip_timeline;
 pub mod crop_geometry;
+pub mod cursor_track;
 pub mod document;
 pub mod document_json;
 pub mod edit;
