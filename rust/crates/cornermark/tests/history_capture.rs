@@ -64,6 +64,7 @@ fn run(name: &str, source: FakeScreenSource, permission: bool, events: &str) -> 
         screen_permission: Arc::new(move || permission),
         pointer: Arc::new(|| Some(Point::new(50.0, 350.0))),
         ask_permission: Arc::new(move || *counter.lock().unwrap() += 1),
+        desktop: Arc::new(Arc::new(cornermark::capture::desktop::FakeDesktop::default())),
     };
     let capturer: Capturer = capture::install(&mut app, store.clone(), services);
     let history_services = history::Services {
