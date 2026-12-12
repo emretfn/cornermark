@@ -27,11 +27,13 @@ impl ZoomRect {
 pub struct FrameState {
     /// Seconds into the recording whose picture the frame shows.
     pub source_time: f64,
-    /// The zoom. Always [`ZoomRect::FULL`] until V3's `ZoomCamera`.
+    /// The part of the recorded area the picture shows ([`crate::zoom::camera_rect`]).
     pub crop: ZoomRect,
 }
 
 /// The frame `output_time` seconds into the finished video. Clips map it to the recording.
 pub fn frame_state(project: &RecordingProject, output_time: f64) -> FrameState {
-    FrameState { source_time: project.timeline().source_time(output_time), crop: ZoomRect::FULL }
+    // Zooms sit on the finished video's timeline, so the crop follows output time after clips
+    // have mapped it to the source.
+    FrameState { source_time: project.timeline().source_time(output_time), crop: crate::zoom::camera_rect(project, output_time) }
 }
