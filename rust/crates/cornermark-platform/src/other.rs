@@ -202,3 +202,67 @@ pub fn follow_current_desktop() {}
 pub fn pointer_pixels() -> Option<(f64, f64)> {
     None
 }
+
+/// No sound on this system.
+pub mod audio {
+    use std::path::Path;
+
+    use crate::audio::{AudioSettings, CaptureError, DecodedAudio, Device, MediaError, OnPacket};
+
+    pub enum Writer {}
+
+    impl Writer {
+        pub fn create(_path: &Path, _settings: &AudioSettings) -> Result<Writer, MediaError> {
+            Err(MediaError::Unsupported)
+        }
+        pub fn append(&mut self, _interleaved: &[f32]) -> Result<(), MediaError> {
+            match *self {}
+        }
+        pub fn finish(self) -> Result<(), MediaError> {
+            match self {}
+        }
+        pub fn cancel(self) {
+            match self {}
+        }
+    }
+
+    pub enum Capture {}
+
+    impl Capture {
+        pub fn name(&self) -> String {
+            match *self {}
+        }
+        pub fn stop(self) {
+            match self {}
+        }
+    }
+
+    pub fn read_audio(_path: &Path) -> Result<DecodedAudio, MediaError> {
+        Err(MediaError::Unsupported)
+    }
+
+    pub fn mux(_video: &Path, _stereo: &[f32], _output: &Path) -> Result<(), MediaError> {
+        Err(MediaError::Unsupported)
+    }
+
+    pub fn microphones() -> Vec<Device> {
+        Vec::new()
+    }
+
+    pub fn open_microphone(_id: Option<&str>, _on_packet: OnPacket) -> Result<Capture, CaptureError> {
+        Err(CaptureError::NoDevice)
+    }
+
+    pub fn open_system_audio(_on_packet: OnPacket) -> Result<Capture, CaptureError> {
+        Err(CaptureError::NoDevice)
+    }
+
+    pub fn request_microphone_access(done: Box<dyn FnOnce(bool) + Send>) {
+        done(false)
+    }
+
+    pub fn host_clock_ns() -> i64 {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
+    }
+}

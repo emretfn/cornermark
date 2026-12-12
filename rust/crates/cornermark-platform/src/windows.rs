@@ -487,4 +487,5 @@ pub fn process_cpu_time() -> Option<std::time::Duration> {
 }
 
 /// H.264 MP4 through Media Foundation.
+pub mod audio;
 pub mod media;
