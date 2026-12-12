@@ -55,6 +55,8 @@ pub struct WindowGeometry {
 
 /// Each complete picture and its time on the host clock, in nanoseconds.
 pub type OnFrame = Box<dyn Fn(Pixels, i64) + Send + Sync>;
+/// What the computer plays, from a stream started with [`Stream::start_with_audio`] (macOS).
+pub type OnAudio = Box<dyn Fn(crate::audio::PcmPacket) + Send + Sync>;
 /// The stream ended by itself (the window closed, the system stopped it).
 pub type OnStop = Box<dyn Fn(String) + Send + Sync>;
 
@@ -81,6 +83,29 @@ impl Stream {
         on_stop: OnStop,
     ) -> Result<Stream, ScreenError> {
         super::os::stream::Stream::start(target, config, filter, on_frame, on_stop).map(Stream)
+    }
+
+    /// Starts filming `target` and also hands what the computer plays, without this app's own
+    /// sounds, to `on_audio` (48 kHz stereo, host clock; Swift `StreamAudio`). It needs no permission
+    /// beyond Screen Recording. Where the stream carries no sound (Windows: WASAPI loopback is
+    /// separate), `on_audio` is never called.
+    pub fn start_with_audio(
+        target: StreamTarget,
+        config: StreamConfig,
+        filter: &Filter,
+        on_frame: OnFrame,
+        on_audio: OnAudio,
+        on_stop: OnStop,
+    ) -> Result<Stream, ScreenError> {
+        #[cfg(target_os = "macos")]
+        {
+            super::os::stream::Stream::start_with_audio(target, config, filter, on_frame, Some(on_audio), on_stop).map(Stream)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            drop(on_audio);
+            Self::start(target, config, filter, on_frame, on_stop)
+        }
     }
 
     /// Replaces a display stream's filter while it runs.

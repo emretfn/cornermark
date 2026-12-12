@@ -14,13 +14,14 @@ libc = "0.2"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSString", "NSURL", "NSArray", "NSCalendar", "NSDate", "NSDateFormatter", "NSFormatter", "NSTimeZone", "NSError", "NSProcessInfo", "NSDictionary", "NSValue"] }
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSResponder", "NSWorkspace", "NSApplication", "NSRunningApplication", "NSSound", "NSEvent", "NSRunningApplication", "NSScreen", "block2", "libc", "objc2-core-foundation"] }
-objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "AVAsset", "AVAssetTrack", "AVAssetReader", "AVAssetReaderOutput", "AVAssetWriter", "AVAssetWriterInput", "AVVideoSettings", "AVMediaFormat", "block2", "objc2-core-media", "objc2-core-video", "objc2-core-foundation"] }
-objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime", "CMSampleBuffer", "CMBase", "CMFormatDescription", "CMTimeRange", "objc2-core-video"] }
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "AVAsset", "AVAssetTrack", "AVAssetReader", "AVAssetReaderOutput", "AVAssetWriter", "AVAssetWriterInput", "AVVideoSettings", "AVMediaFormat", "AVCaptureSession", "AVCaptureInput", "AVCaptureOutputBase", "AVCaptureAudioDataOutput", "dispatch2", "objc2-core-audio-types", "block2", "objc2-core-media", "objc2-core-video", "objc2-core-foundation"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime", "CMSampleBuffer", "CMBase", "CMFormatDescription", "CMTimeRange", "CMBlockBuffer", "CMSync", "objc2-core-audio-types", "objc2-core-video"] }
 objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVPixelBufferPool", "CVReturn"] }
 objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCShareableContent", "SCScreenshotManager", "SCStream", "SCError", "block2", "dispatch2", "libc", "objc2-core-graphics", "objc2-core-media", "objc2-core-foundation"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColorSpace", "CGImage"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString", "CFCGTypes"] }
 block2 = { version = "0.6", default-features = false, features = ["std"] }
+objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes", "objc2"] }
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -43,17 +44,22 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT_Graphics_Capture",
   "Win32_UI_HiDpi",
   "Win32_Globalization",
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_Media_Audio",
   "Win32_Media_MediaFoundation",
+  "Win32_Media_Multimedia",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_Variant",
   "Win32_System_Com",
   "Win32_System_LibraryLoader",
+  "Win32_System_Performance",
   "Win32_System_Registry",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_System_Time",
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
+  "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ] }
 windows-registry = "0.6"

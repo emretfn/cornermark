@@ -67,6 +67,7 @@ impl Shell {
         PanelInputs {
             shortcuts: settings::lock(&self.settings).value().shortcuts(),
             update: self.updates.state.panel(),
+            recording: self.features.recording_phase(),
             pins: self.pins.as_ref().map(pins::Pins::summaries).unwrap_or_default(),
             recent: self.history.as_ref().map(history::History::recent).unwrap_or_default(),
             ..PanelInputs::default()
@@ -218,7 +219,7 @@ pub fn run() {
         tray::Click::Nothing => {}
     }) {
         Ok(t) => {
-            t.set_title(tray::status_title(id, &menu::model::UpdateState::Idle));
+            t.set_title(tray::status_title(id, &menu::model::UpdateState::Idle, None));
             *panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
             // Windows draws the icon as it is: redraw it when the taskbar turns light or dark.
             cornermark_platform::watch_tray_theme(|light| {

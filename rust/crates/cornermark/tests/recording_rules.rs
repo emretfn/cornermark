@@ -11,10 +11,58 @@ use cornermark_core::geometry::Rect;
 fn the_bar_sits_under_the_area_else_over_it_else_inside_it() {
     let visible = Rect::new(0.0, 0.0, 1440.0, 875.0);
     let size = (260.0, 36.0);
-    assert_eq!(bar_origin(size, &Rect::new(200.0, 300.0, 600.0, 400.0), &visible), (370.0, 248.0), "16 pt under");
-    assert_eq!(bar_origin(size, &Rect::new(200.0, 20.0, 600.0, 400.0), &visible), (370.0, 436.0), "over an area at the bottom");
-    assert_eq!(bar_origin(size, &Rect::new(0.0, 0.0, 1440.0, 900.0), &visible), (590.0, 16.0), "inside a whole display");
-    assert_eq!(bar_origin(size, &Rect::new(1300.0, 300.0, 100.0, 100.0), &visible).0, 1440.0 - 16.0 - 260.0, "never past the edge");
+    assert_eq!(bar_origin(size, &Rect::new(200.0, 300.0, 600.0, 400.0), &visible, None), (370.0, 248.0), "16 pt under");
+    assert_eq!(bar_origin(size, &Rect::new(200.0, 20.0, 600.0, 400.0), &visible, None), (370.0, 436.0), "over an area at the bottom");
+    assert_eq!(bar_origin(size, &Rect::new(0.0, 0.0, 1440.0, 900.0), &visible, None), (590.0, 16.0), "inside a whole display");
+    assert_eq!(bar_origin(size, &Rect::new(1300.0, 300.0, 100.0, 100.0), &visible, None).0, 1440.0 - 16.0 - 260.0, "never past the edge");
+    assert_eq!(
+        bar_origin(size, &Rect::new(0.0, 0.0, 0.0, 0.0), &visible, Some((50.0, 60.0))),
+        (50.0, 60.0),
+        "where the user dragged it, while it fits"
+    );
+    assert_eq!(
+        bar_origin(size, &Rect::new(200.0, 300.0, 600.0, 400.0), &visible, Some((1400.0, 60.0))),
+        (370.0, 248.0),
+        "a dragged place that no longer fits is forgotten"
+    );
+}
+
+#[test]
+fn pause_turns_into_resume_and_only_kept_frames_can_be_thrown_away() {
+    let phases = [Phase::Idle, Phase::Starting, Phase::CountingDown(2), Phase::Recording, Phase::Paused, Phase::Stopping];
+    assert_eq!(phases.into_iter().filter(|p| BarLook::of(*p).can_discard).collect::<Vec<_>>(), [Phase::Recording, Phase::Paused]);
+    let paused = BarLook::of(Phase::Paused);
+    assert!(
+        !paused.stop_is_danger && paused.shows_resume && paused.time_is_muted && paused.can_stop,
+        "paused: muted, Resume in Pause's place"
+    );
+    assert!(!BarLook::of(Phase::Recording).shows_resume && BarLook::of(Phase::Recording).can_pause);
+    assert!(!BarLook::of(Phase::CountingDown(1)).can_pause, "nothing to pause before the first frame");
+    let status = Status { phase: Phase::Paused, seconds: 65.0, area: None, dims: false, hears_microphone: false, microphone: None };
+    assert_eq!(status.spoken(), "Recording paused at 1:05");
+}
+
+#[test]
+fn an_armed_button_makes_the_bar_wider_and_only_one_waits() {
+    use cornermark::recording::controls::{Armed, Bar, BarActions, bar_width};
+    let plain = bar_width(None);
+    assert!(
+        bar_width(Some(Armed::Restart)) > plain && bar_width(Some(Armed::Delete)) > plain,
+        "Discard take and Delete recording are wider"
+    );
+    let widths = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = widths.clone();
+    let mut bar =
+        Bar::new(BarActions { armed: std::sync::Arc::new(move |w, turn| seen.lock().unwrap().push((w, turn))), ..BarActions::default() });
+    bar.show(Status { phase: Phase::Recording, seconds: 0.0, area: None, dims: false, hears_microphone: false, microphone: None });
+    bar.arm(Some(Armed::Restart));
+    bar.arm(Some(Armed::Delete));
+    assert_eq!(bar.armed, Some(Armed::Delete), "arming Delete disarms Restart");
+    bar.show(Status { phase: Phase::Stopping, seconds: 0.0, area: None, dims: false, hears_microphone: false, microphone: None });
+    assert_eq!(bar.armed, None, "nothing waits once there is nothing to throw away");
+    let widths = widths.lock().unwrap().clone();
+    assert_eq!(widths.last(), Some(&(plain, None)), "back to the plain width, with no timer");
+    assert_eq!(widths[0], (bar_width(Some(Armed::Restart)), Some(1)), "an arming starts its timer");
 }
 
 #[test]
@@ -37,7 +85,7 @@ fn the_bar_reads_the_length_so_far_and_says_it() {
     assert_eq!(duration_text(1.5), "0:01");
     assert_eq!(duration_text(65.0), "1:05");
     assert_eq!(duration_text(3723.0), "1:02:03");
-    let status = Status { phase: Phase::Recording, seconds: 1.0, area: None, dims: false };
+    let status = Status { phase: Phase::Recording, seconds: 1.0, area: None, dims: false, hears_microphone: false, microphone: None };
     assert_eq!(status.spoken(), "Recording, 0:01");
     assert_eq!(Status { phase: Phase::CountingDown(3), ..status }.spoken(), "Recording starts in 3");
 }
