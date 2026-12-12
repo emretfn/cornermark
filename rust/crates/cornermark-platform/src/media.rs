@@ -168,6 +168,12 @@ pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<
     super::os::media::read_video(path, None, each)
 }
 
+/// The size and duration of `path`'s video track, decoding one picture (a GIF needs the length
+/// before its frames).
+pub fn video_info(path: &Path) -> Result<VideoInfo, MediaError> {
+    super::os::media::read_video(path, Some(1), &mut |_, _| {})
+}
+
 /// The first picture of `path`'s video track, decoding nothing after it (a recording's poster).
 pub fn first_frame(path: &Path) -> Result<BgraFrame, MediaError> {
     let mut first = None;

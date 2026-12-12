@@ -9,9 +9,12 @@ publish.workspace = true
 [dependencies]
 cornermark-core.workspace = true
 cornermark-platform.workspace = true
+gif.workspace = true
+weezl.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -80,8 +80,8 @@ pub trait Seams: Send + Sync {
     fn copy_file(&self, _file: &Path) -> Outcome {
         Outcome::NotAvailableYet(Feature::Recording)
     }
-    /// Makes a GIF beside a finished video (Swift `makeGif`). R6.
-    fn make_gif(&self, _file: &Path) -> Outcome {
+    /// Makes a GIF beside a finished video (Swift `makeGif`). R6: `recording::gif::CardSeams`.
+    fn make_gif(&self, _recording: &crate::capture::output::DeliveredRecording) -> Outcome {
         Outcome::NotAvailableYet(Feature::Recording)
     }
     /// Opens a project recording in the video editor (Swift `openVideoEditor`). V1.
@@ -96,13 +96,14 @@ pub struct NotYet;
 impl Seams for NotYet {}
 
 /// The app's card seams in one place, each from its own ticket (Annotate E1, Pin C7, Copy Text
-/// C6). A seam without its own field goes to `rest` (the recording card's Play, Reveal, Copy:
-/// [`Live`]); with no `rest` either, it reports not available yet.
+/// C6, Convert to GIF R6). A seam without its own field goes to `rest` (the recording card's
+/// Play, Reveal, Copy: [`Live`]); with no `rest` either, it reports not available yet.
 #[derive(Clone, Default)]
 pub struct CardSeams {
     pub annotate: Option<Arc<dyn Seams>>,
     pub pin: Option<Arc<dyn Seams>>,
     pub recognize_text: Option<Arc<dyn Seams>>,
+    pub make_gif: Option<Arc<dyn Seams>>,
     pub rest: Option<Arc<dyn Seams>>,
 }
 
@@ -131,8 +132,8 @@ impl Seams for CardSeams {
     fn copy_file(&self, file: &Path) -> Outcome {
         self.or_rest(&None).copy_file(file)
     }
-    fn make_gif(&self, file: &Path) -> Outcome {
-        self.or_rest(&None).make_gif(file)
+    fn make_gif(&self, recording: &crate::capture::output::DeliveredRecording) -> Outcome {
+        self.or_rest(&self.make_gif).make_gif(recording)
     }
     fn edit_recording(&self, folder: &Path) -> Outcome {
         self.or_rest(&None).edit_recording(folder)
@@ -655,7 +656,7 @@ impl Inner {
             }
             CardAction::Play => seams.play(file),
             CardAction::Reveal => seams.reveal(file),
-            CardAction::MakeGif => seams.make_gif(file),
+            CardAction::MakeGif => seams.make_gif(recording),
             // A double click (Annotate) opens a project in the video editor and plays a video.
             CardAction::Edit | CardAction::Annotate if recording.format == RecordingFormat::Project => {
                 self.close(id);
@@ -889,6 +890,9 @@ mod tests {
         fn play(&self, _: &std::path::Path) -> Outcome {
             Outcome::Done
         }
+        fn make_gif(&self, _: &crate::capture::output::DeliveredRecording) -> Outcome {
+            Outcome::Done
+        }
     }
 
     #[test]
@@ -914,6 +918,17 @@ mod tests {
         let own = CardSeams { pin: Some(Arc::new(NotYet)), rest: Some(Arc::new(Yes)), ..CardSeams::default() };
         assert_eq!(own.pin(&card), Outcome::NotAvailableYet(Feature::Pins), "its own field wins");
         assert_eq!(own.play(file), Outcome::Done);
+        let video = crate::capture::output::DeliveredRecording {
+            path: file.into(),
+            format: model::RecordingFormat::Video,
+            duration: std::time::Duration::from_secs(2),
+            kind: cornermark_core::document::CaptureKind::Area,
+        };
+        assert_eq!(none.make_gif(&video), Outcome::NotAvailableYet(Feature::Recording));
+        assert_eq!(rest.make_gif(&video), Outcome::Done, "no field of its own: the rest");
+        let gif = CardSeams { make_gif: Some(Arc::new(Yes)), rest: Some(Arc::new(NotYet)), ..CardSeams::default() };
+        assert_eq!(gif.make_gif(&video), Outcome::Done, "its own field");
+        assert_eq!(gif.play(file), Outcome::NotAvailableYet(Feature::Recording), "play still goes to the rest");
     }
 
     #[test]

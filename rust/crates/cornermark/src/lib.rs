@@ -194,20 +194,25 @@ pub fn run() {
     let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
     let pin_services = pins::Services::live(capture_services.outputs.clone());
     let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
-    let history_services = history::Services::live(capture_services.outputs.clone(), isolated);
+    let mut history_services = history::Services::live(capture_services.outputs.clone(), isolated);
     let editor_outputs = capture_services.outputs.clone();
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
     let editors = editor::install(&mut app, &capturer, editor_outputs);
     let text = text_recognition::TextRecognition::new(text_recognition::Services::live(), capturer.huds());
-    // Every card seam in one struct: Annotate (E1), Pin (C7) and Copy Text (C6).
+    // Convert to GIF on a card or in History; the GIF is delivered as its own recording (R6).
+    let gifs = recording::gif::Gifs::live(&capturer);
+    let none: std::sync::Arc<dyn quick_access::Seams> = std::sync::Arc::new(quick_access::NotYet);
+    // Every card seam in one struct: Annotate (E1), Pin (C7), Copy Text (C6), Convert to GIF (R6);
+    // a recording card's Play, Reveal and Copy go to the rest (R2's `Live`).
     card_services.seams = std::sync::Arc::new(quick_access::CardSeams {
-        annotate: Some(std::sync::Arc::new(editor::Annotate { editors, others: std::sync::Arc::new(quick_access::NotYet) })),
+        annotate: Some(std::sync::Arc::new(editor::Annotate { editors, others: none.clone() })),
         pin: Some(std::sync::Arc::new(pins::PinSeam(pinned))),
         recognize_text: Some(std::sync::Arc::new(text_recognition::TextSeam(text.clone()))),
-        // Play, Reveal and Copy on a recording's card (R2).
+        make_gif: Some(std::sync::Arc::new(recording::gif::CardSeams { gifs: gifs.clone(), others: none })),
         rest: Some(card_services.seams.clone()),
     });
+    history_services.seams = std::sync::Arc::new(recording::gif::HistorySeams { gifs, others: history_services.seams });
     let store_for_recording = store_for_capture.clone();
     let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
     text_recognition::install(&mut app, &capturer, text);

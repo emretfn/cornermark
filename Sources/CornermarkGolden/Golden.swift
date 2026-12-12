@@ -18,6 +18,7 @@ public enum Golden {
         case quickAccess = "quick-access"
         case pins
         case history
+        case gif
         case ocr
     }
 
@@ -39,6 +40,7 @@ public enum Golden {
         case .quickAccess: files = QuickAccessFixtures.files()
         case .pins: files = PinFixtures.files()
         case .history: files = HistoryFixtures.files()
+        case .gif: files = try GifFixtures.files()
         case .ocr: files = try OCRFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
