@@ -771,7 +771,7 @@ impl Controls {
                     let status = me.recordings.status();
                     me.bar().update(move |b, tx| b.follow(status, tx));
                     n += 1;
-                    if n % per_tray == 0 {
+                    if n.is_multiple_of(per_tray) {
                         me.app.update(move |_, _| crate::tray::show_recording(status));
                     }
                 }
