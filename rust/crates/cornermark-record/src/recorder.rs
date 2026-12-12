@@ -13,14 +13,14 @@ use cornermark_core::geometry::Rect;
 use crate::RecordingError;
 use crate::audio::{AudioChunk, AudioSource, AudioUnavailable};
 use crate::camera::{CameraDesk, CameraFile, CameraRecording, CameraTrackReport, CameraUnavailable, Downstream};
-use crate::pointer::PointerSource;
-use cornermark_core::project::{PointerSample, PointerTrackBuilder};
 use crate::encoder::Encoders;
 use crate::input::{InputCompositor, InputLog, InputMarks, InputSource, InputUnavailable};
 use crate::options::FrameFormat;
+use crate::pointer::PointerSource;
 use crate::source::{FailureSink, FrameSink, FrameSource, VideoFrame};
 use crate::track::{AudioTrackReport, AudioTrackWriter, TrackKind};
 use crate::writer::{RecordingWriter, WriterReport};
+use cornermark_core::project::{PointerSample, PointerTrackBuilder};
 
 /// A finished recording (Swift `RecordingReport`).
 #[derive(Clone, Debug, PartialEq)]
@@ -576,7 +576,12 @@ impl Recorder {
 /// The pointer track on the video's timeline (Swift `Recorder.stop`): the builder's samples from the
 /// first frame to the end, then a pause's time taken out and a sample inside a pause dropped.
 /// `end` is the video's duration plus the time paused.
-pub fn pointer_on_video(track: &PointerTrackBuilder, first_frame: f64, end: f64, pauses: &[crate::writer::RecordingPause]) -> Vec<PointerSample> {
+pub fn pointer_on_video(
+    track: &PointerTrackBuilder,
+    first_frame: f64,
+    end: f64,
+    pauses: &[crate::writer::RecordingPause],
+) -> Vec<PointerSample> {
     track
         .samples(first_frame, first_frame + end)
         .into_iter()

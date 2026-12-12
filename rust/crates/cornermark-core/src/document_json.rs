@@ -416,11 +416,7 @@ pub fn swift_double(f: f64) -> String {
     let scientific = format!("{f:e}");
     let (mantissa, exp) = scientific.split_once('e').unwrap_or((&scientific, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
-    if (-4..16).contains(&exp) {
-        format!("{f}")
-    } else {
-        format!("{mantissa}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
-    }
+    if (-4..16).contains(&exp) { format!("{f}") } else { format!("{mantissa}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs()) }
 }
 
 fn write_string(out: &mut String, s: &str, slashes: bool) {

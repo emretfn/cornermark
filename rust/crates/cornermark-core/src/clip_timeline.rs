@@ -108,11 +108,7 @@ impl ClipTimeline {
 
     /// Where a source moment plays in the finished video, or `None` when it was cut out.
     pub fn output_time(&self, s: f64) -> Option<f64> {
-        self.clips
-            .iter()
-            .zip(self.starts())
-            .find(|(c, _)| s >= c.start - 1e-9 && s < c.end - 1e-9)
-            .map(|(c, at)| at + s - c.start)
+        self.clips.iter().zip(self.starts()).find(|(c, _)| s >= c.start - 1e-9 && s < c.end - 1e-9).map(|(c, at)| at + s - c.start)
     }
 
     /// Two clips where one was, cut at the source frame nearest `t`. `None` when either piece

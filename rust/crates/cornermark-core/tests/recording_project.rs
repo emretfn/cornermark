@@ -115,11 +115,8 @@ fn clips_split_trim_delete_and_map_time_like_swift() {
 
 #[test]
 fn pointer_position_lerps_between_samples() {
-    let s = [
-        PointerSample { t: 0.5, x: 10.0, y: 20.0 },
-        PointerSample { t: 1.0, x: 30.0, y: 10.0 },
-        PointerSample { t: 3.0, x: 0.0, y: 0.0 },
-    ];
+    let s =
+        [PointerSample { t: 0.5, x: 10.0, y: 20.0 }, PointerSample { t: 1.0, x: 30.0, y: 10.0 }, PointerSample { t: 3.0, x: 0.0, y: 0.0 }];
     assert_eq!(pointer_position(&s, 0.0), Some((10.0, 20.0)));
     assert_eq!(pointer_position(&s, 0.75), Some((20.0, 15.0)));
     assert_eq!(pointer_position(&s, 2.0), Some((15.0, 5.0)));

@@ -7,10 +7,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use cornermark_design::Srgb;
 use cornermark_design::look::ButtonVariant;
 use cornermark_design::{Button, Role, Theme, glyph, radius, space, text as type_};
 use cornermark_l10n::tr;
-use cornermark_design::Srgb;
 use rune::{
     Color, Cx, DisplayTarget, El, Key, KeyEvent, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement,
     OverlaySpec, Tx, col, el, text,
@@ -37,7 +37,9 @@ pub fn title() -> String {
 }
 
 pub fn body() -> String {
-    tr("Record Project keeps your recording editable. After you stop, you can add zooms, change the cursor, add click effects, move or resize the camera, and adjust the sound. Export a video when it looks right.")
+    tr(
+        "Record Project keeps your recording editable. After you stop, you can add zooms, change the cursor, add click effects, move or resize the camera, and adjust the sound. Export a video when it looks right.",
+    )
 }
 
 /// The window's state.
@@ -107,8 +109,10 @@ pub fn illustration(t: Theme, width: f32) -> El {
     let (kx, ky, kw, kh) = (tx, ty + 40.0, tw * 0.42, (th - 40.0).max(8.0));
     card = card.child(block(kx, ky, kw, kh, radius::XS, rgb(0.84, 0.89, 0.62)));
     // The zoom's frame, as the editor draws one over a recording.
-    card = card.child(el().absolute(kx - 9.0, ky - 7.0).size(kw + 18.0, kh + 14.0).radius(radius::XS + 1.0).border(2.0, t.c(Role::SelectionHalo)));
-    card = card.child(el().absolute(kx - 8.0, ky - 6.0).size(kw + 16.0, kh + 12.0).radius(radius::XS).border(1.5, t.c(Role::SelectionStroke)));
+    card = card
+        .child(el().absolute(kx - 9.0, ky - 7.0).size(kw + 18.0, kh + 14.0).radius(radius::XS + 1.0).border(2.0, t.c(Role::SelectionHalo)));
+    card =
+        card.child(el().absolute(kx - 8.0, ky - 6.0).size(kw + 16.0, kh + 12.0).radius(radius::XS).border(1.5, t.c(Role::SelectionStroke)));
     let (cx, cy) = (kx + kw / 2.0 + 6.0, ky + kh / 2.0 + 2.0);
     card = card.child(
         el().absolute(cx - 11.0, cy - 11.0)
@@ -184,8 +188,24 @@ pub fn view(_: &HelpView, cx: &mut Cx<HelpView>) -> El {
         .pt(TITLE_BAR)
         .gap(space::S8)
         .items_center()
-        .child(text(title()).key("cornermark.record.help.title").font(type_::TITLE).color(t.c(Role::TextPrimary)).wrap().align(rune::Align::Center).w(inner))
-        .child(text(body()).key("cornermark.record.help.body").font(type_::BODY).color(t.c(Role::TextSecondary)).wrap().align(rune::Align::Center).w(inner))
+        .child(
+            text(title())
+                .key("cornermark.record.help.title")
+                .font(type_::TITLE)
+                .color(t.c(Role::TextPrimary))
+                .wrap()
+                .align(rune::Align::Center)
+                .w(inner),
+        )
+        .child(
+            text(body())
+                .key("cornermark.record.help.body")
+                .font(type_::BODY)
+                .color(t.c(Role::TextSecondary))
+                .wrap()
+                .align(rune::Align::Center)
+                .w(inner),
+        )
         .child(el().h(space::S24 - space::S8))
         .child(illustration(t, inner))
         .child(el().h(space::S24 - space::S8))
@@ -245,10 +265,9 @@ impl RecordingHelp {
         let overlay = self.overlay();
         let (x, y) = match cornermark_platform::pointer_screen() {
             // Global points, y up: the visible frame's centre in the display's own top-left points.
-            Some((frame, visible)) => (
-                (visible[0] - frame[0] + visible[2] / 2.0) as f32,
-                ((frame[1] + frame[3]) - (visible[1] + visible[3] / 2.0)) as f32,
-            ),
+            Some((frame, visible)) => {
+                ((visible[0] - frame[0] + visible[2] / 2.0) as f32, ((frame[1] + frame[3]) - (visible[1] + visible[3] / 2.0)) as f32)
+            }
             None => rune::displays()
                 .iter()
                 .find(|d| d.primary)

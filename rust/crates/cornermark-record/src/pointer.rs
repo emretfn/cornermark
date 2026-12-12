@@ -6,8 +6,8 @@
 //! prompt. Tests and isolated instances use [`ScriptedPointerSource`], which replays a
 //! [`PointerScript`] and never touches the developer's mouse.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 

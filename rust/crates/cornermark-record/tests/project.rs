@@ -13,7 +13,9 @@ use cornermark_core::input::{ClickColor, ClickEvent, ClickHighlight, ClickSize, 
 use cornermark_core::project::{PointerSample, PointerTrackBuilder, pointer_position};
 use cornermark_core::project_json::to_app_json;
 use cornermark_platform::media::{self, BgraFrame};
-use cornermark_record::camera::{CameraLook, CameraManual, CameraPacing, CameraRecording, CameraTrackReport, MARKER, SyntheticCameraSource};
+use cornermark_record::camera::{
+    CameraLook, CameraManual, CameraPacing, CameraRecording, CameraTrackReport, MARKER, SyntheticCameraSource,
+};
 use cornermark_record::options::FrameFormat;
 use cornermark_record::pointer::{PointerPacing, PointerScript, PointerSource, ScriptedPointerSource};
 use cornermark_record::recorder::pointer_on_video;
@@ -98,7 +100,11 @@ fn a_finished_recording_describes_the_project_swift_writes() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|e| KeyEvent { t: f(&e["t"]), label: e["label"].as_str().unwrap().into(), is_command: e["isCommand"].as_bool().unwrap() })
+                .map(|e| KeyEvent {
+                    t: f(&e["t"]),
+                    label: e["label"].as_str().unwrap().into(),
+                    is_command: e["isCommand"].as_bool().unwrap(),
+                })
                 .collect(),
             camera,
             pointer: samples(&c["pointer"]),
@@ -200,8 +206,13 @@ fn a_project_writes_the_camera_to_its_own_file_and_keeps_the_pointer_as_a_track(
     let dir = tempfile::tempdir().unwrap();
     let (video, camera_file) = (dir.path().join("screen.mp4"), dir.path().join("camera.mp4"));
     let (screen, camera) = (Manual::default(), CameraManual::default());
-    let source =
-        SyntheticFrameSource::new(DISPLAY_FRAME, 1.0, Some(AREA), RecordingOptions { fps: 30, ..RecordingOptions::default() }, Pacing::Manual(screen.clone()));
+    let source = SyntheticFrameSource::new(
+        DISPLAY_FRAME,
+        1.0,
+        Some(AREA),
+        RecordingOptions { fps: 30, ..RecordingOptions::default() },
+        Pacing::Manual(screen.clone()),
+    );
     let look = CameraLook::new(CameraBubble::default());
     let cam = SyntheticCameraSource::new(320, 180, CameraPacing::Manual { origin_ns: 0, handle: camera.clone() });
     let pointer = ScriptedPointerSource::new(PointerScript::tour(), 120, PointerPacing::Fixed { origin: 0.0, count: 240 });
@@ -269,8 +280,13 @@ fn a_cancelled_project_leaves_no_camera_file() {
     let dir = tempfile::tempdir().unwrap();
     let (video, camera_file) = (dir.path().join("screen.mp4"), dir.path().join("camera.mp4"));
     let screen = Manual::default();
-    let source =
-        SyntheticFrameSource::new(DISPLAY_FRAME, 1.0, Some(AREA), RecordingOptions { fps: 30, ..RecordingOptions::default() }, Pacing::Manual(screen.clone()));
+    let source = SyntheticFrameSource::new(
+        DISPLAY_FRAME,
+        1.0,
+        Some(AREA),
+        RecordingOptions { fps: 30, ..RecordingOptions::default() },
+        Pacing::Manual(screen.clone()),
+    );
     let cam = SyntheticCameraSource::new(320, 180, CameraPacing::Manual { origin_ns: 0, handle: CameraManual::default() });
     let mut rec = Recorder::new(Box::new(source), Arc::new(SystemEncoders), &video, 0.2)
         .with_camera(CameraRecording::new(Box::new(cam), CameraLook::new(CameraBubble::default())).output(&camera_file));

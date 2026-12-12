@@ -242,9 +242,15 @@ pub enum VideoFill {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VideoAspect {
     Auto,
-    Ratio { width: i64, height: i64 },
+    Ratio {
+        width: i64,
+        height: i64,
+    },
     /// Typed by the viewer. Only the shape counts.
-    Custom { width: i64, height: i64 },
+    Custom {
+        width: i64,
+        height: i64,
+    },
 }
 
 /// Swift `VideoBackground`: every length in points of the recorded area.
@@ -270,14 +276,7 @@ impl VideoBackground {
 
 impl Default for VideoBackground {
     fn default() -> VideoBackground {
-        VideoBackground {
-            fill: VideoFill::None,
-            padding: 64.0,
-            shadow: 50.0,
-            corner_radius: 12.0,
-            image: None,
-            aspect: VideoAspect::Auto,
-        }
+        VideoBackground { fill: VideoFill::None, padding: 64.0, shadow: 50.0, corner_radius: 12.0, image: None, aspect: VideoAspect::Auto }
     }
 }
 
@@ -303,7 +302,7 @@ impl Default for AudioTrackLevel {
 impl AudioTrackLevel {
     /// What the mix multiplies the track by.
     pub fn gain(&self) -> f64 {
-        if self.is_on { self.level.max(0.0).min(1.0) } else { 0.0 }
+        if self.is_on { self.level.clamp(0.0, 1.0) } else { 0.0 }
     }
 }
 
@@ -547,8 +546,7 @@ impl ProjectFile {
 
     /// The name a person reads: the folder's name without the package extension.
     pub fn display_name(folder: &Path) -> String {
-        let is_package =
-            folder.extension().is_some_and(|e| e.to_string_lossy().to_lowercase() == Self::PACKAGE_EXTENSION);
+        let is_package = folder.extension().is_some_and(|e| e.to_string_lossy().to_lowercase() == Self::PACKAGE_EXTENSION);
         let name = if is_package { folder.file_stem() } else { folder.file_name() };
         name.map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
     }

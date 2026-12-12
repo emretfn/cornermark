@@ -591,7 +591,10 @@ impl Recordings {
                         finished.pixel_size.0,
                         finished.pixel_size.1
                     );
-                    (inner.services.notice)(Hud { message: tr("Recovered a recording that was cut off"), symbol: "arrow.uturn.backward.circle.fill" });
+                    (inner.services.notice)(Hud {
+                        message: tr("Recovered a recording that was cut off"),
+                        symbol: "arrow.uturn.backward.circle.fill",
+                    });
                 }
                 Err(e) => eprintln!("cornermark: recording not recovered location={name}: {e}"),
             }

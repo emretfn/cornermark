@@ -20,7 +20,7 @@ use cornermark_core::capture_store::{RecordedVideo, VideoFormat, new_id, url_pat
 use cornermark_core::document::{CaptureKind, Uuid};
 use cornermark_core::document_json::swift_double;
 use cornermark_core::geometry::Rect;
-use cornermark_core::project::{ProjectEvents, ProjectEdits, ProjectFile, ProjectSource, RecordingProject};
+use cornermark_core::project::{ProjectEdits, ProjectEvents, ProjectFile, ProjectSource, RecordingProject};
 use cornermark_record::TrackKind;
 use serde_json::Value;
 
@@ -103,14 +103,8 @@ impl Journal {
 
     /// Notes a recording that has started. `None` (and a log line) when the note cannot be written.
     pub fn open(&self, location: &Path, format: VideoFormat, kind: CaptureKind, area: Rect) -> Option<Entry> {
-        let entry = Entry {
-            id: new_id(),
-            location: location.to_path_buf(),
-            format,
-            kind,
-            point_width: area.width(),
-            point_height: area.height(),
-        };
+        let entry =
+            Entry { id: new_id(), location: location.to_path_buf(), format, kind, point_width: area.width(), point_height: area.height() };
         let written = std::fs::create_dir_all(&self.folder).and_then(|()| {
             let path = self.file(&entry);
             let temporary = path.with_extension("json.tmp");
