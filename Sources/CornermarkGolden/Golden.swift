@@ -18,6 +18,7 @@ public enum Golden {
         case quickAccess = "quick-access"
         case pins
         case history
+        case migration
         case gif
         case camera
     }
@@ -40,6 +41,7 @@ public enum Golden {
         case .quickAccess: files = QuickAccessFixtures.files()
         case .pins: files = PinFixtures.files()
         case .history: files = HistoryFixtures.files()
+        case .migration: files = MigrationFixtures.files()
         case .gif: files = try GifFixtures.files()
         case .camera: files = CameraFixtures.files()
         }
