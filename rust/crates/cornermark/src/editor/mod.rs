@@ -10,8 +10,13 @@
 //!   shown through a Rune `Pixels` buffer that the GPU scales; only dirty rectangles upload.
 //! - [`window`]: the Rune window, its toolbar and keys.
 
+pub mod bars;
+pub mod crop;
 pub mod display;
 pub mod model;
+pub mod panel;
+pub mod prefs;
+pub mod project;
 pub mod tools;
 pub mod window;
 
@@ -98,7 +103,11 @@ pub fn install(
     outputs: std::sync::Arc<dyn crate::capture::output::Outputs>,
 ) -> Editors {
     let huds = capturer.huds();
-    let services = Services::live(outputs, std::sync::Arc::new(move |hud| huds.show(hud)));
+    let mut services = Services::live(outputs, std::sync::Arc::new(move |hud| huds.show(hud)));
+    // Beside settings.json (the History folder's parent, which follows an isolated root).
+    if let Some(dir) = crate::history::location(crate::identity::current()).and_then(|h| h.parent().map(std::path::Path::to_path_buf)) {
+        services.prefs = prefs::Prefs::open(dir.join("editor.json"));
+    }
     let editors = Editors::new(app.handle(), services);
     let opener = editors.clone();
     capturer.on_delivered(move |shot, done| {

@@ -357,9 +357,17 @@ impl History {
         }
     }
 
-    /// The picture as it was captured. (A saved edit is drawn by the editor's renderer, E1.)
-    fn image_png(&self, record: &CaptureRecord) -> Option<Vec<u8>> {
-        std::fs::read(self.0.store.paths(record).image).ok()
+    /// The picture as it stands (Swift `currentImage`): the saved edit drawn by the editor's
+    /// renderer when the capture has one, else the picture as it was captured.
+    pub fn image_png(&self, record: &CaptureRecord) -> Option<Vec<u8>> {
+        let paths = self.0.store.paths(record);
+        if self.0.store.has_project(record) {
+            match crate::editor::project::render_saved(&paths.directory) {
+                Ok(image) => return Some(image.encode_png(None)),
+                Err(e) => eprintln!("cornermark: history: saved edit unreadable, using the original: {e}"),
+            }
+        }
+        std::fs::read(paths.image).ok()
     }
 
     /// Edit: a picture opens in the editor, a Record Project in the video editor, and a plain

@@ -131,6 +131,68 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
     picked
 }
 
+/// The shell's open dialog (`IFileOpenDialog`) for PNG and JPEG pictures, on the same COM terms
+/// as [`pick_folder`].
+pub fn open_image_file() -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    if init.is_err() {
+        return std::thread::spawn(open_image_file).join().ok().flatten();
+    }
+    let picked = show_open_image_dialog(front_window());
+    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+    unsafe { CoUninitialize() };
+    picked
+}
+
+fn show_open_image_dialog(owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+    use ::windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use ::windows::Win32::UI::Shell::{FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+    use ::windows::core::{HSTRING, PCWSTR};
+    let (name, spec) = (HSTRING::from("PNG, JPEG"), HSTRING::from("*.png;*.jpg;*.jpeg"));
+    let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }];
+    // SAFETY: COM is initialised on this thread (STA). The filter strings outlive the dialog
+    // call; the path string the shell allocates is freed with CoTaskMemFree.
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST).ok()?;
+        dialog.SetFileTypes(&filters).ok()?;
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let path = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let out = path.to_string().ok();
+        CoTaskMemFree(Some(path.0 as *const _));
+        out.map(std::path::PathBuf::from)
+    }
+}
+
+/// The common colour dialog (`ChooseColorW`) on `rgba`; the alpha is kept.
+pub fn pick_color(rgba: [f64; 4]) -> Option<[f64; 4]> {
+    use ::windows::Win32::Foundation::COLORREF;
+    use ::windows::Win32::UI::Controls::Dialogs::{CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW, ChooseColorW};
+    let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+    let initial = byte(rgba[0]) | (byte(rgba[1]) << 8) | (byte(rgba[2]) << 16);
+    let mut custom = [COLORREF(0x00FF_FFFF); 16];
+    let mut choose = CHOOSECOLORW {
+        lStructSize: std::mem::size_of::<CHOOSECOLORW>() as u32,
+        hwndOwner: front_window().unwrap_or_default(),
+        rgbResult: COLORREF(initial),
+        lpCustColors: custom.as_mut_ptr(),
+        Flags: CC_RGBINIT | CC_FULLOPEN,
+        ..Default::default()
+    };
+    // SAFETY: `choose` and the custom colours it points at live across the modal call.
+    if !unsafe { ChooseColorW(&mut choose) }.as_bool() {
+        return None;
+    }
+    let c = choose.rgbResult.0;
+    let channel = |shift: u32| f64::from((c >> shift) & 0xFF) / 255.0;
+    Some([channel(0), channel(8), channel(16), rgba[3]])
+}
+
 fn show_save_dialog(name: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
     use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
     use ::windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;

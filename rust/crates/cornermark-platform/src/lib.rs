@@ -135,6 +135,19 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
     os::save_image_file(name)
 }
 
+/// Asks for a picture to open with the system's open panel (Swift's editor `NSOpenPanel` with
+/// image types). Blocks until it closes; `None` when cancelled or unavailable.
+pub fn open_image_file() -> Option<std::path::PathBuf> {
+    os::open_image_file()
+}
+
+/// The system colour picker on `rgba` (sRGB, 0…1), for a colour well (Swift `NSColorWell`):
+/// macOS' colour panel, Windows' colour dialog. Blocks until it closes; `None` when cancelled
+/// or unavailable.
+pub fn pick_color(rgba: [f64; 4]) -> Option<[f64; 4]> {
+    os::pick_color(rgba)
+}
+
 /// Exchanges two paths in one step (macOS `renamex_np(RENAME_SWAP)`, as the Swift updater swaps
 /// the staged and running app): neither is ever missing, and a failure leaves both untouched. Both
 /// must exist on the same volume. Elsewhere it fails with `Unsupported`.
