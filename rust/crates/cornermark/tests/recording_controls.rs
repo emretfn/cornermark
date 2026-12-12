@@ -53,7 +53,9 @@ fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
 }
 
 /// A controller alone, with every phase it went through.
-fn controller(name: &str) -> (PathBuf, Recordings, Arc<Mutex<Vec<Phase>>>, Arc<Mutex<Vec<Hud>>>) {
+type Log<T> = Arc<Mutex<Vec<T>>>;
+
+fn controller(name: &str) -> (PathBuf, Recordings, Log<Phase>, Log<Hud>) {
     let dir = dir(name);
     let huds = Arc::new(Mutex::new(Vec::new()));
     let recordings = Recordings::new(store(), services(&dir, huds.clone()));

@@ -84,13 +84,16 @@ struct State {
     asking: Vec<RecordingSource>,
 }
 
+/// Hears an answer that changed what the panel shows.
+type Changed = Arc<dyn Fn() + Send + Sync>;
+
 /// The toggles' state and what a click does. Cheap to clone.
 #[derive(Clone)]
 pub struct SourceToggles {
     settings: SharedStore,
     state: Arc<Mutex<State>>,
     /// Called once an answer from the system changes what the panel shows (any thread).
-    on_change: Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    on_change: Arc<Mutex<Option<Changed>>>,
 }
 
 impl SourceToggles {
