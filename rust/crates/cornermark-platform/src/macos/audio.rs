@@ -928,3 +928,338 @@ mod output {
 }
 
 pub use output::Output;
+
+/// Apple's sound isolation unit run offline (Swift `NoiseRemoval`, which drives it through an
+/// `AVAudioEngine` in manual rendering mode): the unit pulls its input from a render callback
+/// fed from a queue, and `AudioUnitRender` asks it for the next frames on the caller's thread.
+mod isolation {
+    use std::collections::VecDeque;
+    use std::ffi::c_void;
+
+    use objc2_core_audio_types::{
+        AudioBuffer, AudioBufferList, AudioStreamBasicDescription, AudioTimeStamp, AudioTimeStampFlags, kAudioFormatFlagIsFloat,
+        kAudioFormatFlagIsNonInterleaved, kAudioFormatFlagIsPacked,
+    };
+    use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
+
+    use crate::audio::MediaError;
+
+    #[repr(C)]
+    struct AudioComponentDescription {
+        component_type: u32,
+        component_sub_type: u32,
+        component_manufacturer: u32,
+        component_flags: u32,
+        component_flags_mask: u32,
+    }
+
+    type RenderProc = unsafe extern "C" fn(*mut c_void, *mut u32, *const AudioTimeStamp, u32, u32, *mut AudioBufferList) -> i32;
+
+    #[repr(C)]
+    struct AURenderCallbackStruct {
+        input_proc: RenderProc,
+        input_proc_ref_con: *mut c_void,
+    }
+
+    #[link(name = "AudioToolbox", kind = "framework")]
+    unsafe extern "C" {
+        fn AudioComponentFindNext(component: *mut c_void, desc: *const AudioComponentDescription) -> *mut c_void;
+        fn AudioComponentInstanceNew(component: *mut c_void, instance: *mut *mut c_void) -> i32;
+        fn AudioComponentInstanceDispose(instance: *mut c_void) -> i32;
+        fn AudioUnitSetProperty(unit: *mut c_void, id: u32, scope: u32, element: u32, data: *const c_void, size: u32) -> i32;
+        fn AudioUnitGetProperty(unit: *mut c_void, id: u32, scope: u32, element: u32, data: *mut c_void, size: *mut u32) -> i32;
+        fn AudioUnitSetParameter(unit: *mut c_void, id: u32, scope: u32, element: u32, value: f32, offset: u32) -> i32;
+        fn AudioUnitInitialize(unit: *mut c_void) -> i32;
+        fn AudioUnitUninitialize(unit: *mut c_void) -> i32;
+        fn AudioUnitRender(
+            unit: *mut c_void,
+            flags: *mut u32,
+            time: *const AudioTimeStamp,
+            bus: u32,
+            frames: u32,
+            data: *mut AudioBufferList,
+        ) -> i32;
+    }
+
+    const fn code(s: &[u8; 4]) -> u32 {
+        u32::from_be_bytes(*s)
+    }
+    const PROPERTY_STREAM_FORMAT: u32 = 8;
+    const PROPERTY_LATENCY: u32 = 12;
+    const PROPERTY_MAXIMUM_FRAMES_PER_SLICE: u32 = 14;
+    const PROPERTY_SET_RENDER_CALLBACK: u32 = 23;
+    const PROPERTY_OFFLINE_RENDER: u32 = 37;
+    const SCOPE_GLOBAL: u32 = 0;
+    const SCOPE_INPUT: u32 = 1;
+    const SCOPE_OUTPUT: u32 = 2;
+    /// `kAUSoundIsolationParam_WetDryMixPercent`, `kAUSoundIsolationParam_SoundToIsolate`.
+    const PARAM_WET_DRY_MIX_PERCENT: u32 = 0;
+    const PARAM_SOUND_TO_ISOLATE: u32 = 1;
+    /// `kAUSoundIsolationSoundType_HighQualityVoice` (macOS 15), `kAUSoundIsolationSoundType_Voice`.
+    const SOUND_HIGH_QUALITY_VOICE: f32 = 0.0;
+    const SOUND_VOICE: f32 = 1.0;
+    /// More channels than a microphone track has; the buffer list below holds this many.
+    const MOST_CHANNELS: usize = 8;
+
+    /// `kAudioUnitType_Effect` / `kAudioUnitSubType_AUSoundIsolation` / Apple (Swift `NoiseRemoval.apple`).
+    fn description() -> AudioComponentDescription {
+        AudioComponentDescription {
+            component_type: code(b"aufx"),
+            component_sub_type: code(b"vois"),
+            component_manufacturer: code(b"appl"),
+            component_flags: 0,
+            component_flags_mask: 0,
+        }
+    }
+
+    /// An `AudioBufferList` with room for [`MOST_CHANNELS`] buffers.
+    #[repr(C)]
+    struct List {
+        count: u32,
+        buffers: [AudioBuffer; MOST_CHANNELS],
+    }
+
+    impl List {
+        fn new() -> List {
+            List { count: 0, buffers: [AudioBuffer { mNumberChannels: 1, mDataByteSize: 0, mData: std::ptr::null_mut() }; MOST_CHANNELS] }
+        }
+    }
+
+    /// The sound waiting to go into the unit, read by its render callback.
+    struct Feed {
+        queue: Vec<VecDeque<f32>>,
+        /// Where the callback writes when the unit hands it buffers without memory.
+        scratch: Vec<Vec<f32>>,
+        /// The unit asked for more than was fed.
+        short: bool,
+    }
+
+    unsafe extern "C" fn pull(
+        ref_con: *mut c_void,
+        _flags: *mut u32,
+        _time: *const AudioTimeStamp,
+        _bus: u32,
+        frames: u32,
+        data: *mut AudioBufferList,
+    ) -> i32 {
+        // SAFETY: the ref con is the live `Feed` given at setup; `data` is the unit's buffer list
+        // with one non-interleaved float buffer per channel, as the stream format says. A buffer
+        // without memory is pointed at the feed's scratch, which outlives the render call.
+        unsafe {
+            let feed = &mut *(ref_con as *mut Feed);
+            let list = data as *mut List;
+            let n = frames as usize;
+            let count = ((*list).count as usize).min(feed.queue.len());
+            for c in 0..count {
+                let buffer = &mut (*list).buffers[c];
+                if buffer.mData.is_null() {
+                    if feed.scratch[c].len() < n {
+                        feed.scratch[c].resize(n, 0.0);
+                    }
+                    buffer.mData = feed.scratch[c].as_mut_ptr() as *mut c_void;
+                }
+                buffer.mDataByteSize = (n * 4) as u32;
+                let out = std::slice::from_raw_parts_mut(buffer.mData as *mut f32, n);
+                let queue = &mut feed.queue[c];
+                let have = n.min(queue.len());
+                if have < n {
+                    feed.short = true;
+                }
+                for (o, v) in out.iter_mut().zip(queue.drain(..have)) {
+                    *o = v;
+                }
+                out[have..].fill(0.0);
+            }
+        }
+        0
+    }
+
+    pub struct SoundIsolation {
+        unit: *mut c_void,
+        feed: *mut Feed,
+        channels: usize,
+        latency: usize,
+        max_frames: usize,
+        sample_time: f64,
+    }
+
+    // SAFETY: the unit and the feed belong to this value alone and are only used through `&mut
+    // self` (the callback runs inside `AudioUnitRender`, on the caller's thread), so moving the
+    // whole between threads is fine.
+    unsafe impl Send for SoundIsolation {}
+
+    impl SoundIsolation {
+        pub fn available() -> bool {
+            // SAFETY: a lookup in the component registry with a valid description.
+            unsafe { !AudioComponentFindNext(std::ptr::null_mut(), &description()).is_null() }
+        }
+
+        pub fn new(channels: usize, rate: f64, max_frames: usize) -> Result<SoundIsolation, MediaError> {
+            if channels == 0 || channels > MOST_CHANNELS || !(rate > 0.0) || max_frames == 0 {
+                return Err(MediaError::Failed(format!("no sound isolation for {channels} channels at {rate} Hz")));
+            }
+            let fail = |what: &str, status: i32| MediaError::Failed(format!("{what} ({status})"));
+            let format = AudioStreamBasicDescription {
+                mSampleRate: rate,
+                mFormatID: code(b"lpcm"),
+                mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved,
+                mBytesPerPacket: 4,
+                mFramesPerPacket: 1,
+                mBytesPerFrame: 4,
+                mChannelsPerFrame: channels as u32,
+                mBitsPerChannel: 32,
+                mReserved: 0,
+            };
+            // The high-quality voice model where the OS has it, the standard one before (Swift).
+            let at_least_15 = NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion {
+                majorVersion: 15,
+                minorVersion: 0,
+                patchVersion: 0,
+            });
+            let voice = if at_least_15 { SOUND_HIGH_QUALITY_VOICE } else { SOUND_VOICE };
+            // SAFETY: AudioToolbox calls on a unit this function made; on any failure the unit is
+            // disposed and the feed freed before returning, so nothing outlives them.
+            unsafe {
+                let component = AudioComponentFindNext(std::ptr::null_mut(), &description());
+                if component.is_null() {
+                    return Err(MediaError::Unsupported);
+                }
+                let mut unit = std::ptr::null_mut();
+                let status = AudioComponentInstanceNew(component, &mut unit);
+                if status != 0 || unit.is_null() {
+                    return Err(fail("the sound isolation unit could not be made", status));
+                }
+                let feed = Box::into_raw(Box::new(Feed {
+                    queue: vec![VecDeque::new(); channels],
+                    scratch: vec![vec![0.0; max_frames]; channels],
+                    short: false,
+                }));
+                let undo = |what: &str, status: i32| {
+                    AudioComponentInstanceDispose(unit);
+                    drop(Box::from_raw(feed));
+                    fail(what, status)
+                };
+                let set =
+                    |id: u32, scope: u32, data: *const c_void, size: usize| AudioUnitSetProperty(unit, id, scope, 0, data, size as u32);
+                let asbd = &format as *const _ as *const c_void;
+                let asbd_size = std::mem::size_of::<AudioStreamBasicDescription>();
+                for scope in [SCOPE_INPUT, SCOPE_OUTPUT] {
+                    let status = set(PROPERTY_STREAM_FORMAT, scope, asbd, asbd_size);
+                    if status != 0 {
+                        return Err(undo("the sound isolation format was refused", status));
+                    }
+                }
+                let most = max_frames as u32;
+                let status = set(PROPERTY_MAXIMUM_FRAMES_PER_SLICE, SCOPE_GLOBAL, &most as *const u32 as *const c_void, 4);
+                if status != 0 {
+                    return Err(undo("the sound isolation slice was refused", status));
+                }
+                // Offline: the unit may take its time; a unit that does not know it ignores it.
+                let offline: u32 = 1;
+                set(PROPERTY_OFFLINE_RENDER, SCOPE_GLOBAL, &offline as *const u32 as *const c_void, 4);
+                let callback = AURenderCallbackStruct { input_proc: pull, input_proc_ref_con: feed as *mut c_void };
+                let status = set(
+                    PROPERTY_SET_RENDER_CALLBACK,
+                    SCOPE_INPUT,
+                    &callback as *const _ as *const c_void,
+                    std::mem::size_of::<AURenderCallbackStruct>(),
+                );
+                if status != 0 {
+                    return Err(undo("the sound isolation input was refused", status));
+                }
+                // Set before it initializes, as Swift does: the voice model sets its latency.
+                // Only its answer: strength is mixed by the caller, against the dry sound lined up to it.
+                AudioUnitSetParameter(unit, PARAM_SOUND_TO_ISOLATE, SCOPE_GLOBAL, 0, voice, 0);
+                AudioUnitSetParameter(unit, PARAM_WET_DRY_MIX_PERCENT, SCOPE_GLOBAL, 0, 100.0, 0);
+                let status = AudioUnitInitialize(unit);
+                if status != 0 {
+                    return Err(undo("the sound isolation unit did not initialize", status));
+                }
+                let mut seconds = 0.0f64;
+                let mut size = std::mem::size_of::<f64>() as u32;
+                let status =
+                    AudioUnitGetProperty(unit, PROPERTY_LATENCY, SCOPE_GLOBAL, 0, &mut seconds as *mut f64 as *mut c_void, &mut size);
+                if status != 0 {
+                    AudioUnitUninitialize(unit);
+                    return Err(undo("the sound isolation latency could not be read", status));
+                }
+                Ok(SoundIsolation {
+                    unit,
+                    feed,
+                    channels,
+                    latency: (seconds * rate).round().max(0.0) as usize,
+                    max_frames,
+                    sample_time: 0.0,
+                })
+            }
+        }
+
+        pub fn latency(&self) -> usize {
+            self.latency
+        }
+
+        pub fn feed(&mut self, channels: &[&[f32]]) {
+            // SAFETY: the feed lives as long as `self`; no render runs while `&mut self` is held.
+            let feed = unsafe { &mut *self.feed };
+            for (q, c) in feed.queue.iter_mut().zip(channels) {
+                q.extend(c.iter());
+            }
+        }
+
+        pub fn render(&mut self, frames: usize, out: &mut [Vec<f32>]) -> bool {
+            if frames == 0 {
+                return true;
+            }
+            if frames > self.max_frames || out.len() < self.channels || out.iter().any(|o| o.len() < frames) {
+                return false;
+            }
+            let mut list = List::new();
+            list.count = self.channels as u32;
+            for (b, o) in list.buffers.iter_mut().zip(out.iter_mut()) {
+                b.mDataByteSize = (frames * 4) as u32;
+                b.mData = o.as_mut_ptr() as *mut c_void;
+            }
+            // SAFETY: a zeroed `AudioTimeStamp` is valid (plain numbers); the buffer list points
+            // at `out`, at least `frames` floats per channel, alive for the call; the callback
+            // reaches the feed, which `&mut self` keeps to this thread.
+            let status = unsafe {
+                let mut time: AudioTimeStamp = std::mem::zeroed();
+                time.mSampleTime = self.sample_time;
+                time.mFlags = AudioTimeStampFlags::SampleTimeValid;
+                let mut flags = 0u32;
+                AudioUnitRender(self.unit, &mut flags, &time, 0, frames as u32, &mut list as *mut List as *mut AudioBufferList)
+            };
+            self.sample_time += frames as f64;
+            // SAFETY: as in `feed`.
+            let feed = unsafe { &mut *self.feed };
+            if status != 0 || feed.short {
+                return false;
+            }
+            // The unit may answer in its own buffers rather than ours.
+            for (b, o) in list.buffers.iter().zip(out.iter_mut()) {
+                let given = b.mData as *const f32;
+                if given != o.as_ptr() {
+                    if given.is_null() || (b.mDataByteSize as usize) < frames * 4 {
+                        return false;
+                    }
+                    // SAFETY: the unit's own buffer, `frames` floats, valid until its next render.
+                    o[..frames].copy_from_slice(unsafe { std::slice::from_raw_parts(given, frames) });
+                }
+            }
+            true
+        }
+    }
+
+    impl Drop for SoundIsolation {
+        fn drop(&mut self) {
+            // SAFETY: no render runs (`&mut self`); the unit is disposed before the feed it reads is freed.
+            unsafe {
+                AudioUnitUninitialize(self.unit);
+                AudioComponentInstanceDispose(self.unit);
+                drop(Box::from_raw(self.feed));
+            }
+        }
+    }
+}
+
+pub use isolation::SoundIsolation;

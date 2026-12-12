@@ -4,13 +4,14 @@
 //! on decoded samples, and never touches the recorded file. Track level comes after it, in the mix.
 //!
 //! Low cut, Noise gate and Leveling are pure DSP, written to give Swift's samples (F1's
-//! `fixtures/golden/voice`). Noise removal is the system's sound isolation unit (V6), handed in
-//! as a [`NoiseRemovalUnit`]; without one the step is left out and the report says so, as Swift
+//! `fixtures/golden/voice`). Noise removal is the system's voice isolation (V6, [`VoiceIsolation`]),
+//! handed in as a [`NoiseRemovalUnit`]; without one the step is left out and the report says so, as Swift
 //! does on a Mac without the unit.
 
 use std::collections::VecDeque;
 
 use cornermark_core::project::VoiceCleanup;
+use cornermark_platform::audio as platform;
 
 /// Frames cleaned at a time (Swift `VoiceCleanupRenderer.chunk`).
 pub const CHUNK: usize = 16_384;
@@ -21,11 +22,29 @@ pub fn recording_cleanup() -> VoiceCleanup {
     VoiceCleanup { is_on: true, ..VoiceCleanup::default() }
 }
 
-/// The system's Noise removal unit where this build has one (Swift `NoiseRemoval.apple`). None
-/// yet: Noise removal arrives with V6, which answers here; until then the step is left out and
-/// every render that asks for it reports it unavailable.
+/// The system's Noise removal unit where this build has one (Swift `NoiseRemoval.apple`): a
+/// [`NoiseRemoval`] over the platform's [`SoundIsolation`](platform::SoundIsolation). None where
+/// the system has no voice isolation (Windows until W4, a Mac without the unit); then the step
+/// is left out and every render that asks for it reports it unavailable.
 pub fn system_noise_removal() -> Option<&'static NoiseRemovalUnit> {
-    None
+    fn make(strength: f64, channels: usize, rate: f64) -> Option<Box<dyn CleanupStep>> {
+        let isolation = platform::SoundIsolation::new(channels, rate, NoiseRemoval::SLICE).ok()?;
+        Some(Box::new(NoiseRemoval::new(Box::new(isolation), strength, channels)))
+    }
+    static UNIT: fn(f64, usize, f64) -> Option<Box<dyn CleanupStep>> = make;
+    platform::SoundIsolation::available().then_some(&UNIT as &NoiseRemovalUnit)
+}
+
+impl VoiceIsolation for platform::SoundIsolation {
+    fn latency(&self) -> usize {
+        platform::SoundIsolation::latency(self)
+    }
+    fn feed(&mut self, channels: &[&[f32]]) {
+        platform::SoundIsolation::feed(self, channels)
+    }
+    fn render(&mut self, frames: usize, out: &mut [Vec<f32>]) -> bool {
+        platform::SoundIsolation::render(self, frames, out)
+    }
 }
 
 /// Whether Noise removal can run here; the audio panel greys the step out when it cannot.
@@ -138,6 +157,91 @@ fn chain(settings: &VoiceCleanup, channels: usize, rate: f64, noise_removal: Opt
         steps.push(Box::new(NoiseGate::new(settings.noise_gate_threshold, channels, rate)));
     }
     steps
+}
+
+/// A system's voice isolation, the engine behind Noise removal: Apple's sound isolation unit on
+/// macOS (`cornermark_platform::audio::SoundIsolation`), RNNoise on Windows (W4). It is fed the
+/// sound as it came in and answers only the voice, [`latency`](Self::latency) frames late. One
+/// instance cleans one track.
+pub trait VoiceIsolation: Send {
+    /// How many frames late the answer comes.
+    fn latency(&self) -> usize;
+    /// Queues the next frames of every channel, all the same length.
+    fn feed(&mut self, channels: &[&[f32]]);
+    /// Writes the next `frames` frames of the answer (at most [`NoiseRemoval::SLICE`]) into the
+    /// start of each channel of `out`. False when it cannot: what it wrote is not to be trusted.
+    fn render(&mut self, frames: usize, out: &mut [Vec<f32>]) -> bool;
+}
+
+/// Noise removal (Swift `NoiseRemoval`): a [`VoiceIsolation`] keeps the voice and drops steady
+/// background noise; strength mixes its answer with the sound as it came in, lined up to it. It
+/// gives its sound back as late as the isolation, which the renderer takes back out.
+pub struct NoiseRemoval {
+    isolation: Box<dyn VoiceIsolation>,
+    strength: f32,
+    delay: usize,
+    /// The sound as it came in, `delay` frames late, so it lines up with the answer.
+    dry: Vec<VecDeque<f32>>,
+    wet: Vec<Vec<f32>>,
+    failed: bool,
+}
+
+impl NoiseRemoval {
+    /// Frames handed to the isolation at a time (Swift `NoiseRemoval.slice`).
+    pub const SLICE: usize = 4_096;
+
+    pub fn new(isolation: Box<dyn VoiceIsolation>, strength: f64, channels: usize) -> NoiseRemoval {
+        let delay = isolation.latency();
+        NoiseRemoval {
+            isolation,
+            strength: strength.clamp(0.0, 1.0) as f32,
+            delay,
+            dry: vec![std::iter::repeat_n(0.0, delay).collect(); channels],
+            wet: vec![vec![0.0; Self::SLICE]; channels],
+            failed: false,
+        }
+    }
+}
+
+impl CleanupStep for NoiseRemoval {
+    fn delay(&self) -> usize {
+        self.delay
+    }
+
+    fn process(&mut self, channels: &mut [Vec<f32>], frames: usize) {
+        if self.failed {
+            return;
+        }
+        let count = channels.len().min(self.dry.len());
+        let fed: Vec<&[f32]> = channels[..count].iter().map(|c| &c[..frames]).collect();
+        self.isolation.feed(&fed);
+        for (d, c) in self.dry.iter_mut().zip(&fed) {
+            d.extend(c.iter());
+        }
+        let mut done = 0;
+        while done < frames {
+            let n = Self::SLICE.min(frames - done);
+            if !self.isolation.render(n, &mut self.wet) {
+                self.failed = true;
+                return;
+            }
+            let s = self.strength;
+            for c in 0..count {
+                let (data, wet, dry) = (&mut channels[c], &self.wet[c], &self.dry[c]);
+                for i in 0..n {
+                    data[done + i] = s * wet[i] + (1.0 - s) * dry[done + i];
+                }
+            }
+            done += n;
+        }
+        for d in &mut self.dry[..count] {
+            d.drain(..frames);
+        }
+    }
+
+    fn failed(&self) -> bool {
+        self.failed
+    }
 }
 
 /// All of `input`, a chunk at a time, through `steps`, and into `meter` as it comes out. Steps

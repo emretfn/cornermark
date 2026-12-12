@@ -189,3 +189,41 @@ impl Output {
         super::os::audio::Output::open(rate, render).map(Output)
     }
 }
+
+/// The system's voice isolation, offline, behind Noise removal (Swift `NoiseRemoval`): Apple's
+/// sound isolation audio unit (`AUSoundIsolation`, macOS 13 and later; the high-quality voice
+/// model from macOS 15) with its wet/dry mix at 100 %, so it answers only the voice. Windows has
+/// none yet (W4 brings RNNoise behind the same shape); there [`SoundIsolation::new`] fails.
+///
+/// It is fed sound, then asked for as many frames as it can answer, `latency` frames late. The
+/// unit is not deterministic from one run to the next (F1), so its answer is checked by what it
+/// does to noise and voice, not sample by sample.
+pub struct SoundIsolation(super::os::audio::SoundIsolation);
+
+impl SoundIsolation {
+    /// Whether this system has the unit.
+    pub fn available() -> bool {
+        super::os::audio::SoundIsolation::available()
+    }
+
+    /// A unit for `channels` channels at `rate`, answering at most `max_frames` frames a call.
+    pub fn new(channels: usize, rate: f64, max_frames: usize) -> Result<SoundIsolation, MediaError> {
+        super::os::audio::SoundIsolation::new(channels, rate, max_frames).map(SoundIsolation)
+    }
+
+    /// How many frames late its answer comes.
+    pub fn latency(&self) -> usize {
+        self.0.latency()
+    }
+
+    /// Queues the next frames of every channel.
+    pub fn feed(&mut self, channels: &[&[f32]]) {
+        self.0.feed(channels)
+    }
+
+    /// The next `frames` frames of its answer, written into the start of each channel of `out`.
+    /// False when the unit failed, or wanted more sound than it was fed.
+    pub fn render(&mut self, frames: usize, out: &mut [Vec<f32>]) -> bool {
+        self.0.render(frames, out)
+    }
+}

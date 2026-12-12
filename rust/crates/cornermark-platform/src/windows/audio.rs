@@ -548,6 +548,28 @@ pub fn open_system_audio(on_packet: OnPacket) -> Result<Capture, CaptureError> {
 
 // MARK: Output
 
+/// Windows has no system voice isolation; W4 brings RNNoise behind this shape. Until then
+/// Noise removal is unavailable and every render that asks for it says so.
+pub enum SoundIsolation {}
+
+impl SoundIsolation {
+    pub fn available() -> bool {
+        false
+    }
+    pub fn new(_channels: usize, _rate: f64, _max_frames: usize) -> Result<SoundIsolation, MediaError> {
+        Err(MediaError::Unsupported)
+    }
+    pub fn latency(&self) -> usize {
+        match *self {}
+    }
+    pub fn feed(&mut self, _channels: &[&[f32]]) {
+        match *self {}
+    }
+    pub fn render(&mut self, _frames: usize, _out: &mut [Vec<f32>]) -> bool {
+        match *self {}
+    }
+}
+
 /// Sound on the default output device through WASAPI shared-mode render, fed from a thread of
 /// its own every 10 ms. Windows converts the stereo float stream to the device's own format.
 pub struct Output {
