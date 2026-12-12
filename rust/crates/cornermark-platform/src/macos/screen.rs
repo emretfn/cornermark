@@ -21,9 +21,9 @@ use objc2_screen_capture_kit::{SCContentFilter, SCScreenshotManager, SCShareable
 use crate::screen::{Display, Image, ScreenError, Window};
 
 /// How long a ScreenCaptureKit answer may take before the capture counts as failed.
-const TIMEOUT: Duration = Duration::from_secs(10);
+pub(super) const TIMEOUT: Duration = Duration::from_secs(10);
 /// `kCVPixelFormatType_32BGRA`.
-const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
+pub(super) const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 /// `SCStreamErrorUserDeclined`: Screen Recording is not granted.
 const USER_DECLINED: isize = -3801;
 /// `kCGImageAlphaPremultipliedLast`, default byte order: RGBA in memory.
@@ -56,13 +56,13 @@ unsafe extern "C" {
 }
 
 /// The main display's height in points: global AppKit y = this − (CG y + height).
-fn main_height() -> f64 {
+pub(super) fn main_height() -> f64 {
     // SAFETY: plain value reads of the display configuration.
     unsafe { CGDisplayBounds(CGMainDisplayID()).size.height }
 }
 
 /// A rect in CoreGraphics' global space (top-left origin) as AppKit's (bottom-left origin).
-fn appkit(rect: CGRect, main_height: f64) -> [f64; 4] {
+pub(super) fn appkit(rect: CGRect, main_height: f64) -> [f64; 4] {
     [rect.origin.x, main_height - (rect.origin.y + rect.size.height), rect.size.width, rect.size.height]
 }
 
@@ -96,24 +96,24 @@ pub fn displays() -> Result<Vec<Display>, ScreenError> {
 }
 
 /// One answer, sent once from whichever handler gets there.
-type Reply<T> = Arc<Mutex<Option<mpsc::Sender<Result<T, ScreenError>>>>>;
+pub(super) type Reply<T> = Arc<Mutex<Option<mpsc::Sender<Result<T, ScreenError>>>>>;
 
-fn reply<T>() -> (Reply<T>, mpsc::Receiver<Result<T, ScreenError>>) {
+pub(super) fn reply<T>() -> (Reply<T>, mpsc::Receiver<Result<T, ScreenError>>) {
     let (tx, rx) = mpsc::channel();
     (Arc::new(Mutex::new(Some(tx))), rx)
 }
 
-fn send<T>(reply: &Reply<T>, value: Result<T, ScreenError>) {
+pub(super) fn send<T>(reply: &Reply<T>, value: Result<T, ScreenError>) {
     if let Some(tx) = reply.lock().unwrap_or_else(|e| e.into_inner()).take() {
         let _ = tx.send(value);
     }
 }
 
-fn wait<T>(rx: mpsc::Receiver<Result<T, ScreenError>>) -> Result<T, ScreenError> {
+pub(super) fn wait<T>(rx: mpsc::Receiver<Result<T, ScreenError>>) -> Result<T, ScreenError> {
     rx.recv_timeout(TIMEOUT).unwrap_or_else(|_| Err(ScreenError::Other("ScreenCaptureKit did not answer".into())))
 }
 
-fn error(e: *mut NSError) -> ScreenError {
+pub(super) fn error(e: *mut NSError) -> ScreenError {
     // SAFETY: ScreenCaptureKit passes a valid error or null.
     match unsafe { e.as_ref() } {
         Some(e) if e.code() == USER_DECLINED => ScreenError::PermissionDenied,
@@ -123,7 +123,7 @@ fn error(e: *mut NSError) -> ScreenError {
 }
 
 /// Asks for the shareable content and hands it to `then` on ScreenCaptureKit's queue.
-fn with_content<T: 'static>(on_screen_only: bool, reply: Reply<T>, then: impl Fn(&SCShareableContent, &Reply<T>) + 'static) {
+pub(super) fn with_content<T: 'static>(on_screen_only: bool, reply: Reply<T>, then: impl Fn(&SCShareableContent, &Reply<T>) + 'static) {
     let block = RcBlock::new(move |content: *mut SCShareableContent, e: *mut NSError| {
         // SAFETY: ScreenCaptureKit passes valid content or null with an error.
         match unsafe { content.as_ref() } {
@@ -192,7 +192,7 @@ fn rgba(image: *const c_void) -> Result<Image, ScreenError> {
     }
 }
 
-fn pid() -> i32 {
+pub(super) fn pid() -> i32 {
     std::process::id() as i32
 }
 
@@ -263,7 +263,7 @@ pub fn windows() -> Result<Vec<Window>, ScreenError> {
 }
 
 /// An object ScreenCaptureKit handed over on its queue, moved to the thread that waits for it.
-struct Handover<T>(T);
+pub(super) struct Handover<T>(pub(super) T);
 // SAFETY: ScreenCaptureKit's content objects are immutable snapshots that Swift passes across
 // tasks freely; this one is only read on the receiving thread.
 unsafe impl<T> Send for Handover<T> {}

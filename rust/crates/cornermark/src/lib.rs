@@ -17,6 +17,7 @@ pub mod menu;
 mod panel;
 pub mod permission;
 pub mod quick_access;
+pub mod recording;
 pub mod settings;
 pub mod tray;
 pub mod updates;
@@ -183,9 +184,18 @@ pub fn run() {
     let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
     let history_services = history::Services::live(capture_services.outputs.clone(), isolated);
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
+    let store_for_recording = store_for_capture.clone();
     let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
     let history = history::location(id)
         .and_then(|root| history::install(&mut app, store_for_capture, &capturer, Some(cards), root, history_services));
+    let huds = hud::Huds::new(app.handle());
+    let recording_services = recording::Services::live(
+        std::sync::Arc::new(|| {
+            permission::open();
+        }),
+        std::sync::Arc::new(move |h| huds.show(h)),
+    );
+    recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),
