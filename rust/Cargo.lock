@@ -778,6 +778,7 @@ dependencies = [
  "cornermark-design",
  "cornermark-l10n",
  "cornermark-platform",
+ "cornermark-render",
  "cornermark-updater",
  "embed-resource",
  "image",

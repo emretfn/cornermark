@@ -6,6 +6,7 @@
 pub mod actions;
 pub mod capture;
 pub mod dispatch;
+pub mod editor;
 pub mod hot_keys;
 pub mod hud;
 pub mod identity;
@@ -158,8 +159,11 @@ pub fn run() {
     let capture_services = capture::Services::live(std::sync::Arc::new(|| {
         permission::open();
     }));
-    let card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let editor_outputs = capture_services.outputs.clone();
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
+    let editors = editor::install(&mut app, &capturer, editor_outputs);
+    card_services.seams = std::sync::Arc::new(editor::Annotate { editors, others: card_services.seams.clone() });
     quick_access::install(&mut app, store_for_capture, &capturer, card_services);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {

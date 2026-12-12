@@ -15,6 +15,7 @@ rune.workspace = true
 cornermark-platform.workspace = true
 cornermark-l10n.workspace = true
 cornermark-core.workspace = true
+cornermark-render.workspace = true
 cornermark-design.workspace = true
 rune-i18n.workspace = true
 serde_json.workspace = true
