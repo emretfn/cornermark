@@ -13,7 +13,9 @@
 //! D3D11 texture the encoder reads) would replace [`Compositor::read_into`] and the encoder's
 //! copy; the stages around it stay.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -25,7 +27,7 @@ use cornermark_platform::audio as platform_audio;
 use cornermark_platform::media::{self, BgraFrame, Mp4Writer, Pixels, VideoSettings};
 use cornermark_render::Image;
 
-use crate::compositor::{Compositor, PixelOrder};
+use crate::compositor::{Compositor, PendingRead, PixelOrder, READS_IN_FLIGHT};
 use crate::frames::FrameReader;
 use crate::gpu::Gpu;
 
@@ -145,8 +147,8 @@ fn run(
     let writer = Mp4Writer::create(&pictures, &settings).map_err(|e| ExportError::Writer(e.to_string()))?;
 
     // The encoder's thread takes frames in order; spent buffers come back for the next frames.
-    let (to_encoder, frames) = mpsc::sync_channel::<Vec<u8>>(3);
-    let (spent_tx, spent) = mpsc::channel::<Vec<u8>>();
+    let (to_encoder, frames) = mpsc::sync_channel::<Arc<[u8]>>(3);
+    let (spent_tx, spent) = mpsc::channel::<Arc<[u8]>>();
     let fps = plan.fps;
     let frame_ns = move |k: i64| k * 1_000_000_000 / fps;
     let count = plan.frame_count;
@@ -163,9 +165,11 @@ fn run(
                     }
                     std::thread::sleep(Duration::from_micros(200));
                 }
-                let frame = BgraFrame::packed(w, h, bgra.as_slice());
-                writer.append(&Pixels::Bgra(frame), frame_ns(k)).map_err(|e| ExportError::Writer(e.to_string()))?;
-                let _ = spent_tx.send(bgra);
+                let frame = Pixels::Bgra(BgraFrame { width: w, height: h, stride: w as usize * 4, data: bgra });
+                writer.append(&frame, frame_ns(k)).map_err(|e| ExportError::Writer(e.to_string()))?;
+                if let Pixels::Bgra(frame) = frame {
+                    let _ = spent_tx.send(frame.data);
+                }
                 k += 1;
             }
             Ok(writer)
@@ -205,7 +209,8 @@ fn run(
     Ok((has_audio, bytes))
 }
 
-/// Walks the frames in order: reads the source picture each shows, draws it, hands it on.
+/// Walks the frames in order: reads the source picture each shows, draws it, and hands it on.
+/// Two frames are on their way back from the GPU while the next is drawn.
 #[allow(clippy::too_many_arguments)]
 fn draw_frames(
     gpu: &Gpu,
@@ -213,18 +218,41 @@ fn draw_frames(
     folder: &Path,
     video: &Path,
     plan: &ExportPlan,
-    to_encoder: &mpsc::SyncSender<Vec<u8>>,
-    spent: &mpsc::Receiver<Vec<u8>>,
+    to_encoder: &mpsc::SyncSender<Arc<[u8]>>,
+    spent: &mpsc::Receiver<Arc<[u8]>>,
     progress: &dyn Fn(f64),
     cancel: &AtomicBool,
 ) -> Result<(), ExportError> {
     let picture = background_picture(project, folder);
     let mut compositor = Compositor::new(gpu, project, plan.width as u32, plan.height as u32, picture.as_ref(), PixelOrder::Bgra);
+    let size = plan.width as usize * plan.height as usize * 4;
     let timeline = project.timeline();
     let mut reader: Option<(usize, FrameReader)> = None;
     // The picture on the GPU: (clip, its time), so a still stretch uploads it once.
     let mut shown: Option<(usize, f64)> = None;
+    let mut reads: VecDeque<PendingRead> = VecDeque::new();
+    let mut written = 0i64;
     let mut reported = -1;
+    let mut send = |compositor: &mut Compositor, pending: PendingRead| -> bool {
+        // A buffer the encoder gave back, or a new one while the first frames fill the pipeline.
+        let mut buffer: Arc<[u8]> = spent.try_recv().ok().filter(|b| b.len() == size).unwrap_or_else(|| vec![0u8; size].into());
+        match Arc::get_mut(&mut buffer) {
+            Some(bytes) => compositor.finish_read(pending, bytes),
+            None => {
+                let mut bytes = vec![0u8; size];
+                compositor.finish_read(pending, &mut bytes);
+                buffer = bytes.into();
+            }
+        }
+        written += 1;
+        let percent = written * 100 / plan.frame_count;
+        if percent != reported {
+            reported = percent;
+            progress(written as f64 / plan.frame_count as f64);
+        }
+        // A closed channel means the encoder stopped; its error is the one to report.
+        to_encoder.send(buffer).is_ok()
+    };
     for k in 0..plan.frame_count {
         if cancel.load(Ordering::Relaxed) {
             return Err(ExportError::Cancelled);
@@ -247,16 +275,14 @@ fn draw_frames(
             return Err(ExportError::Decoder("the video holds no picture".into()));
         }
         compositor.draw(&state);
-        let mut buffer = spent.try_recv().unwrap_or_default();
-        compositor.read_into(&mut buffer);
-        if to_encoder.send(buffer).is_err() {
-            // The encoder stopped; its error is the one to report.
+        reads.push_back(compositor.queue_read());
+        if reads.len() >= READS_IN_FLIGHT - 1 && !send(&mut compositor, reads.pop_front().expect("a read")) {
             return Ok(());
         }
-        let percent = (k + 1) * 100 / plan.frame_count;
-        if percent != reported {
-            reported = percent;
-            progress((k + 1) as f64 / plan.frame_count as f64);
+    }
+    while let Some(pending) = reads.pop_front() {
+        if !send(&mut compositor, pending) {
+            return Ok(());
         }
     }
     Ok(())

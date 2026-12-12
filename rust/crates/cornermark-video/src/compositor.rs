@@ -139,9 +139,24 @@ pub struct Compositor {
     target_view: wgpu::TextureView,
     backdrop: Option<Layer>,
     source: Option<Layer>,
-    readback: wgpu::Buffer,
+    /// Read-back buffers: a frame's copy can be under way while the one before is read.
+    slots: Vec<Slot>,
+    next_slot: usize,
     row: u32,
 }
+
+struct Slot {
+    buffer: wgpu::Buffer,
+    submission: Option<wgpu::SubmissionIndex>,
+}
+
+/// A frame on its way back from the GPU ([`Compositor::queue_read`]).
+#[derive(Debug)]
+#[must_use]
+pub struct PendingRead(usize);
+
+/// How many frames may be on their way back at once.
+pub const READS_IN_FLIGHT: usize = 3;
 
 impl Compositor {
     /// `picture` is the added background picture of an image fill.
@@ -223,12 +238,17 @@ impl Compositor {
         });
         let target_view = target.create_view(&Default::default());
         let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("compositor readback"),
-            size: u64::from(row) * u64::from(height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+        let slots = (0..READS_IN_FLIGHT)
+            .map(|_| Slot {
+                buffer: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("compositor readback"),
+                    size: u64::from(row) * u64::from(height),
+                    usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                    mapped_at_creation: false,
+                }),
+                submission: None,
+            })
+            .collect();
         let mut c = Compositor {
             gpu: gpu.clone(),
             order,
@@ -240,7 +260,8 @@ impl Compositor {
             target_view,
             backdrop: None,
             source: None,
-            readback,
+            slots,
+            next_slot: 0,
             row,
         };
         c.set_project(project, picture);
@@ -386,33 +407,51 @@ impl Compositor {
         self.gpu.queue.submit([encoder.finish()]);
     }
 
-    /// Copies the last frame into `out` as packed rows (`width × 4` bytes each) in the
-    /// compositor's [`PixelOrder`]. Waits for the GPU.
-    pub fn read_into(&mut self, out: &mut Vec<u8>) {
+    /// Starts copying the last frame back to the CPU. At most [`READS_IN_FLIGHT`] may be under
+    /// way; finish each with [`Compositor::finish_read`], oldest first.
+    pub fn queue_read(&mut self) -> PendingRead {
         let (w, h) = (self.placement.width, self.placement.height);
+        let i = self.next_slot;
+        self.next_slot = (i + 1) % self.slots.len();
+        let slot = &mut self.slots[i];
         let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("readback") });
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo { texture: &self.target, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
             wgpu::TexelCopyBufferInfo {
-                buffer: &self.readback,
+                buffer: &slot.buffer,
                 layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(self.row), rows_per_image: Some(h) },
             },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
-        self.gpu.queue.submit([encoder.finish()]);
-        let slice = self.readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |_| {});
-        let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        if let Ok(data) = slice.get_mapped_range() {
-            let packed = w as usize * 4;
-            out.clear();
-            out.reserve(packed * h as usize);
-            for y in 0..h as usize {
+        slot.submission = Some(self.gpu.queue.submit([encoder.finish()]));
+        slot.buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        PendingRead(i)
+    }
+
+    /// Waits for a frame [`Compositor::queue_read`] started and copies it into `out`: packed
+    /// rows, `width × 4` bytes each, in the compositor's [`PixelOrder`].
+    pub fn finish_read(&mut self, pending: PendingRead, out: &mut [u8]) {
+        let (w, h) = (self.placement.width as usize, self.placement.height as usize);
+        let slot = &mut self.slots[pending.0];
+        let submission = slot.submission.take();
+        let _ = self.gpu.device.poll(wgpu::PollType::Wait { submission_index: submission, timeout: None });
+        if let Ok(data) = slot.buffer.slice(..).get_mapped_range() {
+            let packed = w * 4;
+            for (y, row) in out.chunks_exact_mut(packed).take(h).enumerate() {
                 let start = y * self.row as usize;
-                out.extend_from_slice(&data[start..start + packed]);
+                row.copy_from_slice(&data[start..start + packed]);
             }
         }
-        self.readback.unmap();
+        slot.buffer.unmap();
+    }
+
+    /// Copies the last frame into `out` as packed rows (`width × 4` bytes each) in the
+    /// compositor's [`PixelOrder`]. Waits for the GPU.
+    pub fn read_into(&mut self, out: &mut Vec<u8>) {
+        let size = self.placement.width as usize * self.placement.height as usize * 4;
+        out.resize(size, 0);
+        let pending = self.queue_read();
+        self.finish_read(pending, out);
     }
 
     /// [`Compositor::draw`] then [`Compositor::read_into`].

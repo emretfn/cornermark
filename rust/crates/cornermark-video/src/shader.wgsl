@@ -71,6 +71,14 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     if cov <= 0.0 {
         discard;
     }
+    // One to one on whole pixels (an export at the original size): the texel itself, which is
+    // what the filter below gives there too.
+    let offset = d.picture.xy - floor(d.picture.xy);
+    if all(abs(d.picture.zw - d.texels) < vec2<f32>(0.001, 0.001)) && all(offset == vec2<f32>(0.0, 0.0)) {
+        let texel = vec2<i32>(floor(p - d.picture.xy));
+        let rgb1 = textureLoad(tex, clamp(texel, vec2<i32>(0, 0), vec2<i32>(d.texels) - vec2<i32>(1, 1)), 0).rgb;
+        return vec4<f32>(rgb1 * cov, cov);
+    }
     // Catmull-Rom, widened by the shrink factor so it averages what it shrinks (CoreGraphics'
     // high-quality interpolation is closest to it, see learnings/V1.md); interpolating when the
     // picture is enlarged. Up to 6× shrink each way; beyond it, it starts to skip texels.

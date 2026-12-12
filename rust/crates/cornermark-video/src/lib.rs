@@ -16,6 +16,7 @@ pub mod compositor;
 pub mod export;
 pub mod frames;
 pub mod gpu;
+pub mod transport;
 
 pub use compositor::{Compositor, PixelOrder, Placement, SourcePicture};
 pub use gpu::{Gpu, GpuError};

@@ -116,3 +116,38 @@ fn a_project_without_its_video_is_refused() {
     let result = export(&gpu(), &project, dir.path(), ExportSettings::default(), &dir.path().join("x.mp4"), &|_| {}, &AtomicBool::new(false));
     assert!(matches!(result, Err(ExportError::NoVideo)), "{result:?}");
 }
+
+/// A screen recording gets a frame only when the screen changes, so a clip can start long after
+/// the frame it shows (Swift `testAClipStartingInAStillStretchShowsTheFrameBeforeIt`).
+#[test]
+fn a_clip_starting_in_a_still_stretch_shows_the_frame_before_it() {
+    use cornermark_core::clip_timeline::Clip;
+    use cornermark_core::project::{ProjectFile, ProjectSource, RecordingProject};
+    use cornermark_platform::media::{BgraFrame, Mp4Writer, Pixels, VideoSettings};
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("still.cornermarkvideo");
+    std::fs::create_dir_all(&folder).unwrap();
+    let settings = VideoSettings { width: 320, height: 180, fps: 30, bit_rate: 2_000_000, real_time: false, fragment_seconds: None };
+    let Ok(mut writer) = Mp4Writer::create(&folder.join(ProjectFile::VIDEO), &settings) else { return };
+    for (t, level) in [(0.0, 0u8), (0.1, 80), (0.9, 160)] {
+        while !writer.is_ready() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        writer.append(&Pixels::Bgra(BgraFrame::packed(320, 180, vec![level; 320 * 180 * 4])), (t * 1e9) as i64).unwrap();
+    }
+    writer.finish(1_000_000_000).unwrap();
+    let mut project = RecordingProject::new(
+        ProjectSource { pixel_width: 320, pixel_height: 180, point_width: 160.0, point_height: 90.0, fps: 30, duration: 1.0, ..ProjectSource::default() },
+        Default::default(),
+        Default::default(),
+    );
+    project.edits.clips = vec![Clip { start: 0.5, end: 1.0 }];
+    let out = dir.path().join("still.mp4");
+    export(&gpu(), &project, &folder, ExportSettings::default(), &out, &|_| {}, &AtomicBool::new(false)).expect("exported");
+    let mut shown = Vec::new();
+    media::read_video(&out, &mut |_, f| shown.push(i32::from(f.pixel(160, 90)[1]))).unwrap();
+    assert_eq!(shown.len(), 15);
+    assert!((shown[0] - 80).abs() <= 4, "at 0.5 s the screen still shows the frame from 0.1 s: {shown:?}");
+    assert!((shown[11] - 80).abs() <= 4, "source 0.867 s is still the 0.1 s frame: {shown:?}");
+    assert!((shown[12] - 160).abs() <= 4, "source 0.9 s is the new frame: {shown:?}");
+}
