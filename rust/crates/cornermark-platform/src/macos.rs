@@ -79,6 +79,25 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
 }
 
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSModalResponseOK, NSSavePanel};
+    use objc2_foundation::{NSArray, NSString};
+    let mtm = MainThreadMarker::new()?;
+    let panel = NSSavePanel::savePanel(mtm);
+    panel.setNameFieldStringValue(&NSString::from_str(name));
+    panel.setCanCreateDirectories(true);
+    let types = NSArray::from_retained_slice(&[NSString::from_str("png"), NSString::from_str("jpg"), NSString::from_str("jpeg")]);
+    #[allow(deprecated)]
+    panel.setAllowedFileTypes(Some(&types));
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+    if panel.runModal() != NSModalResponseOK {
+        return None;
+    }
+    panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
+}
+
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     use objc2::AllocAnyThread;
     use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSLocale, NSString, NSTimeZone};

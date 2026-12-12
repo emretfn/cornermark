@@ -129,6 +129,12 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     os::pick_folder(prompt)
 }
 
+/// Asks where to save an image with the system's save panel, `name` filled in, PNG or JPEG
+/// (Swift's editor `NSSavePanel`). Blocks until it closes; `None` when cancelled or unavailable.
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    os::save_image_file(name)
+}
+
 /// Exchanges two paths in one step (macOS `renamex_np(RENAME_SWAP)`, as the Swift updater swaps
 /// the staged and running app): neither is ever missing, and a failure leaves both untouched. Both
 /// must exist on the same volume. Elsewhere it fails with `Unsupported`.

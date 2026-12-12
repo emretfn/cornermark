@@ -115,6 +115,51 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     picked
 }
 
+/// The shell's save dialog (`IFileSaveDialog`), PNG or JPEG, on the same COM terms as
+/// [`pick_folder`].
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    if init.is_err() {
+        let name = name.to_owned();
+        return std::thread::spawn(move || save_image_file(&name)).join().ok().flatten();
+    }
+    let picked = show_save_dialog(name, front_window());
+    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+    unsafe { CoUninitialize() };
+    picked
+}
+
+fn show_save_dialog(name: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+    use ::windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use ::windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FileSaveDialog, IFileSaveDialog, SIGDN_FILESYSPATH};
+    use ::windows::core::{HSTRING, PCWSTR};
+    let (png_name, png_spec) = (HSTRING::from("PNG"), HSTRING::from("*.png"));
+    let (jpeg_name, jpeg_spec) = (HSTRING::from("JPEG"), HSTRING::from("*.jpg;*.jpeg"));
+    let filters = [
+        COMDLG_FILTERSPEC { pszName: PCWSTR(png_name.as_ptr()), pszSpec: PCWSTR(png_spec.as_ptr()) },
+        COMDLG_FILTERSPEC { pszName: PCWSTR(jpeg_name.as_ptr()), pszSpec: PCWSTR(jpeg_spec.as_ptr()) },
+    ];
+    // SAFETY: COM is initialised on this thread (STA). The filter strings outlive the dialog
+    // call; the path string the shell allocates is freed with CoTaskMemFree.
+    unsafe {
+        let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT).ok()?;
+        dialog.SetFileTypes(&filters).ok()?;
+        let _ = dialog.SetDefaultExtension(&HSTRING::from("png"));
+        let _ = dialog.SetFileName(&HSTRING::from(name));
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let path = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let out = path.to_string().ok();
+        CoTaskMemFree(Some(path.0 as *const _));
+        out.map(std::path::PathBuf::from)
+    }
+}
+
 fn show_folder_dialog(prompt: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
     use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
     use ::windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};

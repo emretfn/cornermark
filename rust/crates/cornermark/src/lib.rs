@@ -6,6 +6,7 @@
 pub mod actions;
 pub mod capture;
 pub mod dispatch;
+pub mod editor;
 pub mod history;
 pub mod hot_keys;
 pub mod hud;
@@ -193,14 +194,16 @@ pub fn run() {
     let pin_services = pins::Services::live(capture_services.outputs.clone());
     let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
     let history_services = history::Services::live(capture_services.outputs.clone(), isolated);
+    let editor_outputs = capture_services.outputs.clone();
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
+    let editors = editor::install(&mut app, &capturer, editor_outputs);
     let text = text_recognition::TextRecognition::new(text_recognition::Services::live(), capturer.huds());
-    // Every card seam in one struct: Pin (C7) and Copy Text (C6); Annotate (E1) goes beside them.
+    // Every card seam in one struct: Annotate (E1), Pin (C7) and Copy Text (C6).
     card_services.seams = std::sync::Arc::new(quick_access::CardSeams {
+        annotate: Some(std::sync::Arc::new(editor::Annotate { editors, others: std::sync::Arc::new(quick_access::NotYet) })),
         pin: Some(std::sync::Arc::new(pins::PinSeam(pinned))),
         recognize_text: Some(std::sync::Arc::new(text_recognition::TextSeam(text.clone()))),
-        ..quick_access::CardSeams::default()
     });
     let store_for_recording = store_for_capture.clone();
     let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
