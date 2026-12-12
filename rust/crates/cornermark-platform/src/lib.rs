@@ -336,6 +336,54 @@ pub mod screen {
     pub use super::os::screen::test_window;
 }
 
+/// Text and QR codes in a picture, recognized on the device (the Text recognition boundary's
+/// system side): macOS uses Vision, as the Swift app does. Windows' recognizer comes with W5;
+/// until then, and on other systems, [`recognize`](text::recognize) answers `Unsupported`.
+///
+/// Nothing here touches the screen or asks for a permission: the picture is passed in.
+pub mod text {
+    /// Something the recognizer found.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct Found {
+        pub text: String,
+        /// `[x, y, width, height]`, 0…1 of the picture, origin at the bottom left (Vision's).
+        pub bounding_box: [f64; 4],
+    }
+
+    /// What one recognition found, in the recognizer's own order.
+    #[derive(Clone, Debug, Default, PartialEq)]
+    pub struct Recognized {
+        /// The best candidate of each line of text.
+        pub lines: Vec<Found>,
+        /// Each readable QR code's payload.
+        pub qr_codes: Vec<Found>,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum RecognizeError {
+        /// No recognizer on this system yet.
+        Unsupported,
+        /// The recognizer failed; its description.
+        Failed(String),
+    }
+
+    /// Whether this system has a recognizer ([`recognize`] does not answer `Unsupported`).
+    pub fn available() -> bool {
+        super::os::text::AVAILABLE
+    }
+
+    /// Recognizes text (accurate, with language correction and automatic language detection,
+    /// preferring Turkish and US English when the recognizer has them) and QR codes in a
+    /// `width` × `height` picture of 8-bit sRGB RGBA, straight alpha, top row first. Blocking and
+    /// slow (hundreds of milliseconds): call it off the UI thread.
+    pub fn recognize(width: u32, height: u32, rgba: &[u8]) -> Result<Recognized, RecognizeError> {
+        if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
+            return Err(RecognizeError::Failed("The picture is empty".into()));
+        }
+        super::os::text::recognize(width, height, rgba)
+    }
+}
+
 /// UTC now as `[year, month, day, hour, minute, second]` (civil-from-days), for systems whose
 /// local time is not read yet.
 #[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]

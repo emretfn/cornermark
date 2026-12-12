@@ -25,6 +25,8 @@ cornermark-record.workspace = true
 png.workspace = true
 ureq.workspace = true
 cornermark-updater.workspace = true
+# Swift counts characters as grapheme clusters (the OCR HUD, C6).
+unicode-segmentation = "1"
 
 [build-dependencies]
 # Windows only: the icon and version resource (build.rs), as Pano embeds them.

@@ -1,0 +1,35 @@
+{
+  "clipboardText": "Left side\nRight side\nBelow both",
+  "isEmpty": false,
+  "lines": [
+    {
+      "box": {
+        "height": 0.1441,
+        "width": 0.1683,
+        "x": 0.0238,
+        "y": 0.6279
+      },
+      "text": "Left side"
+    },
+    {
+      "box": {
+        "height": 0.1697,
+        "width": 0.1944,
+        "x": 0.5998,
+        "y": 0.6036
+      },
+      "text": "Right side"
+    },
+    {
+      "box": {
+        "height": 0.1551,
+        "width": 0.2184,
+        "x": 0.0238,
+        "y": 0.1648
+      },
+      "text": "Below both"
+    }
+  ],
+  "qrPayloads": [],
+  "text": "Left side\nRight side\nBelow both"
+}

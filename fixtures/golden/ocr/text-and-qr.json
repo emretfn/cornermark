@@ -1,0 +1,26 @@
+{
+  "clipboardText": "Order 4711\nHaRLT\ncornermark-ticket-9",
+  "isEmpty": false,
+  "lines": [
+    {
+      "box": {
+        "height": 0.1006,
+        "width": 0.3035,
+        "x": 0.034,
+        "y": 0.8098
+      },
+      "text": "Order 4711"
+    },
+    {
+      "box": {
+        "height": 0.3316,
+        "width": 0.0257,
+        "x": 0.3143,
+        "y": 0.0984
+      },
+      "text": "HaRLT"
+    }
+  ],
+  "qrPayloads": ["cornermark-ticket-9"],
+  "text": "Order 4711\nHaRLT"
+}

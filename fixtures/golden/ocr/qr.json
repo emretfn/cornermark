@@ -1,0 +1,7 @@
+{
+  "clipboardText": "https://example.com/cornermark?ref=qr-42",
+  "isEmpty": false,
+  "lines": [],
+  "qrPayloads": ["https://example.com/cornermark?ref=qr-42"],
+  "text": ""
+}

@@ -250,6 +250,7 @@ pub mod input;
 pub mod media;
 pub mod screen;
 pub mod stream;
+pub mod text;
 
 #[repr(C)]
 struct Tm {

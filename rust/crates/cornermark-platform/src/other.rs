@@ -212,6 +212,17 @@ pub fn pointer_pixels() -> Option<(f64, f64)> {
     None
 }
 
+pub mod text {
+    use crate::text::{RecognizeError, Recognized};
+
+    /// No recognizer on this system.
+    pub const AVAILABLE: bool = false;
+
+    pub fn recognize(_width: u32, _height: u32, _rgba: &[u8]) -> Result<Recognized, RecognizeError> {
+        Err(RecognizeError::Unsupported)
+    }
+}
+
 /// No sound on this system.
 pub mod audio {
     use std::path::Path;
