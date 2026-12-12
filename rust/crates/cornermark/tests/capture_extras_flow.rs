@@ -173,27 +173,44 @@ fn the_timer_shows_a_countdown_and_captures_the_display_as_it_is_at_zero() {
     }
     static SEEN: Mutex<Vec<i32>> = Mutex::new(Vec::new());
     SEEN.lock().unwrap().clear();
-    let events = format!(r#"[{{"t": 0.1, "open_url": "{}"}}, {{"t": 1.2, "type": "move", "x": 5, "y": 5}}]"#, link("timer?seconds=3"));
+    // The app stays open until the capture's HUD shows, however late a slow machine (CI's
+    // software renderer) opens the countdown: its ticks need the app running.
+    let events =
+        format!(r#"[{{"t": 0.1, "open_url": "{}"}}, {{"t": 1.2, "type": "move", "key": "hud", "wait_s": 30}}]"#, link("timer?seconds=3"));
     let run = run(
         "timer",
         changing_screen(),
         fast(),
         &events,
         Some(|capturer, _| {
+            // The app starts its GPU first (seconds on CI's software renderer), so this watches
+            // until the countdown has come and gone, not for a fixed time.
             let start = Instant::now();
-            while start.elapsed() < Duration::from_secs(5) {
-                if let Some(n) = capturer.countdown() {
-                    let mut seen = SEEN.lock().unwrap();
-                    if seen.last() != Some(&n) {
-                        seen.push(n);
+            let mut counted = false;
+            while start.elapsed() < Duration::from_secs(60) {
+                match capturer.countdown() {
+                    Some(n) => {
+                        counted = true;
+                        let mut seen = SEEN.lock().unwrap();
+                        if seen.last() != Some(&n) {
+                            seen.push(n);
+                        }
                     }
+                    None if counted => return,
+                    None => {}
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
         }),
     );
     run.result.as_ref().unwrap();
-    assert_eq!(*SEEN.lock().unwrap(), vec![3, 2, 1], "the countdown shows every second");
+    assert_eq!(
+        *SEEN.lock().unwrap(),
+        vec![3, 2, 1],
+        "the countdown shows every second; desktop {:?}, source {:?}",
+        run.desktop.log(),
+        run.source.calls()
+    );
     let saved = run.saved(FIRST);
     assert!(wait_for(&saved), "the capture fired at zero");
     let first = &synthetic::golden_displays()[0];
@@ -215,7 +232,12 @@ fn escape_pressed_in_another_app_cancels_the_countdown_and_gives_the_focus_back(
         Timing::default(),
         &events,
         Some(|capturer, desktop| {
-            assert!(wait_until(|| capturer.countdown().is_some()), "the countdown started");
+            // The app starts its GPU first (seconds on CI's software renderer): a generous bound.
+            let start = Instant::now();
+            while capturer.countdown().is_none() {
+                assert!(start.elapsed() < Duration::from_secs(60), "the countdown started; desktop {:?}", desktop.log());
+                std::thread::sleep(Duration::from_millis(10));
+            }
             assert!(desktop.press_escape(), "the Escape watch runs during the countdown");
         }),
     );

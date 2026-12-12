@@ -177,8 +177,10 @@ fn a_video_with_clicks_and_keystrokes_on_draws_their_marks() {
             p
         }),
     );
-    let last = frames.last().unwrap().pixel(badge.mid_x() as u32, (badge.min_y() + 3.0) as u32);
-    assert!(last[..3].iter().all(|v| *v < 70), "the shortcut's dark badge at the bottom centre: {last:?}");
+    // The badge shows for 1.6 s after the key (then fades): a slow machine (CI) may stop the take
+    // after that, so it is looked for in every frame, not only the last.
+    let at_badge: Vec<[u8; 4]> = frames.iter().map(|f| f.pixel(badge.mid_x() as u32, (badge.min_y() + 3.0) as u32)).collect();
+    assert!(at_badge.iter().any(|p| p[..3].iter().all(|v| *v < 70)), "the shortcut's dark badge at the bottom centre: {at_badge:?}");
     assert_eq!(cornermark_platform::input::watches_started(), 0, "no real tap or hook");
     std::fs::remove_dir_all(&run.dir).unwrap();
 }

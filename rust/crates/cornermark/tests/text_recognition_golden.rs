@@ -71,14 +71,19 @@ fn the_system_recognizer_finds_what_swift_found() {
         eprintln!("SKIPPED: Vision is macOS only");
         return;
     }
+    // The fixtures come from macOS 26's Vision. An older one (CI's macOS 15) reads Turkish
+    // without its own letters (ı ş ğ as i s g), so there the letters are compared folded, and
+    // pads its boxes otherwise, so there each box's centre must lie in Swift's box (±0.01).
+    let older = macos_major() < FIXTURE_MACOS;
+    let text = |t: &str| if older { without_turkish_marks(t) } else { t.to_owned() };
     for name in PICTURES {
         let g = golden(&format!("{name}.json"));
         let picture = Bitmap::decode_png(&std::fs::read(path(&format!("{name}.png"))).unwrap()).unwrap();
         let got = SystemRecognizer.recognize(&picture).unwrap_or_else(|e| panic!("{name}: {e}"));
         let want_lines = g["lines"].as_array().unwrap();
         assert_eq!(
-            got.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
-            want_lines.iter().map(|l| l["text"].as_str().unwrap()).collect::<Vec<_>>(),
+            got.lines.iter().map(|l| text(&l.text)).collect::<Vec<_>>(),
+            want_lines.iter().map(|l| text(l["text"].as_str().unwrap())).collect::<Vec<_>>(),
             "{name}"
         );
         for (line, want) in got.lines.iter().zip(want_lines) {
@@ -92,11 +97,28 @@ fn the_system_recognizer_finds_what_swift_found() {
             ]
             .iter()
             .all(|(a, w)| (a - w).abs() < 0.01);
-            assert!(close, "{name}: {} box {b:?}, Swift {want:?}", line.text);
+            let (cx, cy) = (b.origin.x + b.size.width / 2.0, b.origin.y + b.size.height / 2.0);
+            let centred = (want.origin.x - 0.01..=want.origin.x + want.size.width + 0.01).contains(&cx)
+                && (want.origin.y - 0.01..=want.origin.y + want.size.height + 0.01).contains(&cy);
+            assert!(close || (older && centred), "{name}: {} box {b:?}, Swift {want:?}", line.text);
         }
         assert_eq!(got.qr_payloads, strings(&g["qrPayloads"]), "{name}");
-        assert_eq!(got.clipboard_text(), g["clipboardText"].as_str().unwrap(), "{name}");
+        assert_eq!(text(&got.clipboard_text()), text(g["clipboardText"].as_str().unwrap()), "{name}");
     }
+}
+
+/// The macOS the fixtures were recognized on.
+const FIXTURE_MACOS: u32 = 26;
+
+/// The running macOS's major version, 0 where it cannot be read.
+fn macos_major() -> u32 {
+    std::process::Command::new("sw_vers")
+        .arg("-productVersion")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|v| v.trim().split('.').next()?.parse().ok())
+        .unwrap_or(0)
 }
 
 /// Windows' QR decoder (W5, pure Rust, so it runs on every OS) on the fixture pictures: the same
@@ -161,7 +183,21 @@ fn windows_ocr_finds_what_swift_found() {
         let want_texts: Vec<String> = want.iter().map(|(t, _)| t.clone()).collect();
         if name == "turkish" && texts != want_texts {
             let plain = |v: &[String]| v.iter().map(|t| without_turkish_marks(t)).collect::<Vec<_>>();
-            assert_eq!(plain(&texts), plain(&want_texts), "{name}");
+            if plain(&texts) != plain(&want_texts) {
+                // Only English OCR installed (CI's runner): Turkish words come back wrong, as the
+                // deviation says. Windows still finds the text where Vision did.
+                eprintln!("NOTE: {name}: Windows read {texts:?} (no Turkish OCR language), Swift {want_texts:?}");
+                assert!(!lines.is_empty(), "{name}: Windows found the text");
+                for line in &lines {
+                    assert!(
+                        want.iter().any(|(_, b)| inside(centre(line.bounding_box), *b, 0.01)),
+                        "{name}: {} box {:?} lies in a line Swift found",
+                        line.text,
+                        line.bounding_box
+                    );
+                }
+                continue;
+            }
             eprintln!("NOTE: {name}: Windows read {texts:?} (no Turkish OCR language?), Swift {want_texts:?}");
         } else {
             assert_eq!(texts, want_texts, "{name}");

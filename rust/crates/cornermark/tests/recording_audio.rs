@@ -88,7 +88,9 @@ fn run_cleaning(
     let script = dir.join("script.json");
     std::fs::write(&script, events).unwrap();
     let tree = dir.join("tree.json");
-    let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400"];
+    // On the wall clock: the recorder films and the sound plays in real seconds, so the stop
+    // click must come a real while after the start, however fast the frames are drawn.
+    let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400", "--realtime"];
     let result = app.args(args.map(String::from)).try_run().map(|_| ());
     Run { dir, recordings, huds, asked_microphone, result, phases }
 }
@@ -163,10 +165,12 @@ fn a_microphone_without_access_is_left_out_with_a_notice_and_never_asked_for() {
         r#"[{{"t": 0.1, "open_url": "{}"}},
             {{"t": 0.3, "window": "recording-controls"}},
             {{"t": 0.3, "type": "move", "key": "recording.time", "wait_s": 10}},
-            {{"t": 0.6, "key": "recording.stop", "type": "click"}},
-            {{"t": 0.8, "type": "move", "x": 10, "y": 10}}]"#,
+            {{"t": 2.0, "key": "recording.stop", "type": "click"}},
+            {{"t": 2.2, "type": "move", "x": 10, "y": 10}}]"#,
         link()
     );
+    // The stop comes well after the start: a slow machine (CI's software renderer) opens the
+    // control bar late, and the system's sound needs a moment of recording to reach the file.
     let run = run("denied", DeviceAccess::NotAsked, &events);
     run.result.as_ref().unwrap();
     let path = saved(&run).expect("the video is still recorded");

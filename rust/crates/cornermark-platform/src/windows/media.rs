@@ -17,15 +17,16 @@ use std::sync::OnceLock;
 
 use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 use windows::Win32::Media::MediaFoundation::{
-    IMF2DBuffer, IMFAttributes, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE,
-    MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE,
-    MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_PD_DURATION,
-    MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
-    MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE, MF_SOURCE_READERF_ENDOFSTREAM, MF_TRANSCODE_CONTAINERTYPE,
-    MF_VERSION, MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer, MFCreateMediaType, MFCreateMemoryBuffer,
-    MFCreateSample, MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFSTARTUP_FULL, MFStartup,
-    MFTranscodeContainerType_FMPEG4, MFVideoFormat_H264, MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
-    MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
+    CODECAPI_AVEncMPVDefaultBPictureCount, IMF2DBuffer, IMFAttributes, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSinkWriter,
+    IMFSinkWriterEx, IMFSourceReaderEx, IMFTransform, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
+    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+    MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_PD_DURATION, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
+    MF_SINK_WRITER_D3D_MANAGER, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+    MF_SOURCE_READER_MEDIASOURCE, MF_SOURCE_READERF_ENDOFSTREAM, MF_TRANSCODE_CONTAINERTYPE, MF_VERSION, MF_XVP_DISABLE_FRC,
+    MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
+    MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFSTARTUP_FULL, MFStartup, MFT_CATEGORY_VIDEO_DECODER,
+    MFT_CATEGORY_VIDEO_ENCODER, MFT_CATEGORY_VIDEO_PROCESSOR, MFTranscodeContainerType_FMPEG4, MFVideoFormat_H264, MFVideoFormat_RGB32,
+    MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{HSTRING, Interface};
@@ -48,6 +49,34 @@ pub(super) fn start() -> Result<(), MediaError> {
     // SAFETY: MFStartup once per process.
     let started = STARTED.get_or_init(|| unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }.map_err(|e| format!("MFStartup failed: {e}")));
     started.clone().map_err(MediaError::Failed)
+}
+
+/// What a transform Media Foundation put in the chain does, for the log.
+fn category_name(category: &windows::core::GUID) -> &'static str {
+    match *category {
+        c if c == MFT_CATEGORY_VIDEO_PROCESSOR => "processor",
+        c if c == MFT_CATEGORY_VIDEO_ENCODER => "encoder",
+        c if c == MFT_CATEGORY_VIDEO_DECODER => "decoder",
+        _ => "other",
+    }
+}
+
+/// Media Foundation's video processor converts frame rates by default: given pictures at uneven
+/// times it repeats and drops pictures to fill a constant rate, which puts the same picture in
+/// several frames, fills a gap the source left, and shifts every frame. A recording keeps the
+/// source's own times (as AVFoundation does), so frame rate conversion is turned off in every
+/// processor of the chain. Returns what the chain holds, for the log.
+fn keep_source_times(transforms: impl Fn(u32) -> Option<(windows::core::GUID, IMFTransform)>) -> Vec<&'static str> {
+    let mut chain = Vec::new();
+    for index in 0..16 {
+        let Some((category, transform)) = transforms(index) else { break };
+        if category == MFT_CATEGORY_VIDEO_PROCESSOR {
+            // SAFETY: a live transform's own attribute store.
+            let _ = unsafe { transform.GetAttributes().and_then(|a| a.SetUINT32(&MF_XVP_DISABLE_FRC, 1)) };
+        }
+        chain.push(category_name(&category));
+    }
+    chain
 }
 
 fn pack(hi: u32, lo: u32) -> u64 {
@@ -76,7 +105,14 @@ pub(super) unsafe fn sample_bgra(sample: &IMFSample, w: u32, h: u32, default_str
     // SAFETY: (caller) a valid RGB32 sample of `w` × `h`; buffers are read only while locked,
     // row by row within the pitch Media Foundation reports.
     unsafe {
-        let buffer = sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?;
+        // The sample's own buffer when it has one: it knows its row pitch (`IMF2DBuffer`), which
+        // for a width the decoder rounds up (1000 → 1008) is longer than a row. A contiguous copy
+        // forgets it, and reading that copy row by row shears the picture.
+        let own = if sample.GetBufferCount().is_ok_and(|n| n == 1) { sample.GetBufferByIndex(0).ok() } else { None };
+        let buffer = match own {
+            Some(b) => b,
+            None => sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?,
+        };
         if let Ok(two_d) = buffer.cast::<IMF2DBuffer>() {
             let (mut scan0, mut pitch): (*mut u8, i32) = (std::ptr::null_mut(), 0);
             two_d.Lock2D(&mut scan0, &mut pitch).map_err(|e| failed("Lock2D", e))?;
@@ -91,8 +127,15 @@ pub(super) unsafe fn sample_bgra(sample: &IMFSample, w: u32, h: u32, default_str
                 let _ = buffer.Unlock();
                 return Err(MediaError::Failed("The picture is smaller than its size".into()));
             }
-            let stride = default_stride.unwrap_or(row as i32);
-            let base = if stride < 0 { data.add((h as usize - 1) * row) } else { data };
+            // The stride the type gives, else what the buffer holds per row (rows may be padded).
+            let stored = (length as usize).is_multiple_of(h as usize).then(|| length as usize / h as usize).filter(|r| *r >= row);
+            let stride = match (default_stride, stored) {
+                (Some(d), Some(r)) if r > d.unsigned_abs() as usize => d.signum() * r as i32,
+                (Some(d), _) => d,
+                (None, Some(r)) => r as i32,
+                (None, None) => row as i32,
+            };
+            let base = if stride < 0 { data.add((h as usize - 1) * stride.unsigned_abs() as usize) } else { data };
             for y in 0..h as isize {
                 std::ptr::copy_nonoverlapping(base.offset(y * stride as isize), out.as_mut_ptr().add(y as usize * row), row);
             }
@@ -169,7 +212,21 @@ unsafe fn open(path: &Path, s: &VideoSettings, setup: Setup) -> Result<Sink, Med
         let input = video_type(&MFVideoFormat_RGB32, s).map_err(|e| failed("input type", e))?;
         // A positive stride: rows top first.
         input.SetUINT32(&MF_MT_DEFAULT_STRIDE, s.width * 4).map_err(|e| failed("stride", e))?;
-        writer.SetInputMediaType(stream, &input, None).map_err(|e| failed("SetInputMediaType", e))?;
+        // No B-frames: every frame is shown when it is decoded, as on macOS (`VideoSettings`).
+        let mut encoding: Option<IMFAttributes> = None;
+        MFCreateAttributes(&mut encoding, 1).map_err(|e| failed("MFCreateAttributes", e))?;
+        let encoding = encoding.ok_or(MediaError::Unsupported)?;
+        encoding.SetUINT32(&CODECAPI_AVEncMPVDefaultBPictureCount, 0).map_err(|e| failed("encoding", e))?;
+        writer.SetInputMediaType(stream, &input, &encoding).map_err(|e| failed("SetInputMediaType", e))?;
+        if let Ok(ex) = writer.cast::<IMFSinkWriterEx>() {
+            let chain = keep_source_times(|i| {
+                let (mut category, mut transform) = (windows::core::GUID::zeroed(), None);
+                // Valid out pointers; an index past the chain fails.
+                ex.GetTransformForStream(stream, i, Some(&mut category), &mut transform).ok()?;
+                transform.map(|t| (category, t))
+            });
+            eprintln!("cornermark: video writer chain {}", chain.join(" > "));
+        }
         writer.BeginWriting().map_err(|e| failed("BeginWriting", e))?;
         Ok(Sink { writer, stream, setup, _manager: manager })
     }
@@ -251,8 +308,14 @@ impl Writer {
             };
             let sample = MFCreateSample().map_err(|e| failed("MFCreateSample", e))?;
             sample.AddBuffer(&buffer).map_err(|e| failed("AddBuffer", e))?;
-            sample.SetSampleTime(time_ns / 100).map_err(|e| failed("SetSampleTime", e))?;
-            sample.SetSampleDuration(10_000_000 / i64::from(fps)).map_err(|e| failed("SetSampleDuration", e))?;
+            // To the nearest 100 ns, not down: the MP4 sink turns these into its own time scale
+            // (30000 for 30 fps), and times cut down lose a unit there, so a one-second film of
+            // 30 frames would last 0.99997 s.
+            sample.SetSampleTime((time_ns + 50).div_euclid(100)).map_err(|e| failed("SetSampleTime", e))?;
+            // Rounded up for the same reason: the sink cuts the last frame's length down in its time
+            // scale (333333 → 999 of 30000), which shortens the file by a unit.
+            let fps = i64::from(fps).max(1);
+            sample.SetSampleDuration((10_000_000 + fps - 1) / fps).map_err(|e| failed("SetSampleDuration", e))?;
             writer.WriteSample(stream, &sample).map_err(|e| failed("WriteSample", e))?;
         }
         Ok(())
@@ -379,6 +442,14 @@ pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFra
         wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).map_err(|e| failed("type", e))?;
         wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).map_err(|e| failed("type", e))?;
         reader.SetCurrentMediaType(stream, None, &wanted).map_err(|e| failed("SetCurrentMediaType", e))?;
+        if let Ok(ex) = reader.cast::<IMFSourceReaderEx>() {
+            keep_source_times(|i| {
+                let (mut category, mut transform) = (windows::core::GUID::zeroed(), None);
+                // Valid out pointers; an index past the chain fails.
+                ex.GetTransformForStream(stream, i, Some(&mut category), &mut transform).ok()?;
+                transform.map(|t| (category, t))
+            });
+        }
         let current = reader.GetCurrentMediaType(stream).map_err(|e| failed("GetCurrentMediaType", e))?;
         let size = current.GetUINT64(&MF_MT_FRAME_SIZE).map_err(|e| failed("frame size", e))?;
         let (w, h) = ((size >> 32) as u32, size as u32);

@@ -21,7 +21,12 @@ if ($Release) {
 
 cargo build --locked --release -p cornermark --target $Target
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
-$bin = "target/$Target/release/cornermark.exe"
+# An absolute Windows path: makensis reads it whatever its own working folder is.
+$bin = Join-Path (Get-Location).Path "target\$Target\release\cornermark.exe"
+if (-not (Test-Path $bin)) {
+    Get-ChildItem "target\$Target\release" -ErrorAction SilentlyContinue | Out-Host
+    throw "no $bin after the build"
+}
 
 $makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
 if (-not $makensis) { $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
