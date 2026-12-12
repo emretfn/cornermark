@@ -27,9 +27,11 @@ done
 if [ "$RELEASE" -eq 1 ]; then
     export CORNERMARK_RELEASE=1
     APP_NAME="Cornermark"; BUNDLE_ID="local.emretufan.cornermark"; URL_SCHEME="cornermark"
+    ICON_ARGS=()
 else
     unset CORNERMARK_RELEASE
     APP_NAME="Cornermark Dev"; BUNDLE_ID="local.emretufan.cornermark.dev"; URL_SCHEME="cornermark-dev"
+    ICON_ARGS=(--dev)
 fi
 VERSION="$(tr -d '[:space:]' < "$REPO/version.txt")"
 BUILD_NUMBER="$(date +%Y%m%d%H%M)"
@@ -54,6 +56,14 @@ echo "==> assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Cornermark"
+# The app icon (Info.plist's CFBundleIconFile), drawn by the same script as the Swift build's.
+ICON_CACHE="$RUST/target/bundle/cache/$APP_NAME.icns"
+if [ ! -f "$ICON_CACHE" ] || [ "$REPO/scripts/make-icon.swift" -nt "$ICON_CACHE" ]; then
+    echo "==> drawing the app icon"
+    mkdir -p "$(dirname "$ICON_CACHE")"
+    swift "$REPO/scripts/make-icon.swift" "$ICON_CACHE" ${ICON_ARGS[@]+"${ICON_ARGS[@]}"}
+fi
+cp "$ICON_CACHE" "$APP/Contents/Resources/Cornermark.icns"
 sed -e "s/__APP_NAME__/${APP_NAME}/g" -e "s/__URL_SCHEME__/${URL_SCHEME}/g" -e "s/__BUNDLE_ID__/${BUNDLE_ID}/g" \
     -e "s/__VERSION__/${VERSION}/g" -e "s/__BUILD__/${BUILD_NUMBER}/g" \
     "$REPO/Resources/Info.plist" > "$APP/Contents/Info.plist"
