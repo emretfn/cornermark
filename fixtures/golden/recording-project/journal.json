@@ -1,0 +1,86 @@
+{
+  "files": [
+    {
+      "name": "6F9619FF-8B86-D011-B42D-00C04FC964FF.json",
+      "text": "{\"format\":\"project\",\"id\":\"6F9619FF-8B86-D011-B42D-00C04FC964FF\",\"kind\":\"area\",\"location\":\"file:\\/\\/\\/Users\\/me\\/Desktop\\/Cornermark%20Recording%202026-12-12%20at%2014.30.15.cornermarkvideo\\/\",\"pointHeight\":360.5,\"pointWidth\":640}"
+    },
+    {
+      "name": "00000000-0000-0000-0000-000000000001.json",
+      "text": "{\"format\":\"video\",\"id\":\"00000000-0000-0000-0000-000000000001\",\"kind\":\"window\",\"location\":\"file:///tmp/%C3%BC%20%231/a.mp4\",\"pointHeight\":201,\"pointWidth\":333}"
+    },
+    {
+      "name": "bad-format.json",
+      "text": "{\"format\":\"movie\",\"id\":\"00000000-0000-0000-0000-000000000003\",\"kind\":\"area\",\"location\":\"file:///tmp/a.mp4\",\"pointHeight\":1,\"pointWidth\":1}"
+    },
+    {
+      "name": "missing-id.json",
+      "text": "{\"format\":\"gif\",\"kind\":\"area\",\"location\":\"file:///tmp/a.gif\",\"pointHeight\":1,\"pointWidth\":1}"
+    },
+    {
+      "name": "not-json.json",
+      "text": "{"
+    },
+    {
+      "name": "other.txt",
+      "text": "{\"format\":\"gif\",\"id\":\"00000000-0000-0000-0000-000000000004\",\"kind\":\"area\",\"location\":\"file:///tmp/a.gif\",\"pointHeight\":1,\"pointWidth\":1}"
+    }
+  ],
+  "read": [
+    {
+      "format": "video",
+      "id": "00000000-0000-0000-0000-000000000001",
+      "isDirectory": false,
+      "kind": "window",
+      "path": "/tmp/ü #1/a.mp4",
+      "pointHeight": 201.0,
+      "pointWidth": 333.0
+    },
+    {
+      "format": "project",
+      "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+      "isDirectory": true,
+      "kind": "area",
+      "path": "/Users/me/Desktop/Cornermark Recording 2026-12-12 at 14.30.15.cornermarkvideo",
+      "pointHeight": 360.5,
+      "pointWidth": 640.0
+    }
+  ],
+  "written": [
+    {
+      "entry": {
+        "format": "project",
+        "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+        "kind": "area",
+        "location": "file:///Users/me/Desktop/Cornermark%20Recording%202026-12-12%20at%2014.30.15.cornermarkvideo/",
+        "pointHeight": 360.5,
+        "pointWidth": 640.0
+      },
+      "isDirectory": true,
+      "path": "/Users/me/Desktop/Cornermark Recording 2026-12-12 at 14.30.15.cornermarkvideo"
+    },
+    {
+      "entry": {
+        "format": "video",
+        "id": "00000000-0000-0000-0000-000000000001",
+        "kind": "window",
+        "location": "file:///tmp/u%CC%88%20%231/Cornermark%20Recording%202026-12-12%20at%2014.30.15.mp4",
+        "pointHeight": 201.0,
+        "pointWidth": 333.0
+      },
+      "isDirectory": false,
+      "path": "/tmp/ü #1/Cornermark Recording 2026-12-12 at 14.30.15.mp4"
+    },
+    {
+      "entry": {
+        "format": "gif",
+        "id": "00000000-0000-0000-0000-000000000002",
+        "kind": "fullscreen",
+        "location": "file:///tmp/Cornermark%20Recording%202026-12-12%20at%2014.30.15.gif",
+        "pointHeight": 982.0,
+        "pointWidth": 1512.0
+      },
+      "isDirectory": false,
+      "path": "/tmp/Cornermark Recording 2026-12-12 at 14.30.15.gif"
+    }
+  ]
+}

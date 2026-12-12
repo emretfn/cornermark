@@ -111,7 +111,8 @@ Artırılmış kontrastta `textSecondary` n12'ye, `border` n8'e, `borderSubtle` 
 
 ## Tipografi
 
-Sistem fontu kullanılır: SF Pro boyuta göre optik kesim ve harf aralığını kendisi ayarlar, bu yüzden elle izleme yoktur. Büyük harfli başlık da yoktur, çünkü Türkçe i/İ dönüşümünü bozar ve doğal yazım daha sakindir.
+Metin her platformda aynı fonttur: Inter (400, 500, 600). Okuma değerleri (`readout`, `readoutLarge`) IBM Plex Mono kullanır. İkisi de uygulamayla gelir, sistemin fontu (SF Pro, SF Mono, Segoe UI) yüklenmez, böylece macOS ve Windows aynı görünür. Inter'in kapsamadığı yazılar (Arapça, İbranice, Farsça, Çince, Japonca, Korece, Tayca, Devanagari ve diğerleri) o yazının sistem fontuna düşer. Elle izleme yoktur.
+<!-- 2026-12-11: "Font da ortak olsun ya inter olur ikisi içinde" --> Büyük harfli başlık da yoktur, çünkü Türkçe i/İ dönüşümünü bozar ve doğal yazım daha sakindir.
 
 | Token | Boyut / satır | Ağırlık | Görev |
 | --- | --- | --- | --- |
@@ -122,9 +123,9 @@ Sistem fontu kullanılır: SF Pro boyuta göre optik kesim ve harf aralığını
 | `label` | 12 / 16 | medium | Kontrol etiketi |
 | `caption` | 11 / 14 | regular | Yardımcı metin |
 | `captionStrong` | 11 / 14 | semibold | Küçük grup başlığı |
-| `readout` | 11 / 14 | medium, SF Mono | Boyut, koordinat, yakınlaştırma |
-| `readoutLarge` | 20 / 26 | semibold, SF Mono | Kaydırmalı yakalamada yükseklik |
-| `numeral` | 96 / 96 | semibold, rounded | Geri sayım |
+| `readout` | 11 / 14 | medium, IBM Plex Mono | Boyut, koordinat, yakınlaştırma |
+| `readoutLarge` | 20 / 26 | semibold, IBM Plex Mono | Kaydırmalı yakalamada yükseklik |
+| `numeral` | 96 / 96 | semibold | Geri sayım |
 
 ## Boşluk ve boyut
 
@@ -136,7 +137,7 @@ Dört tabanlı ölçek, sıkı araç çubukları için 2 ve 6 eklenmiştir: `Spa
 | `Size.control` | 28 | Standart kontrol, araç düğmesi |
 | `Size.controlLarge` | 36 | Yakalama araç çubuğu düğmesi |
 | `Size.controlXLarge` | 44 | Büyük Hızlı Erişim kartının düğmeleri |
-| `Size.iconSmall`, `icon`, `iconLarge`, `iconXLarge` | 12, 14, 16, 20 | SF Symbol nokta boyutu |
+| `Size.iconSmall`, `icon`, `iconLarge`, `iconXLarge` | 12, 14, 16, 20 | İkon nokta boyutu |
 
 ## Köşe
 
@@ -175,6 +176,24 @@ Gölge derinlik içindir, kenarlık yapı içindir. Her seviye bir gölge çifti
 
 Sürüklemeyle devam eden hareket yay kullanır: sönüm 1.0, tepki 0.3. Fırlatma varsa sönüm 0.8. `Motion.isReduced` doğruysa konum ve ölçek hareketi yerine yalnızca opaklık kullanılır.
 
+## İkonlar
+
+Arayüzün ikonları kendi çizdiğimiz settir ve macOS'ta da Windows'ta da aynıdır. Her ikon Swift sürümünün çizdiği SF Symbol'ün yerini alır, aynı anlamı taşır ve onun adıyla çağrılır (`chevron.down`, `mic.slash.fill`), böylece ekranlar adlarını değiştirmeden taşınır. Uygulama simgesi ve menü çubuğu/tepsi simgesi bu setin dışındadır, oldukları gibi kalır.
+<!-- 2026-12-11: "Panodaki gibi bir kural yazsak ve kendi iconlarımızı çizsek? Panonun iconları çok hoşuma gidiyordu" -->
+
+- **Yakalama:** vizör, alan, pencere, ekran, kaydırmalı yakalama, zamanlayıcı, metin tanıma, QR, fotoğraf, film şeridi.
+- **Kayıt ve kamera:** kayıt noktası, durdurma, video, kamera, web kamerası, el feneri, izin kalkanı.
+- **Ses ve girdi:** mikrofon, hoparlör, klavye, imleç ve tıklama; kapalı biçimleri eğik çizgiyle.
+- **Editör araçları:** ok, çizgi, şekiller, metin, adım, kalem, vurgulayıcı, kırpma, damlalık, palet, döndürme, çevirme, yakınlaştırma.
+- **Eylemler ve gezinme:** geri al, yinele, kopyala, kaydet, paylaş, klasör, çöp, iğne, kilit, göz, ayarlar, oklar ve köşeli oklar.
+- **Durum:** onay, çarpı, bilgi, soru, uyarı üçgeni, sekizgen, yasak dairesi.
+- **Oynatma:** oynat, duraklat, başa ve sona git.
+- **Tuşlar:** kısayol etiketlerinin tuş simgeleri: ⌘ ⌥ ⌃ ⇧, ↩ ⏎ ⎋ ⌫ ⌦ ⇥, dört ok, ↖ ↘ ⇞ ⇟ ve ␣. Kısayol yazan her yer (menü paneli, `KeyCaps`) bunları fonttan değil bu ikonlardan çizer; fontlar bu simgeleri ya hiç taşımaz ya da sıkışık çizer.
+
+`.fill` adlı biçimler dolu çizilir, ama aynı silueti taşır. Okuma yönünü gösteren ikonlar ancak ekran isterse `glyph::directional` ile sağdan sola döner, Swift'teki `Glyph.directional` gibi; bileşenler ikonu kendiliğinden çevirmez. Onay kutusunun işareti bir ikon değil, kontrolün kendi çizgisidir (2 pt).
+
+Hepsi 16'lık grid üzerinde, 1.25 pt çizgiyle çizilir ve `currentColor` kullanır.
+
 ## Bileşenler
 
 Web tarafındaki karşılıklar: token CSS değişkeni, bileşen `NSView` veya `NSButton` alt sınıfı, props `init` parametresi, Storybook ise `swift run HarnessDesign` çıktısıdır. Bileşenler `Sources/CornermarkDesign/Components` içindedir ve yalnızca token kullanır.
@@ -194,7 +213,7 @@ Web tarafındaki karşılıklar: token CSS değişkeni, bileşen `NSView` veya `
 | `PositionGrid` | Dokuz hücreli konum seçici; her hücre bir radyo düğmesi, seçili hücre `Segments` seçim renklerini taşır | Video editöründe kamera ve tuş rozeti konumu |
 | `Separator` | `horizontal`, `vertical` | Gruplar arası çizgi |
 | `Badge` | `neutral`, `accent`, `danger`, `warning`, `success`; ikon ve metin birlikte | Durum bildirimi |
-| `KeyCaps` | Her tuş birleşimi için bir kapak: `bgControl` zemin, `border` kenar, `Radius.xs`, `label` font (sistem fontu tuş simgelerini kendi boyunda çizer), `textPrimary`; yalnızca okunur | Ayarlar'daki video editörü kısayol listesi |
+| `KeyCaps` | Her tuş birleşimi için bir kapak: `bgControl` zemin, `border` kenar, `Radius.xs`, `label` font, `textPrimary`; tuş simgeleri (⌘ ⌥ ⌃ ⇧ ↩ ⏎ ⎋ ⌫ ⌦ ⇥, oklar, ↖ ↘ ⇞ ⇟ ␣) fonttan değil ikon setinin `key.*` ikonlarından çizilir (`key_label`); yalnızca okunur | Ayarlar'daki video editörü kısayol listesi |
 | `Label` | `DS.Text` stili ve renk rolü | Her metin |
 
 Yüzen pencereler (Hızlı Erişim kartı gibi) saydam pencere, `Surface(.panel)` ve sistemin pencere gölgesini kullanır. Gölge için kenar payı açılmaz, çünkü pay kartın çevresindeki tıklamaları yutar. Elle çizilen `Elevation`, yakalama katmanı gibi tek pencerede çizilen yüzeyler içindir.

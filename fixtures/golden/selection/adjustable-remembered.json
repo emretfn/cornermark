@@ -1,0 +1,143 @@
+{
+  "config": {
+    "aspect": {
+      "case": "free"
+    },
+    "displays": [
+      {
+        "frame": {
+          "height": 400.0,
+          "width": 600.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        "id": 1,
+        "scale": 1.0
+      },
+      {
+        "frame": {
+          "height": 300.0,
+          "width": 400.0,
+          "x": 600.0,
+          "y": 0.0
+        },
+        "id": 2,
+        "scale": 2.0
+      }
+    ],
+    "flow": {
+      "case": "adjustable"
+    },
+    "intent": {
+      "case": "area"
+    },
+    "remembered": {
+      "height": 100.0,
+      "width": 100.0,
+      "x": 550.0,
+      "y": 50.0
+    },
+    "timerSeconds": 3,
+    "windows": [
+      {
+        "appName": "Terminal",
+        "frame": {
+          "height": 200.0,
+          "width": 300.0,
+          "x": 200.0,
+          "y": 120.0
+        },
+        "id": 12,
+        "title": "Terminal"
+      },
+      {
+        "appName": "Notes",
+        "frame": {
+          "height": 200.0,
+          "width": 260.0,
+          "x": 40.0,
+          "y": 60.0
+        },
+        "id": 11,
+        "title": "Notes"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "cursor": {
+        "x": 10.0,
+        "y": 10.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "begin",
+        "cursor": {
+          "x": 10.0,
+          "y": 10.0
+        }
+      },
+      "liveRect": {
+        "height": 100.0,
+        "width": 100.0,
+        "x": 550.0,
+        "y": 50.0
+      },
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "adjusting",
+        "value0": {
+          "rect": {
+            "height": 100.0,
+            "width": 100.0,
+            "x": 550.0,
+            "y": 50.0
+          }
+        },
+        "value1": null
+      }
+    },
+    {
+      "cursor": {
+        "x": 10.0,
+        "y": 10.0
+      },
+      "cursorDisplay": 1,
+      "input": {
+        "case": "keyDown",
+        "value0": {
+          "case": "confirm"
+        },
+        "value1": {
+          "rawValue": 0
+        }
+      },
+      "liveRect": null,
+      "recordingMode": {
+        "case": "area"
+      },
+      "state": {
+        "case": "finished",
+        "value": {
+          "case": "capture",
+          "value0": {
+            "case": "area",
+            "value": {
+              "rect": {
+                "height": 100.0,
+                "width": 100.0,
+                "x": 550.0,
+                "y": 50.0
+              }
+            }
+          },
+          "value1": {
+            "case": "area"
+          }
+        }
+      }
+    }
+  ]
+}

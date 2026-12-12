@@ -1,0 +1,31 @@
+{
+  "frames": ["manual-sticky-header/frame-0.png", "manual-sticky-header/frame-1.png", "manual-sticky-header/frame-2.png", "manual-sticky-header/frame-3.png"],
+  "image": "manual-sticky-header.png",
+  "lineCount": 560,
+  "lineCountAfterEachFrame": [260, 360, 460, 560],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": 0,
+    "stickyStart": 40
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    }
+  ]
+}

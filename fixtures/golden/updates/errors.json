@@ -1,0 +1,87 @@
+[
+  {
+    "downloading": "Downloading Cornermark 0.7.0",
+    "installTitle": "Cornermark could not install the update",
+    "language": "en",
+    "messages": {
+      "badResponse": "GitHub sent an answer Cornermark could not read.",
+      "bundleMissing": "The download does not contain Cornermark.app.",
+      "cannotReplace": "Cornermark cannot replace itself at /Applications/Cornermark.app. Move it to the Applications folder, or install the update by hand.",
+      "network": "Cornermark could not reach GitHub. offline",
+      "noDownload": "This release has no download yet.",
+      "process": "Unpacking the download failed. hdiutil failed.",
+      "relaunchFailed": "The update is installed, but Cornermark could not reopen itself. Open it again from Applications.",
+      "selfNotReleaseSigned": "This copy of Cornermark was not signed by a release, so it cannot check that an update is genuine.",
+      "signatureMismatch": "The downloaded app is not signed by the same certificate as this one, so it was not installed.",
+      "versionMismatch": "The downloaded app is not the newer version the release announced, so it was not installed."
+    }
+  },
+  {
+    "downloading": "Cornermark 0.7.0 wird geladen",
+    "installTitle": "Cornermark konnte das Update nicht installieren",
+    "language": "de",
+    "messages": {
+      "badResponse": "GitHub hat eine Antwort gesendet, die Cornermark nicht lesen konnte.",
+      "bundleMissing": "Der Download enthält Cornermark.app nicht.",
+      "cannotReplace": "Cornermark kann sich unter /Applications/Cornermark.app nicht ersetzen. Bewege es in den Ordner „Programme“ oder installiere das Update manuell.",
+      "network": "Cornermark konnte GitHub nicht erreichen. offline",
+      "noDownload": "Für diese Version gibt es noch keinen Download.",
+      "process": "Entpacken des Downloads fehlgeschlagen. hdiutil failed.",
+      "relaunchFailed": "Das Update ist installiert, aber Cornermark konnte sich nicht erneut öffnen. Öffne es erneut aus dem Ordner „Programme“.",
+      "selfNotReleaseSigned": "Diese Kopie von Cornermark wurde nicht von einer Veröffentlichung signiert und kann daher nicht prüfen, ob ein Update echt ist.",
+      "signatureMismatch": "Die geladene App ist nicht mit demselben Zertifikat signiert wie diese und wurde daher nicht installiert.",
+      "versionMismatch": "Die geladene App ist nicht die neuere Version, die die Veröffentlichung angekündigt hat, und wurde daher nicht installiert."
+    }
+  },
+  {
+    "downloading": "Cornermark 0.7.0 indiriliyor",
+    "installTitle": "Cornermark güncellemeyi yükleyemedi",
+    "language": "tr",
+    "messages": {
+      "badResponse": "GitHub, Cornermark'ın okuyamadığı bir yanıt gönderdi.",
+      "bundleMissing": "İndirilen dosyada Cornermark.app yok.",
+      "cannotReplace": "Cornermark şu konumda kendini değiştiremiyor: /Applications/Cornermark.app. Uygulamayı Uygulamalar klasörüne taşıyın veya güncellemeyi elle yükleyin.",
+      "network": "Cornermark GitHub'a ulaşamadı. offline",
+      "noDownload": "Bu sürüm henüz indirilemiyor.",
+      "process": "İndirilen dosya açılamadı. hdiutil failed.",
+      "relaunchFailed": "Güncelleme yüklendi ancak Cornermark kendini yeniden açamadı. Uygulamayı Uygulamalar klasöründen yeniden açın.",
+      "selfNotReleaseSigned": "Cornermark'ın bu kopyası bir sürüm tarafından imzalanmadığı için güncellemelerin orijinal olup olmadığını denetleyemez.",
+      "signatureMismatch": "İndirilen uygulama bu uygulamayla aynı sertifikayla imzalanmadığı için yüklenmedi.",
+      "versionMismatch": "İndirilen uygulama, sürüm duyurusundaki yeni sürüm olmadığı için yüklenmedi."
+    }
+  },
+  {
+    "downloading": "جارٍ تنزيل Cornermark 0.7.0",
+    "installTitle": "تعذر على Cornermark تثبيت التحديث",
+    "language": "ar",
+    "messages": {
+      "badResponse": "أرسل GitHub ردًا لم يتمكن Cornermark من قراءته.",
+      "bundleMissing": "لا يحتوي التنزيل على Cornermark.app.",
+      "cannotReplace": "يتعذر على Cornermark استبدال نفسه في /Applications/Cornermark.app. انقله إلى مجلد التطبيقات، أو ثبّت التحديث يدويًا.",
+      "network": "تعذر على Cornermark الوصول إلى GitHub. offline",
+      "noDownload": "لا يتوفر تنزيل لهذا الإصدار بعد.",
+      "process": "فشل فك ضغط التنزيل. hdiutil failed.",
+      "relaunchFailed": "تم تثبيت التحديث، لكن تعذر على Cornermark إعادة فتح نفسه. افتحه مرة أخرى من مجلد التطبيقات.",
+      "selfNotReleaseSigned": "لم تُوقَّع هذه النسخة من Cornermark كإصدار رسمي، لذا لا يمكنها التحقق من أن التحديث أصلي.",
+      "signatureMismatch": "التطبيق الذي تم تنزيله غير موقّع بنفس شهادة هذا التطبيق، لذا لم يُثبَّت.",
+      "versionMismatch": "التطبيق الذي تم تنزيله ليس الإصدار الأحدث الذي أعلن عنه الإصدار، لذا لم يُثبَّت."
+    }
+  },
+  {
+    "downloading": "Cornermark 0.7.0をダウンロード中",
+    "installTitle": "Cornermarkはアップデートをインストールできませんでした",
+    "language": "ja",
+    "messages": {
+      "badResponse": "GitHubからCornermarkが読み取れない応答が返されました。",
+      "bundleMissing": "ダウンロードにCornermark.appが含まれていません。",
+      "cannotReplace": "Cornermarkは/Applications/Cornermark.appにある自身を置き換えられません。アプリケーションフォルダに移動するか、アップデートを手動でインストールしてください。",
+      "network": "CornermarkはGitHubに接続できませんでした。offline",
+      "noDownload": "このリリースにはまだダウンロードがありません。",
+      "process": "ダウンロードの展開に失敗しました。hdiutil failed.",
+      "relaunchFailed": "アップデートはインストールされましたが、Cornermarkを開き直せませんでした。アプリケーションフォルダから開き直してください。",
+      "selfNotReleaseSigned": "このCornermarkはリリース版として署名されていないため、アップデートが本物かどうかを確認できません。",
+      "signatureMismatch": "ダウンロードしたアプリはこのアプリと同じ証明書で署名されていないため、インストールされませんでした。",
+      "versionMismatch": "ダウンロードしたアプリはリリースで告知された新しいバージョンではないため、インストールされませんでした。"
+    }
+  }
+]

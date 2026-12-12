@@ -1,0 +1,112 @@
+{
+  "edits" : {
+    "audio" : {
+      "microphone" : {
+        "isOn" : true,
+        "level" : 1
+      },
+      "systemAudio" : {
+        "isOn" : true,
+        "level" : 1
+      },
+      "voiceCleanup" : {
+        "isOn" : false,
+        "levelingOn" : true,
+        "lowCutFrequency" : 80,
+        "lowCutOn" : true,
+        "noiseGateOn" : true,
+        "noiseGateThreshold" : -50,
+        "noiseRemovalOn" : true,
+        "noiseRemovalStrength" : 1
+      }
+    },
+    "background" : {
+      "aspect" : {
+        "auto" : {
+
+        }
+      },
+      "cornerRadius" : 12,
+      "fill" : {
+        "none" : {
+
+        }
+      },
+      "padding" : 64,
+      "shadow" : 50
+    },
+    "camera" : {
+      "fullScreen" : [
+
+      ],
+      "isMirrored" : true,
+      "isVisible" : true,
+      "position" : "bottomLeft",
+      "shape" : "circle",
+      "size" : "medium"
+    },
+    "clicks" : {
+      "animates" : true,
+      "color" : "lemon",
+      "isVisible" : false,
+      "size" : "medium",
+      "style" : "outline"
+    },
+    "clips" : [
+      {
+        "end" : 1,
+        "start" : 0
+      }
+    ],
+    "cursor" : {
+      "hidesWhenIdle" : false,
+      "hidesWhenTyping" : false,
+      "isVisible" : true,
+      "motion" : "natural",
+      "pressesOnClick" : false,
+      "scale" : 1,
+      "style" : "white"
+    },
+    "keystrokes" : {
+      "isVisible" : false,
+      "keys" : "shortcuts",
+      "position" : "bottomCenter",
+      "size" : "medium",
+      "theme" : "dark"
+    },
+    "motionBlur" : {
+      "scope" : "zoomsAndCursor",
+      "shutterAngle" : 180
+    },
+    "zoomAnimation" : {
+      "deadZone" : 0.5,
+      "driftRate" : 7,
+      "duration" : 0.78
+    },
+    "zooms" : [
+
+    ]
+  },
+  "events" : {
+    "clicks" : [
+
+    ],
+    "keys" : [
+
+    ],
+    "pointer" : [
+
+    ]
+  },
+  "source" : {
+    "duration" : 1,
+    "fps" : 30,
+    "origin" : "recording",
+    "pixelHeight" : 48,
+    "pixelWidth" : 64,
+    "pointHeight" : 24,
+    "pointWidth" : 32,
+    "video" : "screen.mp4"
+  },
+  "version" : 1
+}

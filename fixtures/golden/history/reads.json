@@ -1,0 +1,73 @@
+[
+  {
+    "ids": ["00000000-0000-4000-8000-000000000001"],
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":818778615.5,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000001\",\"kind\":\"area\",\"pixelSize\":[10,20],\"pointScale\":2}]}",
+    "name": "minimal",
+    "paths": [""]
+  },
+  {
+    "ids": [],
+    "input": "{\"version\":1,\"records\":[]}",
+    "name": "empty",
+    "paths": []
+  },
+  {
+    "ids": ["00000000-0000-4000-8000-000000000002"],
+    "input": "{\"version\":7,\"extra\":true,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000002\",\"kind\":\"timed\",\"pixelSize\":[1.5,2],\"pointScale\":1,\"note\":\"x\"}]}",
+    "name": "unknownKeys",
+    "paths": [""]
+  },
+  {
+    "ids": ["ABCDEF00-0000-4000-8000-000000000002"],
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"abcdef00-0000-4000-8000-000000000002\",\"kind\":\"area\",\"pixelSize\":[1,2],\"pointScale\":1}]}",
+    "name": "lowercaseId",
+    "paths": [""]
+  },
+  {
+    "ids": ["00000000-0000-4000-8000-000000000003"],
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000003\",\"kind\":\"window\",\"pixelSize\":[1,2],\"pointScale\":1,\"video\":{\"duration\":2.5,\"format\":\"gif\",\"location\":\"file:\\/\\/\\/tmp\\/a%20b.gif\"}}]}",
+    "name": "video",
+    "paths": ["/tmp/a b.gif"]
+  },
+  {
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"kind\":\"area\",\"pixelSize\":[1,2]}]}",
+    "name": "noPointScale",
+    "refused": true
+  },
+  {
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000005\",\"kind\":\"ocr\",\"pixelSize\":[1,2],\"pointScale\":1}]}",
+    "name": "unknownKind",
+    "refused": true
+  },
+  {
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000006\",\"kind\":\"area\",\"pixelSize\":[1,2],\"pointScale\":1,\"video\":{\"duration\":1,\"format\":\"webm\",\"location\":\"file:\\/\\/\\/a.webm\"}}]}",
+    "name": "unknownFormat",
+    "refused": true
+  },
+  {
+    "input": "{\"records\":[]}",
+    "name": "noVersion",
+    "refused": true
+  },
+  {
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"nope\",\"kind\":\"area\",\"pixelSize\":[1,2],\"pointScale\":1}]}",
+    "name": "badId",
+    "refused": true
+  },
+  {
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":\"2026-12-12\",\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000007\",\"kind\":\"area\",\"pixelSize\":[1,2],\"pointScale\":1}]}",
+    "name": "dateString",
+    "refused": true
+  },
+  {
+    "ids": ["00000000-0000-4000-8000-000000000008"],
+    "input": "{\"version\":1,\"records\":[{\"createdAt\":0,\"directoryName\":\"d\",\"id\":\"00000000-0000-4000-8000-000000000008\",\"kind\":\"area\",\"pixelSize\":[1,2],\"pointScale\":1,\"video\":null}]}",
+    "name": "nullVideo",
+    "paths": [""]
+  },
+  {
+    "input": "index",
+    "name": "notJSON",
+    "refused": true
+  }
+]

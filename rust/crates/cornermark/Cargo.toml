@@ -1,0 +1,41 @@
+[package]
+name = "cornermark"
+description = "Cornermark: screenshots and screen recordings from the menu bar or tray."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cornermark"
+path = "src/main.rs"
+
+[dependencies]
+rune.workspace = true
+cornermark-platform.workspace = true
+cornermark-l10n.workspace = true
+cornermark-core.workspace = true
+cornermark-render.workspace = true
+cornermark-design.workspace = true
+rune-i18n.workspace = true
+serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+cornermark-capture.workspace = true
+cornermark-record.workspace = true
+# The video editor's engine: GPU compositor, preview and export (V1).
+cornermark-video.workspace = true
+png.workspace = true
+ureq.workspace = true
+cornermark-updater.workspace = true
+# Swift counts characters as grapheme clusters (the OCR HUD, C6).
+unicode-segmentation = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[build-dependencies]
+# Windows only: the icon and version resource (build.rs), as Pano embeds them.
+embed-resource = "3"
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+# LF everywhere, also in Windows checkouts: the Rust tests, Rune's precompiled shaders (keyed to
+# WGSL bytes) and the localization catalogs must read the same bytes on every platform.
+* text=auto eol=lf
+*.json text eol=lf
+*.wgsl text eol=lf
+*.sh text eol=lf
+*.nsi text eol=lf
+*.png binary
+*.icns binary
+*.ico binary
+*.dmg binary
+*.m4a binary
+*.mp4 binary
+*.mov binary
+*.heic binary
+*.jpg binary
+*.jpeg binary
+*.wav binary
+*.caf binary
+*.ttf binary

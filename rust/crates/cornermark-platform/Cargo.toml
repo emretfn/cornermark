@@ -1,0 +1,80 @@
+[package]
+name = "cornermark-platform"
+description = "Cornermark's platform modules: the only code allowed to use `unsafe`."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rune.workspace = true
+# W5: QR codes on Windows (no system decoder for a still picture); pure Rust, built everywhere
+# so its tests run on every OS.
+rqrr = { version = "0.11", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSLocale", "NSString", "NSURL", "NSArray", "NSCalendar", "NSDate", "NSDateFormatter", "NSFormatter", "NSTimeZone", "NSError", "NSProcessInfo", "NSDictionary", "NSValue", "NSNotification", "NSOperation", "block2"] }
+objc2 = { version = "0.6", default-features = false, features = ["std"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSColorPanel", "NSColor", "NSColorSpace", "NSGraphics", "NSPanel", "NSWindow", "NSResponder", "NSWorkspace", "NSApplication", "NSRunningApplication", "NSSound", "NSEvent", "NSRunningApplication", "NSScreen", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "AVAsset", "AVAssetTrack", "AVAssetReader", "AVAssetReaderOutput", "AVAssetWriter", "AVAssetWriterInput", "AVVideoSettings", "AVMediaFormat", "AVCaptureSession", "AVCaptureInput", "AVCaptureOutputBase", "AVCaptureAudioDataOutput", "AVCaptureVideoDataOutput", "dispatch2", "objc2-core-audio-types", "block2", "objc2-core-media", "objc2-core-video", "objc2-core-foundation"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime", "CMSampleBuffer", "CMBase", "CMFormatDescription", "CMTimeRange", "CMBlockBuffer", "CMSync", "objc2-core-audio-types", "objc2-core-video"] }
+objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVPixelBufferPool", "CVReturn"] }
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCShareableContent", "SCScreenshotManager", "SCStream", "SCError", "block2", "dispatch2", "libc", "objc2-core-graphics", "objc2-core-media", "objc2-core-foundation"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColorSpace", "CGImage", "CGEvent", "CGEventTypes", "CGDirectDisplay"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString", "CFCGTypes", "CFMachPort", "CFRunLoop"] }
+block2 = { version = "0.6", default-features = false, features = ["std"] }
+objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes", "objc2"] }
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Globalization",
+  "Graphics",
+  "Graphics_Capture",
+  "Graphics_DirectX",
+  "Graphics_DirectX_Direct3D11",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Imaging",
+  "Win32_Storage_FileSystem",
+  "Win32_System_WinRT",
+  "Win32_System_WinRT_Direct3D11",
+  "Win32_System_WinRT_Graphics_Capture",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Controls",
+  "Win32_UI_Controls_Dialogs",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_Globalization",
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_Media_Audio",
+  "Win32_Media_MediaFoundation",
+  "Win32_Media_Multimedia",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Performance",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_System_Time",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-registry = "0.6"
+
+# Not `workspace = true`: this crate denies unsafe code at its root and allows it only inside
+# its per-OS modules (`macos`, `windows`). See src/lib.rs.
+[lints.rust]
+unsafe_code = "deny"

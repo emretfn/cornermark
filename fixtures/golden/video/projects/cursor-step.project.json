@@ -1,0 +1,126 @@
+{
+  "edits" : {
+    "audio" : {
+      "microphone" : {
+        "isOn" : true,
+        "level" : 1
+      },
+      "systemAudio" : {
+        "isOn" : true,
+        "level" : 1
+      },
+      "voiceCleanup" : {
+        "isOn" : false,
+        "levelingOn" : true,
+        "lowCutFrequency" : 80,
+        "lowCutOn" : true,
+        "noiseGateOn" : true,
+        "noiseGateThreshold" : -50,
+        "noiseRemovalOn" : true,
+        "noiseRemovalStrength" : 1
+      }
+    },
+    "background" : {
+      "aspect" : {
+        "auto" : {
+
+        }
+      },
+      "cornerRadius" : 12,
+      "fill" : {
+        "none" : {
+
+        }
+      },
+      "padding" : 64,
+      "shadow" : 50
+    },
+    "camera" : {
+      "fullScreen" : [
+
+      ],
+      "isMirrored" : true,
+      "isVisible" : true,
+      "position" : "bottomLeft",
+      "shape" : "circle",
+      "size" : "medium"
+    },
+    "clicks" : {
+      "animates" : true,
+      "color" : "lemon",
+      "isVisible" : false,
+      "size" : "medium",
+      "style" : "outline"
+    },
+    "clips" : [
+      {
+        "end" : 6,
+        "start" : 0
+      }
+    ],
+    "cursor" : {
+      "hidesWhenIdle" : false,
+      "hidesWhenTyping" : false,
+      "isVisible" : true,
+      "motion" : "smooth",
+      "pressesOnClick" : false,
+      "scale" : 1,
+      "style" : "white"
+    },
+    "keystrokes" : {
+      "isVisible" : false,
+      "keys" : "shortcuts",
+      "position" : "bottomCenter",
+      "size" : "medium",
+      "theme" : "dark"
+    },
+    "motionBlur" : {
+      "scope" : "zoomsAndCursor",
+      "shutterAngle" : 180
+    },
+    "zoomAnimation" : {
+      "deadZone" : 0.5,
+      "driftRate" : 7,
+      "duration" : 0.78
+    },
+    "zooms" : [
+
+    ]
+  },
+  "events" : {
+    "clicks" : [
+
+    ],
+    "keys" : [
+
+    ],
+    "pointer" : [
+      {
+        "t" : 1,
+        "x" : 0,
+        "y" : 0
+      },
+      {
+        "t" : 1.01,
+        "x" : 100,
+        "y" : 0
+      },
+      {
+        "t" : 5,
+        "x" : 100,
+        "y" : 0
+      }
+    ]
+  },
+  "source" : {
+    "duration" : 6,
+    "fps" : 60,
+    "origin" : "recording",
+    "pixelHeight" : 900,
+    "pixelWidth" : 1600,
+    "pointHeight" : 450,
+    "pointWidth" : 800,
+    "video" : "screen.mp4"
+  },
+  "version" : 1
+}
