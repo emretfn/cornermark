@@ -39,13 +39,12 @@ synthetic movie (`scripts/perf/make-movie.swift`, 60 s, 2560 × 1440, 60 fps), w
 gradient background, padding 64, shadow 50, corner radius 14. Output 2816 × 1696 at 60 fps (3600 frames), hardware
 H.264 through AVFoundation, frames drawn by the wgpu compositor on Metal.
 
-| Run | Wall | CPU | Peak RSS |
+| Runs | Wall | CPU | Peak RSS |
 | --- | --- | --- | --- |
-| quiet Mac | 39.9 s, 40.7 s, 41.3 s | 23–32 s | 0.67–0.71 GB |
-| beside a build | 40.6 s, 44.1 s, 48.2 s | 24–31 s | 0.69–0.71 GB |
+| 3, idle Mac | 40.11 s, 40.15 s, 40.13 s | 24.9 s | 0.69 GB |
 
-Median on a quiet Mac **40.7 s** against Swift's 41.0 s. Not yet the same work: the `heavy` project's three
+Median **40.1 s** against Swift's 41.0 s (Swift: 71 s CPU, 1.3 GB). Not yet the same work: the `heavy` project's three
 follow-cursor zooms, its pointer and its motion blur come with V3 and V4, so each frame here is one drawing where
 Swift's averages about ten (35 745 drawings for 3600 frames). In both apps the hardware encoder is the limit at this size: the Rust export spends about
 30 s of its 40 waiting for the encoder to take the next frame, so the drawing V3 adds stays under it as long as it
-runs on the GPU. Re-measure when V3 and V4 land.
+runs on the GPU. Re-measure when V3 and V4 land. (The movie is 180 MB; the exported file 408 MB, as Swift's.)
