@@ -179,6 +179,8 @@ pub struct ShellFeatures {
     /// The Quick Access cards `quick_access::install` puts here (C2).
     pub quick_access: Option<crate::quick_access::QuickAccess>,
     pub recording: Option<crate::recording::Recordings>,
+    /// Capture history `history::install` puts here: an opened picture joins it (E4).
+    pub history: Option<crate::history::History>,
 }
 
 impl ShellFeatures {
@@ -194,6 +196,7 @@ impl std::fmt::Debug for ShellFeatures {
             .field("capture", &self.capture.is_some())
             .field("quick_access", &self.quick_access.is_some())
             .field("recording", &self.recording.is_some())
+            .field("history", &self.history.is_some())
             .finish()
     }
 }
@@ -260,6 +263,23 @@ impl Features for ShellFeatures {
         let Some(shell) = &self.shell else { return Outcome::NotAvailableYet(Feature::Updates) };
         shell.update(|s, tx| s.perform_update(tx));
         Outcome::Done
+    }
+
+    /// Swift `importFile`: a project folder or a video belongs to the video editor; a picture
+    /// joins History and opens in the image editor; anything else is logged.
+    fn open_file(&mut self, file: &Path) -> Outcome {
+        let raw = file.to_string_lossy();
+        if crate::url_action::validated_project_folder(&raw).is_ok() || crate::url_action::validated_video(&raw).is_ok() {
+            return Outcome::NotAvailableYet(Feature::VideoEditor);
+        }
+        let Ok(image) = crate::url_action::validated_image(&raw) else {
+            eprintln!("cornermark: not an image file: {}", file.display());
+            return Outcome::Done;
+        };
+        match &self.history {
+            Some(history) => crate::editor::open::open_file(history, &image),
+            None => Outcome::NotAvailableYet(Feature::ImageEditor),
+        }
     }
 
     fn open_history(&mut self) -> Outcome {

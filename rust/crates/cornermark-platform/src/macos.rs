@@ -80,6 +80,16 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
 }
 
 pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    save_file(name, &["png", "jpg", "jpeg"])
+}
+
+pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
+    save_file(name, &["cornermark"])
+}
+
+pub use image::decode_image;
+
+fn save_file(name: &str, extensions: &[&str]) -> Option<std::path::PathBuf> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSApplication, NSModalResponseOK, NSSavePanel};
     use objc2_foundation::{NSArray, NSString};
@@ -87,7 +97,8 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
     let panel = NSSavePanel::savePanel(mtm);
     panel.setNameFieldStringValue(&NSString::from_str(name));
     panel.setCanCreateDirectories(true);
-    let types = NSArray::from_retained_slice(&[NSString::from_str("png"), NSString::from_str("jpg"), NSString::from_str("jpeg")]);
+    let types: Vec<_> = extensions.iter().map(|t| NSString::from_str(t)).collect();
+    let types = NSArray::from_retained_slice(&types);
     #[allow(deprecated)]
     panel.setAllowedFileTypes(Some(&types));
     #[allow(deprecated)]
@@ -245,6 +256,7 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
 }
 
 pub mod audio;
+pub mod image;
 pub mod media;
 pub mod screen;
 pub mod stream;

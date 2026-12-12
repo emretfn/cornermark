@@ -57,6 +57,11 @@ fn an_opened_image_goes_to_the_image_editor() {
     if !rune::render::Gpu::test_adapter_available() {
         return;
     }
-    let tree = tree_after_opening(&[Path::new("/tmp/shot.png")], "image");
+    // A real picture: the open-file action reads it. A bare headless app keeps no History, so
+    // the editor (which opens pictures from History) is not there.
+    let file = std::env::temp_dir().join(format!("cornermark-open-files-shot-{}.png", std::process::id()));
+    std::fs::write(&file, cornermark_render::Image::filled(4, 4, [10, 20, 30, 255]).encode_png(None)).unwrap();
+    let tree = tree_after_opening(&[&file], "image");
+    std::fs::remove_file(&file).unwrap();
     assert!(tree.contains("Not available yet: image editor"), "the file did not reach the open-file action: {tree}");
 }

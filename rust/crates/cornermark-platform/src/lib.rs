@@ -136,6 +136,29 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
     os::save_image_file(name)
 }
 
+/// Asks where to save an image project (Swift's editor Save Project panel: a `.cornermark`
+/// package on macOS, a folder named `….cornermark` on Windows), `name` filled in. Blocks until it
+/// closes; `None` when cancelled or unavailable.
+pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
+    os::save_project_file(name)
+}
+
+/// A picture file's pixels: straight sRGB RGBA, top row first, and the resolution it names.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecodedImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    /// Dots per inch; 72 when the file names none.
+    pub dpi: f64,
+}
+
+/// Decodes a picture file's bytes with the system's decoder (ImageIO on macOS, WIC on Windows),
+/// for the types the app does not read itself (HEIC, TIFF, …). `None` when it can't.
+pub fn decode_image(bytes: &[u8]) -> Option<DecodedImage> {
+    os::decode_image(bytes)
+}
+
 /// Asks for a picture to open with the system's open panel (Swift's editor `NSOpenPanel` with
 /// image types). Blocks until it closes; `None` when cancelled or unavailable.
 pub fn open_image_file() -> Option<std::path::PathBuf> {

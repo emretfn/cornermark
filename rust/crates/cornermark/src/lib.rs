@@ -197,7 +197,7 @@ pub fn run() {
     let editor_outputs = capture_services.outputs.clone();
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
-    let editors = editor::install(&mut app, &capturer, editor_outputs);
+    let editors = editor::install(&mut app, &capturer, editor_outputs, Some(pinned.clone()));
     // History's Edit opens the editor; R6's seams wrap it.
     history_services.seams = std::sync::Arc::new(editor::EditPicture { editors: editors.clone() });
     let annotate = std::sync::Arc::new(editor::Annotate { editors, others: std::sync::Arc::new(pins::PinSeam(pinned)) });

@@ -270,7 +270,7 @@ impl History {
         }
     }
 
-    fn hud(&self, hud: Hud) {
+    pub fn hud(&self, hud: Hud) {
         *self.0.last_hud.lock().unwrap_or_else(|e| e.into_inner()) = Some(hud.clone());
         if let Some(huds) = &self.0.huds {
             huds.show(hud);
@@ -551,7 +551,12 @@ pub fn install(
     });
     let shell = app.handle();
     let for_shell = history.clone();
-    app.handle().update(move |s, _| s.history = Some(for_shell));
+    app.handle().update(move |s, _| {
+        if let Some(features) = s.features.shell_features() {
+            features.history = Some(for_shell.clone());
+        }
+        s.history = Some(for_shell);
+    });
     // An open menu panel shows a new capture among its recents at once.
     history.on_change(move || shell.update(|s, _| crate::panel::refresh(s.panel_inputs())));
     live::install(app, history.clone());
