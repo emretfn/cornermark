@@ -15,6 +15,7 @@ pub mod language;
 pub mod launch;
 mod links;
 pub mod menu;
+pub mod migration;
 mod panel;
 pub mod permission;
 pub mod pins;
@@ -159,6 +160,8 @@ pub fn run() {
     if !cornermark_platform::claim_instance(id.bundle_id, &[id.url_scheme]) {
         return;
     }
+    // Once, before the settings are read: the Swift app's preferences (M1).
+    migration::at_launch(id);
     let store = settings::shared(settings::open_for(id));
     // Before anything is built, so every window and menu starts in the right language.
     language::set_at_launch(settings::lock(&store).value().language);

@@ -13,5 +13,6 @@ pub mod document_json;
 pub mod edit;
 pub mod geometry;
 pub mod grid_position;
+pub mod plist;
 pub mod selection;
 pub mod update;

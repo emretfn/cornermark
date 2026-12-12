@@ -173,6 +173,22 @@ final class GoldenFixturesTests: XCTestCase {
         XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
         XCTAssertEqual(wav.count, 44 + 48_000 * 4, "same length as the 1 s input")
     }
+
+    func testMigrationPreferencesAreTheBinaryPlistTheStoresWrote() throws {
+        let files = try Self.generated(.migration)
+        let plist = try XCTUnwrap(files["migration/local.emretufan.cornermark.plist"])
+        XCTAssertEqual(String(decoding: plist.prefix(8), as: UTF8.self), "bplist00")
+        let top = try XCTUnwrap(try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any])
+        let settings = try XCTUnwrap(top["cornermark.settings"] as? Data)
+        let decoded = try XCTUnwrap(try JSONSerialization.jsonObject(with: settings) as? [String: Any])
+        XCTAssertEqual(decoded["timerSeconds"] as? Int, 9)
+        XCTAssertEqual(decoded["language"] as? String, "tr")
+        XCTAssertEqual(top["cornermark.inputMonitoringAsked"] as? Bool, true)
+        let expected = try XCTUnwrap(try json(files, "migration/expected.json") as? [String: Any])
+        XCTAssertEqual((expected["history"] as? [String])?.count, 4)
+        XCTAssertEqual((expected["editorRead"] as? [String: Any])?["backgroundPresets"] as? [String], ["Dusk", "Plain"])
+        XCTAssertNotNil(files["migration/History/index.json"])
+    }
 }
 
 /// A decoded PNG with its pixels in RGBA8, top row first.
