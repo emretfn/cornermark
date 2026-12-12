@@ -62,7 +62,7 @@ pub fn pointer_location() -> Option<(f64, f64)> {
     None
 }
 
-/// Screen capture on this system arrives with its own ticket (Windows: W2).
+/// No screen capture on systems the app does not ship on.
 pub mod screen {
     use crate::screen::{Display, Image, ScreenError, Window};
 
@@ -104,5 +104,11 @@ pub fn watch_escape(_on_escape: impl Fn() + Send + Sync + 'static) -> Option<Key
 }
 
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    None
+}
+
+pub fn follow_current_desktop() {}
+
+pub fn pointer_pixels() -> Option<(f64, f64)> {
     None
 }
