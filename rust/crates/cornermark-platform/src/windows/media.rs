@@ -6,14 +6,15 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use windows::Win32::Media::MediaFoundation::{
-    IMF2DBuffer, IMFAttributes, IMFMediaType, IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
-    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
-    MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_PD_DURATION, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
+    CODECAPI_AVEncMPVDefaultBPictureCount, IMF2DBuffer, IMFAttributes, IMFMediaType, IMFSinkWriter, IMFSinkWriterEx, IMFSourceReaderEx,
+    IMFTransform, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE,
+    MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION,
+    MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_PD_DURATION, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
     MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
-    MF_SOURCE_READERF_ENDOFSTREAM, MF_VERSION, MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
-    MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFSTARTUP_FULL, MFStartup, MFVideoFormat_H264,
-    MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709,
-    eAVEncH264VProfile_High,
+    MF_SOURCE_READERF_ENDOFSTREAM, MF_VERSION, MF_XVP_DISABLE_FRC, MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer,
+    MFCreateSample, MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFSTARTUP_FULL, MFStartup,
+    MFT_CATEGORY_VIDEO_DECODER, MFT_CATEGORY_VIDEO_ENCODER, MFT_CATEGORY_VIDEO_PROCESSOR, MFVideoFormat_H264, MFVideoFormat_RGB32,
+    MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{HSTRING, Interface};
@@ -48,6 +49,34 @@ pub(super) fn start() -> Result<(), MediaError> {
     // SAFETY: MFStartup once per process.
     let started = STARTED.get_or_init(|| unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }.map_err(|e| format!("MFStartup failed: {e}")));
     started.clone().map_err(MediaError::Failed)
+}
+
+/// What a transform Media Foundation put in the chain does, for the log.
+fn category_name(category: &windows::core::GUID) -> &'static str {
+    match *category {
+        c if c == MFT_CATEGORY_VIDEO_PROCESSOR => "processor",
+        c if c == MFT_CATEGORY_VIDEO_ENCODER => "encoder",
+        c if c == MFT_CATEGORY_VIDEO_DECODER => "decoder",
+        _ => "other",
+    }
+}
+
+/// Media Foundation's video processor converts frame rates by default: given pictures at uneven
+/// times it repeats and drops pictures to fill a constant rate, which puts the same picture in
+/// several frames, fills a gap the source left, and shifts every frame. A recording keeps the
+/// source's own times (as AVFoundation does), so frame rate conversion is turned off in every
+/// processor of the chain. Returns what the chain holds, for the log.
+fn keep_source_times(transforms: impl Fn(u32) -> Option<(windows::core::GUID, IMFTransform)>) -> Vec<&'static str> {
+    let mut chain = Vec::new();
+    for index in 0..16 {
+        let Some((category, transform)) = transforms(index) else { break };
+        if category == MFT_CATEGORY_VIDEO_PROCESSOR {
+            // SAFETY: a live transform's own attribute store.
+            let _ = unsafe { transform.GetAttributes().and_then(|a| a.SetUINT32(&MF_XVP_DISABLE_FRC, 1)) };
+        }
+        chain.push(category_name(&category));
+    }
+    chain
 }
 
 fn pack(hi: u32, lo: u32) -> u64 {
@@ -104,7 +133,21 @@ impl Writer {
             let input = video_type(&MFVideoFormat_RGB32, s).map_err(|e| failed("input type", e))?;
             // A positive stride: rows top first.
             input.SetUINT32(&MF_MT_DEFAULT_STRIDE, s.width * 4).map_err(|e| failed("stride", e))?;
-            writer.SetInputMediaType(stream, &input, None).map_err(|e| failed("SetInputMediaType", e))?;
+            // No B-frames: every frame is shown when it is decoded, as on macOS (`VideoSettings`).
+            let mut encoding: Option<IMFAttributes> = None;
+            MFCreateAttributes(&mut encoding, 1).map_err(|e| failed("MFCreateAttributes", e))?;
+            let encoding = encoding.ok_or(MediaError::Unsupported)?;
+            encoding.SetUINT32(&CODECAPI_AVEncMPVDefaultBPictureCount, 0).map_err(|e| failed("encoding", e))?;
+            writer.SetInputMediaType(stream, &input, &encoding).map_err(|e| failed("SetInputMediaType", e))?;
+            if let Ok(ex) = writer.cast::<IMFSinkWriterEx>() {
+                let chain = keep_source_times(|i| {
+                    let (mut category, mut transform) = (windows::core::GUID::zeroed(), None);
+                    // Valid out pointers; an index past the chain fails.
+                    ex.GetTransformForStream(stream, i, Some(&mut category), &mut transform).ok()?;
+                    transform.map(|t| (category, t))
+                });
+                eprintln!("cornermark: video writer chain {}", chain.join(" > "));
+            }
             writer.BeginWriting().map_err(|e| failed("BeginWriting", e))?;
             Ok(Writer { writer, stream, path: path.to_path_buf(), settings: s.clone(), wrote: false })
         }
@@ -176,6 +219,14 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
         wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).map_err(|e| failed("type", e))?;
         wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).map_err(|e| failed("type", e))?;
         reader.SetCurrentMediaType(stream, None, &wanted).map_err(|e| failed("SetCurrentMediaType", e))?;
+        if let Ok(ex) = reader.cast::<IMFSourceReaderEx>() {
+            keep_source_times(|i| {
+                let (mut category, mut transform) = (windows::core::GUID::zeroed(), None);
+                // Valid out pointers; an index past the chain fails.
+                ex.GetTransformForStream(stream, i, Some(&mut category), &mut transform).ok()?;
+                transform.map(|t| (category, t))
+            });
+        }
         let current = reader.GetCurrentMediaType(stream).map_err(|e| failed("GetCurrentMediaType", e))?;
         let size = current.GetUINT64(&MF_MT_FRAME_SIZE).map_err(|e| failed("frame size", e))?;
         let (w, h) = ((size >> 32) as u32, size as u32);
