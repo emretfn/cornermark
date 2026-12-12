@@ -377,9 +377,11 @@ fn realtime_scripted_sound_arrives_as_its_moment_passes() {
     source.start(Arc::new(move |c| sink.lock().unwrap().push(c))).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(300));
     source.stop();
+    // A busy machine (CI) oversleeps: the sound matches the time that really passed.
+    let ran = cornermark_record::audio::clock_now() - started;
     let chunks = got.lock().unwrap().clone();
     let seconds: f64 = chunks.iter().map(|c| c.frames() as f64 / c.rate).sum();
-    assert!(seconds > 0.2 && seconds < 0.4, "about 0.3 s of sound: {seconds}");
+    assert!(seconds > 0.2 && (seconds - ran).abs() < 0.1, "about the {ran:.3} s that passed of sound: {seconds}");
     assert!((chunks[0].time - started).abs() < 0.05, "stamped on the recording clock");
     let after = chunks.len();
     std::thread::sleep(std::time::Duration::from_millis(50));
