@@ -3,22 +3,26 @@
 //!
 //! - [`mix`]: the video's own sound and each recorded track at its Track level, the Microphone
 //!   track through Voice cleanup when it is on, cut by the clips, 48 kHz stereo.
-//! - [`CleanedTracks`]: the cleaned Microphone tracks of this process, made once per recorded file
-//!   and settings, so preview and export never clean the same sound twice. Swift keeps them as
-//!   files beside the recording; here they live in memory, and the recorded file is never touched.
+//! - [`CleanedTracks`]: the cleaned Microphone tracks, made once per recorded file and settings on
+//!   a thread of their own, so preview and export never clean the same sound twice. They are kept
+//!   beside the recording as the Swift app keeps them ([`crate::voice_cache`]), and decoded in
+//!   memory; the recorded file is never touched.
 //! - [`Preparer`]: makes the preview's mix on a thread of its own, the newest request winning, so
 //!   the editor never waits for Voice cleanup; the previous sound plays meanwhile.
 //! - [`SoundPlayer`]: plays a mix from the playhead through the platform's audio output, or a
 //!   fake sink in tests.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
+use std::time::{Duration, SystemTime};
 
 use cornermark_core::project::{RecordingProject, VoiceCleanup};
 use cornermark_platform::audio::{self as platform_audio, DecodedAudio};
-use cornermark_record::voice::{self, VoiceCleanupReport};
+use cornermark_record::voice::{self, NoiseRemovalUnit, VoiceCleanupReport};
+
+use crate::voice_cache;
 
 /// The mix's rate; it is always stereo.
 pub const RATE: f64 = cornermark_record::mix::RATE;
@@ -35,20 +39,7 @@ pub struct Mixed {
 /// The settings as far as the sound goes (Swift `VoiceCleanupCache.sound(of:)`): the master
 /// switch and the values of steps that are off do not change it.
 pub fn sound_of(settings: &VoiceCleanup) -> VoiceCleanup {
-    let d = VoiceCleanup::default();
-    let mut s = settings.clamped();
-    s.is_on = true;
-    if !s.low_cut_on {
-        s.low_cut_frequency = d.low_cut_frequency;
-    }
-    if !s.runs_noise_removal() {
-        s.noise_removal_on = false;
-        s.noise_removal_strength = d.noise_removal_strength;
-    }
-    if !s.noise_gate_on {
-        s.noise_gate_threshold = d.noise_gate_threshold;
-    }
-    s
+    voice_cache::sound_of(settings)
 }
 
 /// A recorded file as it is now: a changed file is a different one.
@@ -67,19 +58,64 @@ impl FileKey {
     }
 }
 
+/// A cleaned Microphone track and what its render had to leave out.
+pub type Hit = (Arc<DecodedAudio>, VoiceCleanupReport);
+
 /// A cleaned Microphone track: the file and the settings it was made for, and what it left out.
 type CleanedEntry = (FileKey, VoiceCleanup, Arc<DecodedAudio>, VoiceCleanupReport);
 
-/// Decoded tracks and cleaned Microphone tracks, a few of each, newest first (Swift
-/// `VoiceCleanupRenders` + `VoiceCleanupCache`, in memory).
-#[derive(Default)]
-pub struct CleanedTracks {
+/// One render of one recorded file for one sound (Swift `VoiceCleanupRenders.Job`), on a thread
+/// of its own. Callers asking for the same sound wait for it rather than making their own.
+struct Job {
+    file: FileKey,
+    sound: VoiceCleanup,
+    /// How many exports wait for it. While one does, a newer request must not stop it.
+    keeps: AtomicUsize,
+    /// A newer request for other settings, or Voice cleanup turned off, stopped it.
+    cancelled: AtomicBool,
+    /// `Some` once it ended: the cleaned track, or `None` when it stopped or could not read the file.
+    result: Mutex<Option<Option<Hit>>>,
+    done: Condvar,
+}
+
+impl Job {
+    fn finish(&self, result: Option<Hit>) {
+        *lock(&self.result) = Some(result);
+        self.done.notify_all();
+    }
+
+    fn wait_done(&self) {
+        let mut result = lock(&self.result);
+        while result.is_none() {
+            result = self.done.wait(result).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+}
+
+/// The cleaned Microphone tracks: made once per recorded file and settings, written beside the
+/// recording as the Swift app writes them ([`voice_cache`]), and kept decoded in memory, a few
+/// at a time, so preview and export never clean the same sound twice (Swift
+/// `VoiceCleanupRenders` + `VoiceCleanupCache`).
+#[derive(Clone)]
+pub struct CleanedTracks(Arc<Tracks>);
+
+struct Tracks {
+    noise_removal: Option<&'static NoiseRemovalUnit>,
     decoded: Mutex<Vec<(FileKey, Arc<DecodedAudio>)>>,
     cleaned: Mutex<Vec<CleanedEntry>>,
+    /// Each recorded file's newest render, which a request for the same sound joins.
+    jobs: Mutex<HashMap<PathBuf, Arc<Job>>>,
 }
 
 /// How many decoded and cleaned tracks stay in memory.
 const KEPT: usize = 4;
+
+impl Default for CleanedTracks {
+    /// Cleaning with the system's Noise removal where there is one.
+    fn default() -> CleanedTracks {
+        CleanedTracks::with_noise_removal(voice::system_noise_removal())
+    }
+}
 
 impl CleanedTracks {
     /// The one the editors and exports of this process share.
@@ -88,8 +124,153 @@ impl CleanedTracks {
         SHARED.get_or_init(CleanedTracks::default)
     }
 
+    /// Cleaning with `noise_removal` as the Noise removal unit (`None`: a system without one).
+    pub fn with_noise_removal(noise_removal: Option<&'static NoiseRemovalUnit>) -> CleanedTracks {
+        CleanedTracks(Arc::new(Tracks { noise_removal, decoded: Mutex::default(), cleaned: Mutex::default(), jobs: Mutex::default() }))
+    }
+
     /// Every sample of `path`, decoded once while it stays the same file.
     pub fn decoded(&self, path: &Path) -> Option<Arc<DecodedAudio>> {
+        self.0.decoded(path)
+    }
+
+    /// Whether the cleaned copy of `microphone` for `settings` is made, in memory or beside the
+    /// recording, so it plays without cleaning. Cheap: reads no sound.
+    pub fn is_ready(&self, microphone: &Path, settings: &VoiceCleanup) -> bool {
+        self.0.in_memory(microphone, settings).is_some()
+            || voice_cache::ready(microphone, settings, self.0.noise_removal.is_some()).is_some()
+    }
+
+    /// The cleaned copy of `microphone` for `settings` when it is already made, read from beside
+    /// the recording if it is not in memory.
+    pub fn ready(&self, microphone: &Path, settings: &VoiceCleanup) -> Option<Hit> {
+        self.0.in_memory(microphone, settings).or_else(|| self.0.on_disk(microphone, &sound_of(settings)))
+    }
+
+    /// The cleaned copy of `microphone` for `settings`, made first unless it is there, joining a
+    /// render for the same settings under way. `None` when the file cannot be read, or once
+    /// `stop` answers true.
+    pub fn cleaned(&self, microphone: &Path, settings: &VoiceCleanup, stop: &dyn Fn() -> bool) -> Option<Hit> {
+        self.wait(microphone, settings, stop, false)
+    }
+
+    /// [`cleaned`](Self::cleaned) for an export: no later request for other settings stops the
+    /// render it waits for (Swift `keep`).
+    pub fn cleaned_for_export(&self, microphone: &Path, settings: &VoiceCleanup, stop: &dyn Fn() -> bool) -> Option<Hit> {
+        self.wait(microphone, settings, stop, true)
+    }
+
+    /// Starts cleaning `microphone` for `settings` in the background unless its copy is made, such
+    /// as when a recording ends, so the editor opening it next often finds the sound ready (Swift
+    /// `prepareVoiceCleanup`). The editor and an export join it; nothing waits for it here.
+    pub fn prepare(&self, microphone: &Path, settings: &VoiceCleanup) {
+        if !self.is_ready(microphone, settings) {
+            self.request(microphone, settings, false);
+        }
+    }
+
+    /// Stops the render under way for `microphone`, such as when Voice cleanup is turned off,
+    /// unless an export waits for it.
+    pub fn cancel(&self, microphone: &Path) {
+        let key = std::fs::canonicalize(microphone).unwrap_or_else(|_| microphone.to_path_buf());
+        if let Some(job) = lock(&self.0.jobs).get(&key)
+            && job.keeps.load(Ordering::SeqCst) == 0
+        {
+            job.cancelled.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn wait(&self, microphone: &Path, settings: &VoiceCleanup, stop: &dyn Fn() -> bool, keep: bool) -> Option<Hit> {
+        // A render a newer request stopped is asked for again, a few times at most.
+        for _ in 0..4 {
+            if let Some(hit) = self.ready(microphone, settings) {
+                return Some(hit);
+            }
+            let job = self.request(microphone, settings, keep)?;
+            let mut result = lock(&job.result);
+            loop {
+                if let Some(r) = result.as_ref() {
+                    if let Some(hit) = r {
+                        return Some(hit.clone());
+                    }
+                    break;
+                }
+                if stop() {
+                    if keep {
+                        job.keeps.fetch_sub(1, Ordering::SeqCst);
+                    }
+                    return None;
+                }
+                result = job.done.wait_timeout(result, Duration::from_millis(20)).unwrap_or_else(|e| e.into_inner()).0;
+            }
+            drop(result);
+            if keep {
+                job.keeps.fetch_sub(1, Ordering::SeqCst);
+            }
+            if !job.cancelled.load(Ordering::SeqCst) || stop() {
+                return None;
+            }
+        }
+        None
+    }
+
+    /// The render of `microphone` for `settings`: the one under way when it makes the same sound,
+    /// else a new one, which starts once the one before it ended; that one is stopped unless an
+    /// export waits for it.
+    fn request(&self, microphone: &Path, settings: &VoiceCleanup, keep: bool) -> Option<Arc<Job>> {
+        let file = FileKey::of(microphone)?;
+        let sound = sound_of(settings);
+        let mut jobs = lock(&self.0.jobs);
+        let previous = jobs.get(&file.path).cloned();
+        if let Some(job) = &previous
+            && job.sound == sound
+            && job.file == file
+            && !job.cancelled.load(Ordering::SeqCst)
+            && lock(&job.result).is_none()
+        {
+            if keep {
+                job.keeps.fetch_add(1, Ordering::SeqCst);
+            }
+            return Some(job.clone());
+        }
+        if let Some(job) = &previous
+            && job.keeps.load(Ordering::SeqCst) == 0
+        {
+            job.cancelled.store(true, Ordering::SeqCst);
+        }
+        let job = Arc::new(Job {
+            file: file.clone(),
+            sound,
+            keeps: AtomicUsize::new(usize::from(keep)),
+            cancelled: AtomicBool::new(false),
+            result: Mutex::new(None),
+            done: Condvar::new(),
+        });
+        jobs.insert(file.path.clone(), job.clone());
+        drop(jobs);
+        let (tracks, worker, microphone) = (self.0.clone(), job.clone(), microphone.to_path_buf());
+        let spawned = std::thread::Builder::new().name("video.voice-cleanup".into()).spawn(move || {
+            // One render per file at a time: a stopped one ends at its next chunk.
+            if let Some(previous) = previous {
+                previous.wait_done();
+            }
+            let stopped = || worker.cancelled.load(Ordering::SeqCst);
+            let result = if stopped() { None } else { tracks.make(&microphone, &worker.sound, &stopped) };
+            worker.finish(result);
+            let mut jobs = lock(&tracks.jobs);
+            if jobs.get(&worker.file.path).is_some_and(|j| Arc::ptr_eq(j, &worker)) {
+                jobs.remove(&worker.file.path);
+            }
+        });
+        if spawned.is_err() {
+            job.finish(None);
+        }
+        Some(job)
+    }
+}
+
+impl Tracks {
+    fn decoded(&self, path: &Path) -> Option<Arc<DecodedAudio>> {
         let key = FileKey::of(path)?;
         if let Some(hit) = lock(&self.decoded).iter().find(|(k, _)| *k == key).map(|(_, d)| d.clone()) {
             return Some(hit);
@@ -102,33 +283,65 @@ impl CleanedTracks {
         Some(decoded)
     }
 
-    /// The cleaned copy of `microphone` for `settings` when it is already made.
-    pub fn ready(&self, microphone: &Path, settings: &VoiceCleanup) -> Option<(Arc<DecodedAudio>, VoiceCleanupReport)> {
+    fn in_memory(&self, microphone: &Path, settings: &VoiceCleanup) -> Option<Hit> {
         let key = FileKey::of(microphone)?;
         let sound = sound_of(settings);
         lock(&self.cleaned).iter().find(|(k, s, _, _)| *k == key && *s == sound).map(|(_, _, d, r)| (d.clone(), *r))
     }
 
-    /// The cleaned copy of `microphone` for `settings`, made first unless it is there. `None`
-    /// when the file cannot be read, or once `stop` answers true.
-    pub fn cleaned(
-        &self,
-        microphone: &Path,
-        settings: &VoiceCleanup,
-        stop: &dyn Fn() -> bool,
-    ) -> Option<(Arc<DecodedAudio>, VoiceCleanupReport)> {
-        if let Some(hit) = self.ready(microphone, settings) {
+    fn remember(&self, microphone: &Path, sound: VoiceCleanup, hit: &Hit) {
+        if let Some(key) = FileKey::of(microphone) {
+            let mut all = lock(&self.cleaned);
+            all.retain(|(k, s, _, _)| !(*k == key && *s == sound));
+            all.insert(0, (key, sound, hit.0.clone(), hit.1));
+            all.truncate(KEPT);
+        }
+    }
+
+    /// The copy beside the recording that plays for `sound`, decoded (Swift `VoiceCleanupCache.ready`).
+    fn on_disk(&self, microphone: &Path, sound: &VoiceCleanup) -> Option<Hit> {
+        let ready = voice_cache::ready(microphone, sound, self.noise_removal.is_some())?;
+        let track = platform_audio::read_audio(&ready).ok()?;
+        let report = VoiceCleanupReport { noise_removal_unavailable: ready != voice_cache::file(microphone, sound) };
+        let hit = (Arc::new(track), report);
+        self.remember(microphone, *sound, &hit);
+        Some(hit)
+    }
+
+    /// The cleaned copy of `microphone` for `sound` (Swift `VoiceCleanupCache.prepare`): the one
+    /// beside the recording when it is there, else cleaned now and written there under its
+    /// settings' name, the copies made for other settings removed, so the project keeps one.
+    fn make(&self, microphone: &Path, sound: &VoiceCleanup, stop: &dyn Fn() -> bool) -> Option<Hit> {
+        if let Some(hit) = self.on_disk(microphone, sound) {
             return Some(hit);
         }
-        let key = FileKey::of(microphone)?;
         let recorded = self.decoded(microphone)?;
-        let sound = sound_of(settings);
-        let cleaned = voice::render(&recorded.channels, recorded.rate, &sound, voice::system_noise_removal(), stop)?;
-        let track = Arc::new(DecodedAudio { channels: cleaned.channels, ..(*recorded).clone() });
-        let mut all = lock(&self.cleaned);
-        all.insert(0, (key, sound, track.clone(), cleaned.report));
-        all.truncate(KEPT);
-        Some((track, cleaned.report))
+        let cleaned = voice::render(&recorded.channels, recorded.rate, sound, self.noise_removal, stop)?;
+        let candidates = voice_cache::candidates(microphone, sound);
+        // Sound that skipped Noise removal is what the settings without it make, so it takes their
+        // name: these settings are cleaned again, with Noise removal, once it runs.
+        let made = if cleaned.report.noise_removal_unavailable { candidates.last() } else { candidates.first() }.cloned();
+        let written = made.filter(|made| {
+            let partial = voice_cache::partial(microphone);
+            let moved = voice_cache::write(&partial, &cleaned.channels, recorded.rate).is_ok()
+                && (made.exists() || std::fs::rename(&partial, made).is_ok());
+            let _ = std::fs::remove_file(&partial);
+            moved
+        });
+        // What plays is what the file holds, as Swift plays the file; the samples in memory only
+        // where the copy could not be written.
+        let track = written
+            .as_ref()
+            .and_then(|w| platform_audio::read_audio(w).ok())
+            .unwrap_or_else(|| DecodedAudio { channels: cleaned.channels, ..(*recorded).clone() });
+        if let Some(made) = &written {
+            for stale in voice_cache::stale(microphone, std::slice::from_ref(made), true) {
+                let _ = std::fs::remove_file(stale);
+            }
+        }
+        let hit = (Arc::new(track), cleaned.report);
+        self.remember(microphone, *sound, &hit);
+        Some(hit)
     }
 }
 
@@ -142,6 +355,23 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// on; cut by the clips and laid back to back, 48 kHz stereo, `seconds` long. `None` once `stop`
 /// answers true.
 pub fn mix(project: &RecordingProject, folder: &Path, video: &Path, seconds: f64, stop: &dyn Fn() -> bool) -> Option<Mixed> {
+    mix_cleaned(project, folder, video, seconds, stop, false)
+}
+
+/// [`mix`] for an export: a preview asking for other Voice cleanup settings meanwhile does not
+/// stop the cleaning it waits for.
+pub fn export_mix(project: &RecordingProject, folder: &Path, video: &Path, seconds: f64, stop: &dyn Fn() -> bool) -> Option<Mixed> {
+    mix_cleaned(project, folder, video, seconds, stop, true)
+}
+
+fn mix_cleaned(
+    project: &RecordingProject,
+    folder: &Path,
+    video: &Path,
+    seconds: f64,
+    stop: &dyn Fn() -> bool,
+    export: bool,
+) -> Option<Mixed> {
     let tracks = CleanedTracks::shared();
     let audio = &project.edits.audio;
     let mut report = VoiceCleanupReport::default();
@@ -153,7 +383,11 @@ pub fn mix(project: &RecordingProject, folder: &Path, video: &Path, seconds: f64
         let file = folder.join(m);
         let gain = audio.microphone.gain();
         if gain > 0.0 && audio.voice_cleanup.is_on && file.exists() {
-            let (cleaned, r) = tracks.cleaned(&file, &audio.voice_cleanup, stop)?;
+            let (cleaned, r) = if export {
+                tracks.cleaned_for_export(&file, &audio.voice_cleanup, stop)?
+            } else {
+                tracks.cleaned(&file, &audio.voice_cleanup, stop)?
+            };
             report = r;
             sources.push((cleaned, gain));
         } else if let Some(d) = tracks.decoded(&file) {
@@ -198,6 +432,23 @@ pub fn mix(project: &RecordingProject, folder: &Path, video: &Path, seconds: f64
         }
     }
     Some(Mixed { stereo: any.then_some(out), report })
+}
+
+/// Starts cleaning the Microphone track of the project just recorded into `folder`, when it has
+/// one and Voice cleanup is on, so the editor opening it next often finds the cleaned sound
+/// ready (Swift `VideoEditorWindowController.prepareVoiceCleanup`). The editor's preview and an
+/// export join this render while it runs; when no editor opens, it runs to its end and its copy
+/// stays beside the recording, like the one an editor leaves.
+pub fn prepare_voice_cleanup(project: &RecordingProject, folder: &Path) {
+    let cleanup = &project.edits.audio.voice_cleanup;
+    if let Some(m) = &project.source.microphone
+        && cleanup.is_on
+    {
+        let file = folder.join(m);
+        if file.exists() {
+            CleanedTracks::shared().prepare(&file, cleanup);
+        }
+    }
 }
 
 /// What the preview's sound depends on: the clips and the audio edits.
@@ -256,6 +507,12 @@ impl Preparer {
         if self.last.as_ref() == Some(&key) {
             return None;
         }
+        // Voice cleanup turned off: the cleaning under way serves nobody now.
+        if !project.edits.audio.voice_cleanup.is_on
+            && let Some(m) = &project.source.microphone
+        {
+            CleanedTracks::shared().cancel(&self.folder.join(m));
+        }
         self.last = Some(key);
         let id = self.newest.fetch_add(1, Ordering::Relaxed) + 1;
         let _ = self.requests.send((id, project.clone()));
@@ -271,7 +528,7 @@ impl Preparer {
         audio.voice_cleanup.is_on
             && audio.microphone.gain() > 0.0
             && file.exists()
-            && CleanedTracks::shared().ready(&file, &audio.voice_cleanup).is_none()
+            && !CleanedTracks::shared().is_ready(&file, &audio.voice_cleanup)
     }
 }
 

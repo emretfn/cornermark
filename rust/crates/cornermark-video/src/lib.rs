@@ -10,6 +10,8 @@
 //! - [`export`]: the export pipeline: decode → compositor → hardware H.264 encoder, with the
 //!   sound tracks mixed in, on three threads.
 //! - [`import`]: a video file made into a project (Swift `VideoImport`).
+//! - [`sound`], [`voice_cache`]: the project's sound with Voice cleanup, its cleaned Microphone
+//!   tracks kept beside the recording, the preview's player.
 //! - [`thumbnails`]: the timeline's small pictures of the recording, and whether it has sound.
 #![forbid(unsafe_code)]
 
@@ -22,6 +24,7 @@ pub mod preview;
 pub mod sound;
 pub mod thumbnails;
 pub mod transport;
+pub mod voice_cache;
 
 pub use compositor::{Compositor, PixelOrder, Placement, SourcePicture};
 pub use gpu::{Gpu, GpuError};

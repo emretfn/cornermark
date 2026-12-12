@@ -1120,7 +1120,7 @@ impl Inner {
                 };
                 if let Some(folder) = &request.project {
                     // The panel's cursor, clicks and keystrokes settings are the project's first look
-                    // (Swift `finish`). Voice cleanup is prepared by the editor (V5/V6).
+                    // (Swift `finish`).
                     let mut project = report.project();
                     project.edits.cursor.is_visible = request.preferences.show_cursor;
                     project.edits.clicks = input::highlight(&request.preferences);
@@ -1131,6 +1131,9 @@ impl Inner {
                         (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
                         return;
                     }
+                    // Under way before the editor opens, which joins it, so a short recording
+                    // usually opens with its voice cleaned.
+                    (self.services.audio.prepare_voice)(&project, folder);
                     saved.path = folder.clone();
                     saved.duration = project.source.duration;
                 }

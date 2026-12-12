@@ -261,6 +261,26 @@ pub mod audio {
         }
     }
 
+    pub enum SoundIsolation {}
+
+    impl SoundIsolation {
+        pub fn available() -> bool {
+            false
+        }
+        pub fn new(_channels: usize, _rate: f64, _max_frames: usize) -> Result<SoundIsolation, MediaError> {
+            Err(MediaError::Unsupported)
+        }
+        pub fn latency(&self) -> usize {
+            match *self {}
+        }
+        pub fn feed(&mut self, _channels: &[&[f32]]) {
+            match *self {}
+        }
+        pub fn render(&mut self, _frames: usize, _out: &mut [Vec<f32>]) -> bool {
+            match *self {}
+        }
+    }
+
     pub enum Output {}
 
     impl Output {

@@ -216,8 +216,15 @@ fn voice_cleanup_cleans_the_preview_sound_in_the_background_and_never_the_record
     w.click("video.audio.voiceCleanup");
     assert!(w.rt.state.project.edits.audio.voice_cleanup.is_on);
     assert!(!w.find("video.audio.voiceCleanup.leveling").disabled, "the steps can be changed now");
-    // Noise removal arrives with V6: greyed out until then.
-    if !cornermark_record::voice::noise_removal_available() {
+    // Noise removal runs where the system has a voice isolation (macOS's sound isolation unit),
+    // and is greyed out where not.
+    if cornermark_record::voice::noise_removal_available() {
+        assert!(!w.find("video.audio.voiceCleanup.noiseRemoval").disabled);
+        assert!(w.get("video.audio.voiceCleanup.noiseRemoval.unavailable").is_none());
+        // It keeps voices, not this track's pure tones: off, so Leveling has something to bring up.
+        w.click("video.audio.voiceCleanup.noiseRemoval");
+        assert!(!w.rt.state.project.edits.audio.voice_cleanup.noise_removal_on);
+    } else {
         assert!(w.find("video.audio.voiceCleanup.noiseRemoval").disabled);
         if cfg!(target_os = "macos") {
             assert!(w.get("video.audio.voiceCleanup.noiseRemoval.unavailable").is_some());

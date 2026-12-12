@@ -1,5 +1,5 @@
-//! The project's sound with Voice cleanup (V5): the mix export writes and the preview plays,
-//! the cleaned Microphone track made once, the recorded file never changed, and the player fed
+//! The project's sound with Voice cleanup (V5, V6): the mix export writes and the preview plays,
+//! the cleaned Microphone track made once and kept beside the recording, the recorded file never changed, and the player fed
 //! through a fake sink (no audio device is opened).
 
 mod support;
@@ -54,19 +54,30 @@ fn voice_cleanup_cleans_the_microphone_in_the_mix_and_leaves_the_recorded_file_a
     let plain = sound::mix(&project, &folder, &video, seconds, &|| false).expect("mixed").stereo.expect("sound");
     project.edits.audio.voice_cleanup = VoiceCleanup { is_on: true, ..VoiceCleanup::default() };
     let mixed = sound::mix(&project, &folder, &video, seconds, &|| false).expect("mixed");
-    let cleaned = mixed.stereo.expect("sound");
-    // No Noise removal in this build yet: it is left out and reported, the other steps clean.
+    // Noise removal runs where the system has it, and is left out and reported where not.
     assert_eq!(mixed.report.noise_removal_unavailable, !voice::noise_removal_available());
 
-    // The mix's microphone is the renderer's output for the recorded track, at the Track level.
+    // Noise removal keeps voices, not the pure tones of this track (V6 tests it on speech): the
+    // rest of this checks the other steps.
+    project.edits.audio.voice_cleanup.noise_removal_on = false;
+    let mixed = sound::mix(&project, &folder, &video, seconds, &|| false).expect("mixed");
+    let cleaned = mixed.stereo.expect("sound");
+    assert!(!mixed.report.noise_removal_unavailable);
+
+    // The mix's microphone is the cleaned copy kept beside the recording, at the Track level; the
+    // copy holds the renderer's output for the recorded track (AAC, so within its error).
+    let copy = cornermark_video::voice_cache::file(&mic, &project.edits.audio.voice_cleanup);
+    let kept = read_audio(&copy).expect("the cleaned copy lies beside the recording").channels;
     let decoded = read_audio(&mic).unwrap();
     let want = voice::render(&decoded.channels, decoded.rate, &sound::sound_of(&project.edits.audio.voice_cleanup), None, &|| false)
         .unwrap()
         .channels;
     let got = left(&cleaned);
-    let n = got.len().min(want[0].len());
-    let worst = (0..n).fold(0.0f32, |m, i| m.max((got[i] - want[0][i]).abs()));
-    assert!(worst < 1e-6, "worst {worst}");
+    let n = got.len().min(kept[0].len());
+    let worst = (0..n).fold(0.0f32, |m, i| m.max((got[i] - kept[0][i]).abs()));
+    assert!(worst < 1e-6, "the mix plays the copy: worst {worst}");
+    let level = |s: &[f32]| Loudness::integrated(&[s.to_vec()], RATE);
+    assert!((level(&got) - level(&want[0])).abs() < 0.2, "the copy sounds as the renderer made it");
     // Leveling brings the cleaned voice to the target loudness; the plain mix stays quiet.
     let loud = Loudness::integrated(std::slice::from_ref(&got), RATE);
     assert!((loud - voice::Leveling::TARGET).abs() < 1.0, "cleaned {loud} LUFS");
@@ -90,7 +101,8 @@ fn the_export_mixes_the_cleaned_microphone_and_says_what_it_left_out() {
     let Some(mut project) = project_with_microphone(&folder) else { return };
     let mic = folder.join("mic.m4a");
     let recorded = std::fs::read(&mic).unwrap();
-    project.edits.audio.voice_cleanup = VoiceCleanup { is_on: true, ..VoiceCleanup::default() };
+    // Noise removal keeps voices, not this track's pure tones; the report still names it.
+    project.edits.audio.voice_cleanup = VoiceCleanup { is_on: true, noise_removal_strength: 0.0, ..VoiceCleanup::default() };
     let gpu = cornermark_video::Gpu::new().expect("a GPU");
     let output = dir.path().join("cleaned.mp4");
     let report = cornermark_video::export::export(
@@ -104,7 +116,7 @@ fn the_export_mixes_the_cleaned_microphone_and_says_what_it_left_out() {
     )
     .expect("exported");
     assert!(report.has_audio);
-    assert_eq!(report.voice_cleanup.noise_removal_unavailable, !voice::noise_removal_available());
+    assert!(!report.voice_cleanup.noise_removal_unavailable, "Noise removal at 0 is off, so nothing is left out");
     let sound = read_audio(&output).expect("a sound track");
     // AAC at 160 kbit/s keeps the loudness within a fraction of a dB.
     let loud = Loudness::integrated(&sound.channels[..1], sound.rate);
