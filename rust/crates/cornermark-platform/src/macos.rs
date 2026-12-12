@@ -79,6 +79,25 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
 }
 
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSModalResponseOK, NSSavePanel};
+    use objc2_foundation::{NSArray, NSString};
+    let mtm = MainThreadMarker::new()?;
+    let panel = NSSavePanel::savePanel(mtm);
+    panel.setNameFieldStringValue(&NSString::from_str(name));
+    panel.setCanCreateDirectories(true);
+    let types = NSArray::from_retained_slice(&[NSString::from_str("png"), NSString::from_str("jpg"), NSString::from_str("jpeg")]);
+    #[allow(deprecated)]
+    panel.setAllowedFileTypes(Some(&types));
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+    if panel.runModal() != NSModalResponseOK {
+        return None;
+    }
+    panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
+}
+
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     use objc2::AllocAnyThread;
     use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSLocale, NSString, NSTimeZone};
@@ -99,6 +118,59 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
         formatter.setTimeZone(Some(&zone));
     }
     formatter.stringFromDate(&NSDate::dateWithTimeIntervalSince1970(seconds)).to_string()
+}
+
+pub fn format_date(seconds: f64, template: &str, locale: &str, user_calendar: bool, utc: bool) -> String {
+    use objc2::AllocAnyThread;
+    use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSLocale, NSString, NSTimeZone};
+    let formatter = NSDateFormatter::new();
+    // As in `long_date`: naming the user's calendar in the locale gives `Date.FormatStyle`'s
+    // output; without it the locale's own calendar is used, as a plain `DateFormatter` does.
+    let calendar = user_calendar.then(|| NSCalendar::autoupdatingCurrentCalendar().calendarIdentifier().to_string());
+    let identifier = match calendar {
+        Some(calendar) => icu_locale(locale, &calendar),
+        None => icu_locale_own_calendar(locale),
+    };
+    let locale = NSLocale::initWithLocaleIdentifier(NSLocale::alloc(), &NSString::from_str(&identifier));
+    formatter.setLocale(Some(&locale));
+    formatter.setLocalizedDateFormatFromTemplate(&NSString::from_str(template));
+    // A single `j` asks for the hour's default digits, as ICU's skeleton matching gives Swift's
+    // `Date.FormatStyle` (`0:00`); the template method keeps the locale's `HH` (`00:00`).
+    if template.contains('j') && !template.contains("jj") {
+        let pattern = formatter.dateFormat().to_string();
+        formatter.setDateFormat(Some(&NSString::from_str(&single_hour(&pattern))));
+    }
+    if utc {
+        let zone = NSTimeZone::timeZoneForSecondsFromGMT(0);
+        formatter.setTimeZone(Some(&zone));
+    }
+    formatter.stringFromDate(&NSDate::dateWithTimeIntervalSince1970(seconds)).to_string()
+}
+
+/// `pattern` with `HH`/`hh` written `H`/`h`, outside quoted text.
+fn single_hour(pattern: &str) -> String {
+    let mut out = String::new();
+    let mut quoted = false;
+    let mut chars = pattern.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\'' {
+            quoted = !quoted;
+        } else if !quoted && (c == 'H' || c == 'h') && chars.peek() == Some(&c) {
+            chars.next();
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// [`icu_locale`] without a calendar: the locale's own.
+fn icu_locale_own_calendar(tag: &str) -> String {
+    let (base, extension) = tag.split_once("-u-").unwrap_or((tag, ""));
+    let parts: Vec<&str> = extension.split('-').collect();
+    match parts.iter().position(|p| *p == "nu").and_then(|i| parts.get(i + 1)) {
+        Some(system) => format!("{base}@numbers={system}"),
+        None => base.to_owned(),
+    }
 }
 
 /// A BCP 47 tag in ICU's form, the one Foundation formats with, on `calendar`:
@@ -155,6 +227,17 @@ pub fn local_now() -> [i32; 6] {
             return [1970, 1, 1, 0, 0, 0];
         }
         [tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec]
+    }
+}
+
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    // SAFETY: `localtime_r` fills the struct it is given and keeps no pointer to it.
+    unsafe {
+        let mut tm: Tm = std::mem::zeroed();
+        if localtime_r(&seconds, &mut tm).is_null() {
+            return (super::civil(seconds), 0);
+        }
+        ([tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec], tm.gmtoff as i64)
     }
 }
 
@@ -265,4 +348,11 @@ pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
     });
     let screen = under.or_else(|| NSScreen::mainScreen(mtm))?;
     Some((rect(screen.frame()), rect(screen.visibleFrame())))
+}
+
+/// Overlay panels already join every Space (Rune's collection behaviour): nothing to move.
+pub fn follow_current_desktop() {}
+
+pub fn pointer_pixels() -> Option<(f64, f64)> {
+    None
 }

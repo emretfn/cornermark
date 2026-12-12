@@ -156,3 +156,43 @@ fn a_microphone_without_access_is_left_out_with_a_notice_and_never_asked_for() {
     assert!(AudioLevel::measure(&sound.channels).peak > 0.05);
     std::fs::remove_dir_all(&run.dir).unwrap();
 }
+
+#[test]
+fn the_recording_panel_toggles_reach_the_microphone_and_system_audio() {
+    use cornermark::capture::record_panel::RecordingSource;
+    use cornermark::recording::audio::{MicrophoneAccess, SystemAudioAccess};
+    use cornermark::recording::sources::SourceToggles;
+    let store: SharedStore = shared(SettingsStore::memory());
+    let access = Arc::new(Mutex::new(DeviceAccess::NotAsked));
+    let asked = Arc::new(AtomicU32::new(0));
+    let (read, count, grant) = (access.clone(), asked.clone(), access.clone());
+    let services = AudioServices {
+        microphone_access: Arc::new(move || *read.lock().unwrap()),
+        request_microphone: Arc::new(move |done| {
+            count.fetch_add(1, Ordering::SeqCst);
+            *grant.lock().unwrap() = DeviceAccess::Allowed;
+            done(true)
+        }),
+        ..AudioServices::scripted()
+    };
+    let toggles = SourceToggles::new(store.clone());
+    toggles.set_access(RecordingSource::Microphone, Arc::new(MicrophoneAccess(services)));
+    toggles.set_access(RecordingSource::SystemAudio, Arc::new(SystemAudioAccess));
+
+    toggles.toggle(RecordingSource::SystemAudio);
+    assert!(lock(&store).value().recording.audio.system_audio, "system audio needs no permission");
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+
+    toggles.toggle(RecordingSource::Microphone);
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "turning the microphone on asks once, as the person wants it");
+    assert!(lock(&store).value().recording.audio.microphone);
+    let state = toggles.state();
+    assert!(state.on.contains(&RecordingSource::Microphone) && state.on.contains(&RecordingSource::SystemAudio));
+
+    toggles.toggle(RecordingSource::Microphone);
+    assert!(!lock(&store).value().recording.audio.microphone, "a second click turns it off");
+    *access.lock().unwrap() = DeviceAccess::Denied;
+    toggles.toggle(RecordingSource::Microphone);
+    assert!(!lock(&store).value().recording.audio.microphone, "a refused microphone stays off");
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "and is not asked again");
+}

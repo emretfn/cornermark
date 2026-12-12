@@ -41,6 +41,8 @@ fn run(name: &str, countdown: i64, permission: bool, events: &str) -> Run {
     lock(&store).update(|v| {
         v.recording.countdown = countdown;
         v.recording.fps = 30;
+        // No Quick Access card: the HUD names the saved file (Swift `recordingFinished`).
+        v.recording.show_quick_access = false;
     });
     let (mut app, _) = hot_keys::install(cornermark::app(), store.clone());
     let shell_store = store.clone();
@@ -137,7 +139,7 @@ fn a_record_link_counts_down_records_the_area_and_the_control_bar_stops_it() {
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{url}"}},
             {{"t": 0.3, "window": "recording-controls"}},
-            {{"t": 0.3, "key": "recording.time", "wait_s": 10}},
+            {{"t": 0.3, "key": "recording.time", "wait_s": 10, "type": "move"}},
             {{"t": 0.4, "key": "recording.stop", "type": "click"}},
             {{"t": 0.6, "type": "move", "x": 10, "y": 10}}]"#
     );
@@ -181,7 +183,7 @@ fn stopping_during_the_countdown_cancels_and_keeps_nothing() {
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{url}"}},
             {{"t": 0.3, "window": "recording-controls"}},
-            {{"t": 0.3, "key": "recording.stop", "wait_s": 10}},
+            {{"t": 0.3, "key": "recording.stop", "wait_s": 10, "type": "move"}},
             {{"t": 0.4, "key": "recording.stop", "type": "click"}},
             {{"t": 0.6, "type": "move", "x": 10, "y": 10}}]"#
     );
@@ -212,7 +214,7 @@ fn the_recording_overlay_records_the_area_picked_with_return() {
             {{"t": 0.6, "window": "capture-1", "type": "drag", "x": 100, "y": 50, "dx": 320, "dy": 180, "dur": 0.2}},
             {{"t": 1.0, "window": "capture-1", "type": "key", "name": "Enter"}},
             {{"t": 1.2, "window": "recording-controls"}},
-            {{"t": 1.2, "key": "recording.time", "wait_s": 10}},
+            {{"t": 1.2, "key": "recording.time", "wait_s": 10, "type": "move"}},
             {{"t": 1.3, "key": "recording.stop", "type": "click"}},
             {{"t": 1.5, "type": "move", "x": 10, "y": 10}}]"#
     );

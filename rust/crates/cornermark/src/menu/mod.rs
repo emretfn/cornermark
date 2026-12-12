@@ -29,8 +29,10 @@ pub struct Host {
 pub struct MenuPanel {
     /// What the model is made from; kept so a language change can make it again.
     pub inputs: PanelInputs,
-    /// How a recent capture's date is written. The history (C8) brings the real formatter.
+    /// How a recent capture's date is written (the live panel: `history::model::menu_date_text`).
     pub date_text: fn(f64) -> String,
+    /// A recent capture's thumbnail, when it is decoded (the live panel: `history::live::thumbnail`).
+    pub thumbnail: Thumbnails,
     pub model: MenuPanelModel,
     pub focus: MenuFocus,
     open: bool,
@@ -51,11 +53,19 @@ fn no_date(_: f64) -> String {
     String::new()
 }
 
+/// Finds a recent capture's thumbnail.
+pub type Thumbnails = fn(cornermark_core::document::Uuid) -> Option<crate::history::Thumbnail>;
+
+fn no_thumbnail(_: cornermark_core::document::Uuid) -> Option<crate::history::Thumbnail> {
+    None
+}
+
 impl MenuPanel {
     pub fn new(host: Host) -> MenuPanel {
         MenuPanel {
             inputs: PanelInputs::default(),
             date_text: no_date,
+            thumbnail: no_thumbnail,
             model: MenuPanelModel::default(),
             focus: MenuFocus::default(),
             open: false,

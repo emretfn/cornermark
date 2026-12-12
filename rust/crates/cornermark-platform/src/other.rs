@@ -39,9 +39,24 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    let _ = name;
+    None
+}
+
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     let _ = (locale, utc);
     super::iso_date(seconds)
+}
+
+pub fn format_date(seconds: f64, template: &str, locale: &str, user_calendar: bool, utc: bool) -> String {
+    let _ = (template, locale, user_calendar, utc);
+    let [_, _, _, h, m, s] = super::civil(seconds.floor() as i64);
+    format!("{} {h:02}:{m:02}:{s:02}", super::iso_date(seconds))
+}
+
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    (super::civil(seconds), 0)
 }
 
 pub fn tray_is_light() -> bool {
@@ -62,7 +77,7 @@ pub fn pointer_location() -> Option<(f64, f64)> {
     None
 }
 
-/// Screen capture on this system arrives with its own ticket (Windows: W2).
+/// No screen capture on systems the app does not ship on.
 pub mod screen {
     use crate::screen::{Display, Image, ScreenError, Window};
 
@@ -129,7 +144,7 @@ pub mod media {
         }
     }
 
-    pub fn read_video(_path: &Path, _each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+    pub fn read_video(_path: &Path, _limit: Option<usize>, _each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
         Err(MediaError::Unsupported)
     }
 }
@@ -179,6 +194,12 @@ pub fn watch_escape(_on_escape: impl Fn() + Send + Sync + 'static) -> Option<Key
 }
 
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    None
+}
+
+pub fn follow_current_desktop() {}
+
+pub fn pointer_pixels() -> Option<(f64, f64)> {
     None
 }
 

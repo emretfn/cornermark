@@ -157,7 +157,7 @@ impl Writer {
     }
 }
 
-pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }
@@ -220,6 +220,9 @@ pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<
             let ns = time * 100;
             times.push(ns);
             each(ns, &BgraFrame::packed(w, h, out));
+            if limit.is_some_and(|n| times.len() >= n) {
+                break;
+            }
         }
         Ok(VideoInfo { width: w, height: h, frame_times_ns: times, duration_ns: duration })
     }

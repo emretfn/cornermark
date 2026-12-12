@@ -230,3 +230,35 @@ impl LevelMeter {
         *self = LevelMeter::default();
     }
 }
+
+/// The recording panel's microphone toggle: reads access without asking, and asks only when the
+/// toggle is turned on while the system has not asked yet (Swift `RecordingSourceToggles.request`).
+pub struct MicrophoneAccess(pub AudioServices);
+
+impl super::sources::SourceAccess for MicrophoneAccess {
+    fn answer(&self) -> Option<super::sources::PermissionAnswer> {
+        use super::sources::PermissionAnswer as A;
+        Some(match (self.0.microphone_access)() {
+            DeviceAccess::Allowed => A::Allowed,
+            DeviceAccess::Denied => A::Denied,
+            DeviceAccess::NotAsked => A::NotAsked,
+        })
+    }
+
+    fn request(&self, done: Box<dyn FnOnce(bool) + Send>) {
+        (self.0.request_microphone)(done)
+    }
+}
+
+/// The recording panel's system audio toggle: it needs nothing beyond Screen Recording.
+pub struct SystemAudioAccess;
+
+impl super::sources::SourceAccess for SystemAudioAccess {
+    fn answer(&self) -> Option<super::sources::PermissionAnswer> {
+        None
+    }
+
+    fn request(&self, done: Box<dyn FnOnce(bool) + Send>) {
+        done(true)
+    }
+}

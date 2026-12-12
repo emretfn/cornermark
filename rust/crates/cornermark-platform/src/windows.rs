@@ -115,6 +115,51 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     picked
 }
 
+/// The shell's save dialog (`IFileSaveDialog`), PNG or JPEG, on the same COM terms as
+/// [`pick_folder`].
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    if init.is_err() {
+        let name = name.to_owned();
+        return std::thread::spawn(move || save_image_file(&name)).join().ok().flatten();
+    }
+    let picked = show_save_dialog(name, front_window());
+    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+    unsafe { CoUninitialize() };
+    picked
+}
+
+fn show_save_dialog(name: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+    use ::windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use ::windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FileSaveDialog, IFileSaveDialog, SIGDN_FILESYSPATH};
+    use ::windows::core::{HSTRING, PCWSTR};
+    let (png_name, png_spec) = (HSTRING::from("PNG"), HSTRING::from("*.png"));
+    let (jpeg_name, jpeg_spec) = (HSTRING::from("JPEG"), HSTRING::from("*.jpg;*.jpeg"));
+    let filters = [
+        COMDLG_FILTERSPEC { pszName: PCWSTR(png_name.as_ptr()), pszSpec: PCWSTR(png_spec.as_ptr()) },
+        COMDLG_FILTERSPEC { pszName: PCWSTR(jpeg_name.as_ptr()), pszSpec: PCWSTR(jpeg_spec.as_ptr()) },
+    ];
+    // SAFETY: COM is initialised on this thread (STA). The filter strings outlive the dialog
+    // call; the path string the shell allocates is freed with CoTaskMemFree.
+    unsafe {
+        let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT).ok()?;
+        dialog.SetFileTypes(&filters).ok()?;
+        let _ = dialog.SetDefaultExtension(&HSTRING::from("png"));
+        let _ = dialog.SetFileName(&HSTRING::from(name));
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let path = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let out = path.to_string().ok();
+        CoTaskMemFree(Some(path.0 as *const _));
+        out.map(std::path::PathBuf::from)
+    }
+}
+
 fn show_folder_dialog(prompt: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
     use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
     use ::windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
@@ -185,50 +230,107 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     }
 }
 
+/// `seconds` after 1970 as a `SYSTEMTIME`, in the system's zone unless `utc`.
+fn system_time(seconds: f64, utc: bool) -> Option<::windows::Win32::Foundation::SYSTEMTIME> {
+    use ::windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use ::windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+    // 100 ns ticks since 1601.
+    let ticks = ((seconds + 11_644_473_600.0) * 10_000_000.0).max(0.0) as u64;
+    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let mut time = SYSTEMTIME::default();
+    // SAFETY: both point at live values of the right types.
+    unsafe { FileTimeToSystemTime(&file, &mut time) }.ok()?;
+    if !utc {
+        let mut local = SYSTEMTIME::default();
+        // SAFETY: as above; no time zone argument means the system's.
+        if unsafe { SystemTimeToTzSpecificLocalTime(None, &time, &mut local) }.is_ok() {
+            time = local;
+        }
+    }
+    Some(time)
+}
+
+/// Windows has no date templates: the template's date part is written with a picture built from
+/// it (`d MMM`, `d MMM yyyy`), and its time part in the user's time format for `locale`, with or
+/// without seconds as the template asks. The user's calendar is the only one (see
+/// docs/windows-deviations.md).
+pub fn format_date(seconds: f64, template: &str, locale: &str, _user_calendar: bool, utc: bool) -> String {
+    use ::windows::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
+    use ::windows::core::PCWSTR;
+    let Some(time) = system_time(seconds, utc) else { return super::iso_date(seconds) };
+    let name: Vec<u16> = locale.split("-u-").next().unwrap_or(locale).encode_utf16().chain(Some(0)).collect();
+    let has_year = template.contains('y');
+    let has_day = template.contains('d');
+    let has_time = template.contains('H') || template.contains('h') || template.contains('j');
+    let mut parts = Vec::new();
+    if has_day {
+        let picture: Vec<u16> = (if has_year { "d MMM yyyy" } else { "d MMM" }).encode_utf16().chain(Some(0)).collect();
+        let mut buffer = [0u16; 128];
+        // SAFETY: both strings are NUL-terminated and outlive the call; the API writes at most `buffer.len()` units.
+        let written = unsafe {
+            GetDateFormatEx(
+                PCWSTR(name.as_ptr()),
+                Default::default(),
+                Some(&time),
+                PCWSTR(picture.as_ptr()),
+                Some(&mut buffer),
+                PCWSTR::null(),
+            )
+        };
+        if let Some(len) = usize::try_from(written).ok().and_then(|n| n.checked_sub(1)) {
+            parts.push(String::from_utf16_lossy(&buffer[..len]));
+        }
+    }
+    if has_time {
+        let flags = if template.contains('s') { Default::default() } else { TIME_NOSECONDS };
+        let mut buffer = [0u16; 128];
+        // SAFETY: as above.
+        let written = unsafe { GetTimeFormatEx(PCWSTR(name.as_ptr()), flags, Some(&time), PCWSTR::null(), Some(&mut buffer)) };
+        if let Some(len) = usize::try_from(written).ok().and_then(|n| n.checked_sub(1)) {
+            parts.push(String::from_utf16_lossy(&buffer[..len]));
+        }
+    }
+    if parts.is_empty() { super::iso_date(seconds) } else { parts.join(" ") }
+}
+
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    let fields = |t: ::windows::Win32::Foundation::SYSTEMTIME| [t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond].map(i32::from);
+    match (system_time(seconds as f64, true), system_time(seconds as f64, false)) {
+        (Some(u), Some(l)) => {
+            let (u, l) = (fields(u), fields(l));
+            let secs = |f: [i32; 6]| super::days_from_civil(f[0], f[1], f[2]) * 86_400 + i64::from(f[3] * 3600 + f[4] * 60 + f[5]);
+            (l, secs(l) - secs(u))
+        }
+        _ => (super::civil(seconds), 0),
+    }
+}
+
 pub fn local_now() -> [i32; 6] {
     // SAFETY: fills and returns a plain struct; no pointers involved.
     let t = unsafe { ::windows::Win32::System::SystemInformation::GetLocalTime() };
     [t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond].map(i32::from)
 }
 
+/// Windows has no capture sound (Snipping Tool and Win+Print Screen play none).
 pub fn play_capture_sound() {}
 
+/// `GetCursorPos`, laid into global points with the displays.
 pub fn pointer_location() -> Option<(f64, f64)> {
-    None
+    screen::layout().point(screen::cursor()?)
 }
 
-/// Screen capture on this system arrives with its own ticket (Windows: W2).
-pub mod screen {
-    use crate::screen::{Display, Image, ScreenError, Window};
-
-    pub fn displays() -> Result<Vec<Display>, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn capture_display(_id: u32, _width: u32, _height: u32) -> Result<Image, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn windows() -> Result<Vec<Window>, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn shared_display_count() -> Result<usize, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn capture_window(_id: u32, _include_shadow: bool) -> Result<Image, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-}
+/// Displays, windows and their pictures (DXGI duplication and Windows.Graphics.Capture).
+pub mod screen;
 
 pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Windows needs no activation: the overlay takes the keys through Rune's `request_keys`, and
-/// Windows gives the foreground back to the window under it when the overlay hides.
+/// Windows gives the foreground back to the window under it when the overlay hides. What it does
+/// need is the overlays on the virtual desktop in front ([`follow_current_desktop`]).
 pub fn activate_app() -> Option<i32> {
+    follow_current_desktop();
     None
 }
 
@@ -286,8 +388,63 @@ pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyW
     Some(KeyWatch(hook))
 }
 
+/// The monitor under `GetCursorPos`: its frame and work area (without the taskbar).
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
-    None
+    screen::layout().screen(screen::cursor()?)
+}
+
+/// Moves this process's overlays (top-level tool windows) that live on another virtual desktop
+/// to the one in front, through the shell's public `IVirtualDesktopManager`. Windows keeps a
+/// window on the desktop it was first shown on, so a prewarmed overlay would otherwise open
+/// out of sight after the user switched desktops. Windows has no public way to pin a window to
+/// every desktop (the shell's own pinning API is private), so this runs each time one shows.
+pub fn follow_current_desktop() {
+    use ::windows::Win32::Foundation::{HWND, LPARAM};
+    use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
+    use ::windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
+    use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GWL_EXSTYLE, GetWindowLongW, IsWindowVisible, WS_EX_TOOLWINDOW};
+    use ::windows::core::{BOOL, GUID};
+
+    unsafe extern "system" fn each(hwnd: HWND, data: LPARAM) -> BOOL {
+        // SAFETY: `data` is the `Vec` below, alive for the whole enumeration.
+        unsafe { &mut *(data.0 as *mut Vec<HWND>) }.push(hwnd);
+        true.into()
+    }
+    // SAFETY: balanced below when it succeeded; on a thread already in another apartment COM
+    // is usable as it is.
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // SAFETY: COM objects used on this thread and released on drop; window handles are only read
+    // or moved (MoveWindowToDesktop accepts only this process's windows).
+    unsafe {
+        if let Ok(manager) = CoCreateInstance::<_, IVirtualDesktopManager>(&VirtualDesktopManager, None, CLSCTX_ALL) {
+            let mut all: Vec<HWND> = Vec::new();
+            let _ = EnumWindows(Some(each), LPARAM(&mut all as *mut _ as isize));
+            let me = ::windows::Win32::System::Threading::GetCurrentProcessId();
+            // The desktop in front: that of the frontmost visible window on it (EnumWindows walks
+            // the z-order from the top). Windows shown on every desktop answer GUID_NULL.
+            let current = all.iter().find_map(|&h| {
+                (IsWindowVisible(h).as_bool() && manager.IsWindowOnCurrentVirtualDesktop(h).is_ok_and(|on| on.as_bool()))
+                    .then(|| manager.GetWindowDesktopId(h).ok())
+                    .flatten()
+                    .filter(|id| *id != GUID::zeroed())
+            });
+            if let Some(current) = current {
+                for &h in all.iter().filter(|&&h| screen::process_of(h) == me) {
+                    let tool = GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0;
+                    if tool && manager.IsWindowOnCurrentVirtualDesktop(h).is_ok_and(|on| !on.as_bool()) {
+                        let _ = manager.MoveWindowToDesktop(h, &current);
+                    }
+                }
+            }
+        }
+        if init.is_ok() {
+            CoUninitialize();
+        }
+    }
+}
+
+pub fn pointer_pixels() -> Option<(f64, f64)> {
+    screen::cursor().map(|(x, y)| (f64::from(x), f64::from(y)))
 }
 
 /// No live stream on this system yet.

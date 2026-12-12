@@ -78,6 +78,10 @@ pub trait Features {
     fn is_recording(&self) -> bool {
         false
     }
+    /// Where the recording is, for the menu panel's recording rows.
+    fn recording_phase(&self) -> crate::menu::model::RecordingPhase {
+        crate::menu::model::RecordingPhase::Idle
+    }
     fn capture(&mut self, _mode: CaptureMode) -> Outcome {
         Later(Feature::Capture)
     }
@@ -203,6 +207,10 @@ impl Features for ShellFeatures {
         self.recording.as_ref().is_some_and(crate::recording::Recordings::is_recording)
     }
 
+    fn recording_phase(&self) -> crate::menu::model::RecordingPhase {
+        self.recording.as_ref().map_or(crate::menu::model::RecordingPhase::Idle, |r| r.status().phase.panel())
+    }
+
     fn start_recording(&mut self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
         match &self.recording {
             Some(r) => r.start(target, style),
@@ -213,6 +221,13 @@ impl Features for ShellFeatures {
     fn stop_recording(&mut self) -> Outcome {
         match &self.recording {
             Some(r) => r.stop(),
+            None => Outcome::NotAvailableYet(Feature::Recording),
+        }
+    }
+
+    fn control_recording(&mut self, control: RecordingControl) -> Outcome {
+        match &self.recording {
+            Some(r) => r.control(control),
             None => Outcome::NotAvailableYet(Feature::Recording),
         }
     }
@@ -245,6 +260,10 @@ impl Features for ShellFeatures {
         let Some(shell) = &self.shell else { return Outcome::NotAvailableYet(Feature::Updates) };
         shell.update(|s, tx| s.perform_update(tx));
         Outcome::Done
+    }
+
+    fn open_history(&mut self) -> Outcome {
+        if crate::history::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::History) }
     }
 
     fn whats_new(&mut self) -> Outcome {

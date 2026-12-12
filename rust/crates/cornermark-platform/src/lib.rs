@@ -26,6 +26,7 @@ pub mod audio;
 pub mod media;
 pub mod stream;
 pub mod windows_privacy;
+pub mod windows_screen;
 
 /// Prepares this process to be the app's one running instance, before any window or tray icon
 /// exists. `app_id` is the bundle identifier; `schemes` are the URL schemes the app owns.
@@ -52,6 +53,23 @@ pub fn system_locale() -> Option<String> {
 /// the system's time zone (tests).
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     os::long_date(seconds, locale, utc)
+}
+
+/// A date written from a date-format template (`HH:mm:ss`, `d MMM HH:mm`, `yMMMdjmm`), the way
+/// macOS lays the template out for `locale` (`NSDateFormatter.setLocalizedDateFormatFromTemplate`).
+/// `user_calendar` writes it in the user's calendar, as Swift's `Date.FormatStyle` does; otherwise
+/// in the locale's own (a Persian interface writes Persian months, as a `DateFormatter` does).
+/// Windows writes the same fields in the user's date and time pictures for `locale`; elsewhere ISO
+/// `2026-11-03 14:05:09`. `seconds` counts from 1970; `utc` writes it in UTC instead of the system's
+/// time zone (tests).
+pub fn format_date(seconds: f64, template: &str, locale: &str, user_calendar: bool, utc: bool) -> String {
+    os::format_date(seconds, template, locale, user_calendar, utc)
+}
+
+/// The local time of `seconds` after 1970: `[year, month, day, hour, minute, second]` and the
+/// zone's offset from UTC in seconds then (east positive). UTC where the zone is not read.
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    os::local_time(seconds)
 }
 
 /// Whether the app may use a camera or microphone.
@@ -112,6 +130,12 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
     os::pick_folder(prompt)
 }
 
+/// Asks where to save an image with the system's save panel, `name` filled in, PNG or JPEG
+/// (Swift's editor `NSSavePanel`). Blocks until it closes; `None` when cancelled or unavailable.
+pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
+    os::save_image_file(name)
+}
+
 /// Exchanges two paths in one step (macOS `renamex_np(RENAME_SWAP)`, as the Swift updater swaps
 /// the staged and running app): neither is ever missing, and a failure leaves both untouched. Both
 /// must exist on the same volume. Elsewhere it fails with `Unsupported`.
@@ -142,10 +166,17 @@ pub fn local_now() -> [i32; 6] {
     os::local_now()
 }
 
-/// Where the pointer is, in global AppKit points (y up), or `None` where it is not read yet
-/// (Windows: W2). A read; no permission involved.
+/// Where the pointer is, in global AppKit points (y up), or `None` where it cannot be read. On
+/// Windows the desktop's pixels are laid into points per display ([`windows_screen::Layout`]).
+/// A read; no permission involved.
 pub fn pointer_location() -> Option<(f64, f64)> {
     os::pointer_location()
+}
+
+/// Where the pointer is in desktop pixels (Windows' `GetCursorPos`, Rune's native display
+/// space there); `None` on macOS, whose native space is points ([`pointer_location`]).
+pub fn pointer_pixels() -> Option<(f64, f64)> {
+    os::pointer_pixels()
 }
 
 /// The CPU time this process has used so far, user and system together, for the recording CPU
@@ -155,7 +186,8 @@ pub fn process_cpu_time() -> Option<std::time::Duration> {
 }
 
 /// The sound after a capture: macOS plays "Grab" (or the alert sound when the system has no
-/// such sound), as the Swift app does. Windows plays nothing yet (docs/windows-deviations.md).
+/// such sound), as the Swift app does. Windows has no capture sound and plays nothing
+/// (docs/windows-deviations.md).
 pub fn play_capture_sound() {
     os::play_capture_sound();
 }
@@ -187,10 +219,17 @@ pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyW
 }
 
 /// The frame and the visible frame (without the menu bar and the Dock) of the display under the
-/// pointer, `[x, y, width, height]` in global points (Swift `NSScreen` under `mouseLocation`).
-/// Main thread only; `None` elsewhere and on systems not read yet.
+/// pointer, `[x, y, width, height]` in global points (Swift `NSScreen` under `mouseLocation`;
+/// Windows: the monitor's rect and work area). macOS: main thread only. `None` when unknown.
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
     os::pointer_screen()
+}
+
+/// Brings this app's overlays to the virtual desktop in front before one shows (Windows keeps a
+/// window on the desktop it was first shown on). macOS overlays join every Space already, so it
+/// does nothing there. Call on the UI thread.
+pub fn follow_current_desktop() {
+    os::follow_current_desktop();
 }
 
 /// Still pictures of the screen (the Capture boundary's system side). Coordinates are global
@@ -202,7 +241,7 @@ pub mod screen {
     /// A connected display.
     #[derive(Clone, Debug, PartialEq)]
     pub struct Display {
-        /// `CGDirectDisplayID` on macOS.
+        /// `CGDirectDisplayID` on macOS, the `HMONITOR` on Windows ([`super::windows_screen::id`]).
         pub id: u32,
         /// `[x, y, width, height]` in global points.
         pub frame: [f64; 4],
@@ -213,7 +252,7 @@ pub mod screen {
     /// A window on screen.
     #[derive(Clone, Debug, PartialEq)]
     pub struct Window {
-        /// `CGWindowID` on macOS.
+        /// `CGWindowID` on macOS, the `HWND` on Windows.
         pub id: u32,
         pub title: String,
         pub app_name: String,
@@ -242,7 +281,8 @@ pub mod screen {
         Other(String),
     }
 
-    /// The connected displays, read from the display configuration (no capture, no permission).
+    /// The connected displays, read from the display configuration (no capture, no permission),
+    /// the main/primary display first.
     pub fn displays() -> Result<Vec<Display>, ScreenError> {
         super::os::screen::displays()
     }
@@ -264,10 +304,21 @@ pub mod screen {
         super::os::screen::shared_display_count()
     }
 
-    /// One window by itself through a single-window filter, whatever covers it.
+    /// One window by itself through a single-window filter, whatever covers it. Windows draws no
+    /// window shadow into a capture, so `include_shadow` does nothing there.
     pub fn capture_window(id: u32, include_shadow: bool) -> Result<Image, ScreenError> {
         super::os::screen::capture_window(id, include_shadow)
     }
+
+    /// The overlay target for display `id` (Rune names Windows displays by `HMONITOR`).
+    pub fn native_display(id: u32) -> rune::NativeDisplayId {
+        if cfg!(windows) { rune::NativeDisplayId::Windows(super::windows_screen::handle(id)) } else { rune::NativeDisplayId::MacOS(id) }
+    }
+
+    /// A window of this process for tests on Windows: four coloured quadrants
+    /// ([`test_window::COLOURS`]), closed on drop. Tests capture only this window.
+    #[cfg(windows)]
+    pub use super::os::screen::test_window;
 }
 
 /// UTC now as `[year, month, day, hour, minute, second]` (civil-from-days), for systems whose
@@ -278,8 +329,19 @@ fn utc_now() -> [i32; 6] {
     civil(secs)
 }
 
+/// Days from 1970-01-01 to `year-month-day` (Howard Hinnant's days-from-civil).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn days_from_civil(year: i32, month: i32, day: i32) -> i64 {
+    let y = i64::from(year) - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// `[year, month, day, hour, minute, second]` of `secs` after 1970-01-01 00:00:00.
-#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 fn civil(secs: i64) -> [i32; 6] {
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Howard Hinnant's days-to-civil.
