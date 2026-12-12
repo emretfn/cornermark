@@ -6,19 +6,24 @@
 //! 1. the backdrop: the fill and the recording's shadow ([`cornermark_render::video::backdrop`],
 //!    drawn on the CPU once per size and look, uploaded once);
 //! 2. the recording, placed by the frame's crop and clipped to the rounded frame (here, in WGSL);
-//! 3. later tickets' overlays inside the same clip: the camera bubble, click rings and the
-//!    keystroke badge, then the pointer (V4), and motion blur as an average of several draws (V3).
-//!    They go after the recording draw in [`Compositor::draw`], in recording points through
-//!    [`Placement`].
+//! 3. the overlays inside the same clip (V4): the camera bubble (which ignores the crop), click
+//!    rings and the keystroke badge, then the pointer, in recording points through
+//!    [`Placement::mapping`]. They are painted on the CPU by `cornermark-render`'s painters (the
+//!    ones the recorder uses) into a transparent layer over just the box they touch, which the
+//!    GPU lays over the recording. Motion blur (V3) averages several whole draws.
 //!
 //! Output is 8-bit, read back in the order the caller asked for ([`PixelOrder`]): BGRA for the
 //! encoders, RGBA for PNGs and Rune's `Pixels`.
 
 use cornermark_core::frame_state::{FrameState, ZoomRect};
-use cornermark_core::geometry::Rect;
+use cornermark_core::geometry::{Rect, Size};
+use cornermark_core::input::{ClickHighlight, KeystrokeDisplay};
 use cornermark_core::project::RecordingProject;
 use cornermark_core::video_export::VideoCanvas;
 use cornermark_render::Image;
+use cornermark_render::camera::{CameraPicture, Frame as CameraTarget, paint_camera_mapped};
+use cornermark_render::input::{InputFrame, InputInk, badge_frame, paint_input_mapped, ring_halo_width};
+use cornermark_render::pointer::{Mapping, paint_pointer, reach};
 
 use crate::gpu::Gpu;
 
@@ -103,6 +108,17 @@ impl Placement {
         let p = self.picture(crop);
         (p.width() / self.point_width, p.height() / self.point_height)
     }
+
+    /// Recording points to target pixels with `crop` showing (Swift `enterRecordingPoints`).
+    pub fn mapping(&self, crop: &ZoomRect) -> Mapping {
+        let p = self.picture(crop);
+        Mapping { sx: p.width() / self.point_width, sy: p.height() / self.point_height, ox: p.min_x(), oy: p.min_y() }
+    }
+
+    /// The recorded area in points.
+    pub fn area(&self) -> Size {
+        Size::new(self.point_width, self.point_height)
+    }
 }
 
 #[repr(C)]
@@ -139,6 +155,15 @@ pub struct Compositor {
     target_view: wgpu::TextureView,
     backdrop: Option<Layer>,
     source: Option<Layer>,
+    /// The overlays, premultiplied RGBA at the target's size; only the box a frame touches is
+    /// painted and uploaded.
+    overlay: Option<Layer>,
+    overlay_box: Option<Rect>,
+    scratch: Vec<u8>,
+    camera: Option<CameraPicture>,
+    highlight: ClickHighlight,
+    keystrokes: KeystrokeDisplay,
+    ink: InputInk,
     /// Read-back buffers: a frame's copy can be under way while the one before is read.
     slots: Vec<Slot>,
     next_slot: usize,
@@ -258,6 +283,13 @@ impl Compositor {
             target_view,
             backdrop: None,
             source: None,
+            overlay: None,
+            overlay_box: None,
+            scratch: Vec::new(),
+            camera: None,
+            highlight: project.edits.clicks,
+            keystrokes: project.edits.keystrokes,
+            ink: InputInk::DESIGN,
             slots,
             next_slot: 0,
             row,
@@ -288,6 +320,8 @@ impl Compositor {
     pub fn set_project(&mut self, project: &RecordingProject, picture: Option<&Image>) {
         let (w, h) = (self.placement.width, self.placement.height);
         self.placement = Placement::new(project, w, h);
+        self.highlight = project.edits.clicks;
+        self.keystrokes = project.edits.keystrokes;
         self.backdrop = cornermark_render::video::backdrop(&self.placement.canvas, w, h, picture).map(|image| {
             let mut layer = self.layer(w, h, wgpu::TextureFormat::Rgba8Unorm, "backdrop");
             self.upload(&mut layer, image.rgba(), w as usize * 4);
@@ -355,9 +389,108 @@ impl Compositor {
         self.source = Some(layer);
     }
 
+    /// Hands the camera file's picture for the next frames (BGRA rows, like the recording's),
+    /// or `None` when there is none: the bubble is then not drawn.
+    pub fn set_camera(&mut self, picture: Option<SourcePicture<'_>>) {
+        self.camera = picture.map(|p| {
+            let (w, h) = (p.width.max(1), p.height.max(1));
+            let row = w as usize * 4;
+            let mut rgba = vec![0u8; row * h as usize];
+            for (y, out) in rgba.chunks_exact_mut(row).enumerate() {
+                if let Some(src) = p.bgra.get(y * p.stride..y * p.stride + row) {
+                    for (o, i) in out.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0) {
+                        *o = [i[2], i[1], i[0], i[3]];
+                    }
+                }
+            }
+            CameraPicture::new(w, h, row, &rgba)
+        });
+    }
+
+    /// The colours of click rings and the keystroke badge ([`InputInk::DESIGN`] unless set).
+    pub fn set_ink(&mut self, ink: InputInk) {
+        self.ink = ink;
+    }
+
+    /// The pixels of the target the overlays of `state` can touch, clipped to the frame when it is
+    /// framed: the box painted and uploaded. `None` when there is nothing to draw.
+    fn overlay_box(&self, state: &FrameState) -> Option<Rect> {
+        let p = &self.placement;
+        let mut boxes: Vec<Rect> = Vec::new();
+        if let (Some(placed), Some(_)) = (&state.camera, &self.camera) {
+            // The shadow reaches 1.5 blurs (0.08 of the height, CoreGraphics counts it in device
+            // pixels from the height in points) plus its offset beyond the bubble.
+            let r = p.mapping(&ZoomRect::FULL).rect(&placed.rect);
+            boxes.push(r.inflated(r.height().max(placed.rect.height()) * 0.14 + 2.0));
+        }
+        let map = p.mapping(&state.crop);
+        for ring in &state.input.rings {
+            let reach = ring.radius + ring_halo_width(&self.highlight);
+            boxes.push(map.rect(&Rect::new(ring.x - reach, ring.y - reach, 2.0 * reach, 2.0 * reach)).inflated(2.0));
+        }
+        if let Some(badge) = &state.input.badge {
+            let r = badge_frame(&badge.text, p.area(), &self.keystrokes);
+            let grown = r.inset_by(-r.width() * (badge.scale.max(1.0) - 1.0) / 2.0, -r.height() * (badge.scale.max(1.0) - 1.0) / 2.0);
+            boxes.push(map.rect(&grown).inflated(12.0 * 1.5 + 3.0 + 2.0));
+        }
+        if let Some(cursor) = &state.cursor {
+            boxes.push(map.rect(&reach(cursor)).inflated(2.0));
+        }
+        let mut all = boxes.into_iter().reduce(|a, b| a.union(&b))?;
+        all = all.intersection(&Rect::new(0.0, 0.0, f64::from(p.width), f64::from(p.height)));
+        if p.canvas.has_backdrop() {
+            all = all.intersection(&p.frame().inset_by(-1.0, -1.0));
+        }
+        let all = all.integral_clamped(&Rect::new(0.0, 0.0, f64::from(p.width), f64::from(p.height)));
+        (!all.is_null() && !all.is_empty()).then_some(all)
+    }
+
+    /// Paints the overlays of `state` into a transparent layer over their box and uploads it.
+    fn paint_overlays(&mut self, state: &FrameState) {
+        self.overlay_box = self.overlay_box(state);
+        let Some(b) = self.overlay_box else { return };
+        let (bx, by, bw, bh) = (b.min_x() as u32, b.min_y() as u32, b.width() as u32, b.height() as u32);
+        let mut data = std::mem::take(&mut self.scratch);
+        data.clear();
+        data.resize(bw as usize * bh as usize * 4, 0);
+        let p = self.placement;
+        let shift = |m: Mapping| m.shifted(f64::from(bx), f64::from(by));
+        if let (Some(placed), Some(camera)) = (&state.camera, &self.camera) {
+            let mut target = CameraTarget { data: &mut data, width: bw, height: bh, stride: bw as usize * 4 };
+            paint_camera_mapped(&mut target, camera, placed, shift(p.mapping(&ZoomRect::FULL)));
+        }
+        let map = shift(p.mapping(&state.crop));
+        let mut frame = InputFrame { data: &mut data, width: bw, height: bh, stride: bw as usize * 4, bgra: false };
+        if !state.input.is_empty() {
+            paint_input_mapped(&mut frame, &state.input, p.area(), map, &self.highlight, &self.keystrokes, &self.ink);
+        }
+        if let Some(cursor) = &state.cursor {
+            paint_pointer(&mut frame, cursor, map);
+        }
+        let (w, h) = (p.width, p.height);
+        if self.overlay.is_none() {
+            self.overlay = Some(self.layer(w, h, wgpu::TextureFormat::Rgba8Unorm, "overlay"));
+        }
+        let layer = self.overlay.as_ref().expect("an overlay layer");
+        self.gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &layer.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x: bx, y: by, z: 0 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &data,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(bw * 4), rows_per_image: Some(bh) },
+            wgpu::Extent3d { width: bw, height: bh, depth_or_array_layers: 1 },
+        );
+        self.scratch = data;
+    }
+
     /// Draws `state` with the picture last given to [`Compositor::set_source`] (black without one)
-    /// and leaves it in [`Compositor::target`].
+    /// and the camera last given to [`Compositor::set_camera`], and leaves it in
+    /// [`Compositor::target`].
     pub fn draw(&mut self, state: &FrameState) {
+        self.paint_overlays(state);
         let p = self.placement;
         let (w, h) = (p.width as f32, p.height as f32);
         let frame = p.frame();
@@ -386,6 +519,20 @@ impl Compositor {
             };
             self.gpu.queue.write_buffer(&source.uniform, 0, bytemuck::bytes_of(&draw));
         }
+        let overlay = self.overlay_box.and(self.overlay.as_ref());
+        if let (Some(layer), Some(b)) = (overlay, self.overlay_box) {
+            let draw = Draw {
+                target: [w, h],
+                mode: 2,
+                clip_on: u32::from(framed),
+                quad: rect(&b),
+                frame: rect(&frame),
+                radius: p.corner_radius() as f32,
+                texels: [w, h],
+                ..Draw::default()
+            };
+            self.gpu.queue.write_buffer(&layer.uniform, 0, bytemuck::bytes_of(&draw));
+        }
         let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("compositor") });
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -402,7 +549,7 @@ impl Compositor {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.pipeline);
-            for layer in [&self.backdrop, &self.source].into_iter().flatten() {
+            for layer in [self.backdrop.as_ref(), self.source.as_ref(), overlay].into_iter().flatten() {
                 pass.set_bind_group(0, &layer.bind, &[]);
                 pass.draw(0..4, 0..1);
             }

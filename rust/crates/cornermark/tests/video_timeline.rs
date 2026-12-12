@@ -394,6 +394,8 @@ fn save_as_copies_the_project_and_edits_the_copy() {
 #[test]
 fn a_custom_ratio_starts_from_the_videos_size_and_takes_typed_sides() {
     let Some(mut w) = world(15) else { return };
+    // The ratio is in the Background section (V4's rail opens on Cursor).
+    w.click("video.rail.background");
     assert!(w.find_opt("video.background.aspect.width").is_none());
     // Custom is the menu's last item, after the presets.
     w.rt.update(|s, _| s.pick_aspect(VideoAspect::PRESETS.len()));

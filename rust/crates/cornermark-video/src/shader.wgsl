@@ -1,6 +1,8 @@
-// The video compositor's one shader (Swift `ExportFrameRenderer.draw`). Two draws per frame:
-// mode 0 copies the backdrop (fill and shadow, drawn once on the CPU) pixel for pixel; mode 1
-// draws the recording where the crop puts it, clipped to the rounded frame. Everything is in
+// The video compositor's one shader (Swift `ExportFrameRenderer.draw`). Up to three draws per
+// frame: mode 0 copies the backdrop (fill and shadow, drawn once on the CPU) pixel for pixel;
+// mode 1 draws the recording where the crop puts it, clipped to the rounded frame; mode 2 lays
+// the overlays (camera, rings, badge, pointer; premultiplied, painted on the CPU) over it pixel
+// for pixel, inside the same clip. Everything is in
 // target pixels, y down, on 8-bit sRGB-encoded values as CoreGraphics composites them.
 
 struct Draw {
@@ -70,6 +72,9 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     }
     if cov <= 0.0 {
         discard;
+    }
+    if d.mode == 2u {
+        return textureLoad(tex, vec2<i32>(floor(p)), 0) * cov;
     }
     // One to one on whole pixels (an export at the original size): the texel itself, which is
     // what the filter below gives there too.

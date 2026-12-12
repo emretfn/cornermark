@@ -4,14 +4,18 @@
 //!
 //! `cargo run --release --locked -p cornermark-video --example export_bench -- <movie> <out dir>`
 //!
-//! The `heavy` project's zooms, pointer and motion blur are V3's and V4's: until they land, the
-//! frames carry the background, padding, shadow and rounded corners only.
+//! The `heavy` project's pointer (scale 1.4, pressed at each click) and clicks are drawn (V4);
+//! its zooms and motion blur are V3's: until they land, the rest is background, padding, shadow
+//! and rounded corners.
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use cornermark_core::project::{ProjectEdits, ProjectEvents, ProjectSource, RecordingProject, VideoBackground, VideoFill};
+use cornermark_core::input::ClickEvent;
+use cornermark_core::project::{
+    CursorSettings, PointerSample, ProjectEdits, ProjectEvents, ProjectSource, RecordingProject, VideoBackground, VideoFill,
+};
 use cornermark_core::video_export::ExportSettings;
 use cornermark_video::{Gpu, export};
 
@@ -31,7 +35,26 @@ fn main() {
         duration,
         ..ProjectSource::default()
     };
+    // Swift `makeProject(heavy:)`: a pointer sample every 1/60 s, a click every 2.5 s.
+    let (pw, ph) = (f64::from(w) / 2.0, f64::from(h) / 2.0);
+    let at = |t: f64| (pw * (0.5 + 0.38 * (t * 1.3).sin()), ph * (0.5 + 0.35 * (t * 2.1 + 1.0).sin()));
+    let pointer = (0..=(duration * 60.0) as usize)
+        .map(|k| {
+            let t = k as f64 / 60.0;
+            let (x, y) = at(t);
+            PointerSample { t, x, y }
+        })
+        .collect();
+    let clicks = (0..)
+        .map(|k| 1.0 + 2.5 * f64::from(k))
+        .take_while(|&t| t < duration)
+        .map(|t| {
+            let (x, y) = at(t);
+            ClickEvent { t, x, y }
+        })
+        .collect();
     let edits = ProjectEdits {
+        cursor: CursorSettings { scale: 1.4, presses_on_click: true, ..CursorSettings::default() },
         clips: vec![cornermark_core::clip_timeline::Clip { start: 0.0, end: duration }],
         background: VideoBackground {
             fill: VideoFill::Gradient(2),
@@ -42,7 +65,7 @@ fn main() {
         },
         ..ProjectEdits::default()
     };
-    let project = RecordingProject::new(source, ProjectEvents::default(), edits);
+    let project = RecordingProject::new(source, ProjectEvents::new(pointer, clicks, Vec::new()), edits);
     std::fs::create_dir_all(out).unwrap();
     let output = out.join("out-heavy-rust.mp4");
     let (wall, cpu) = (Instant::now(), cornermark_platform::process_cpu_time().unwrap_or_default());
@@ -52,7 +75,7 @@ fn main() {
             .expect("exported");
     let (wall, cpu) = (wall.elapsed().as_secs_f64(), (cornermark_platform::process_cpu_time().unwrap_or_default() - cpu).as_secs_f64());
     println!(
-        "scenario=heavy-v1 wall_s={wall:.3} rt_factor={:.3} cpu_s={cpu:.3} avg_cores={:.2} frames={} size={}x{} bytes={} audio={} gpu=\"{}\" out={}",
+        "scenario=heavy-v4 wall_s={wall:.3} rt_factor={:.3} cpu_s={cpu:.3} avg_cores={:.2} frames={} size={}x{} bytes={} audio={} gpu=\"{}\" out={}",
         duration / wall,
         cpu / wall,
         report.frames_written,

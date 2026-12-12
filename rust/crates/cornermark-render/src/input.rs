@@ -14,6 +14,7 @@ use cornermark_core::input::{
 use tiny_skia::{BlendMode, Color, FillRule, LineCap, Mask, Pixmap, PixmapPaint, Transform};
 
 use crate::paint::{Target, ellipse_path, rounded_rect_path, shadowed};
+use crate::pointer::Mapping;
 use crate::text::TextLayout;
 
 /// The colours of the marks (Swift `InputOverlayInk`), straight alpha.
@@ -29,7 +30,43 @@ pub struct InputInk {
     pub badge_border: [Rgba; 2],
 }
 
+const fn rgba(r: f64, g: f64, b: f64, a: f64) -> Rgba {
+    Rgba { r, g, b, a }
+}
+
+const fn hex(v: u32) -> Rgba {
+    rgba((v >> 16) as f64 / 255.0, ((v >> 8) & 0xFF) as f64 / 255.0, (v & 0xFF) as f64 / 255.0, 1.0)
+}
+
 impl InputInk {
+    /// Swift `InputOverlayInk.design`: the design tokens the app resolves (dark accentSolid,
+    /// selectionStroke, the editor's orange, red and green, selectionHalo; dark bgHud / light
+    /// bgRaised, textPrimary, dark borderSubtle / light border), fixed here so a video draws the
+    /// same in every appearance and the export needs no design system. The app checks they still
+    /// equal its tokens (`cornermark/tests/recording_input.rs`).
+    pub const DESIGN: InputInk = InputInk {
+        clicks: [
+            rgba(0.943049260741312, 0.8920323286658937, 0.19138566784869218, 1.0),
+            rgba(1.0, 1.0, 1.0, 1.0),
+            hex(0xF28C28),
+            hex(0xE5303A),
+            hex(0x2FBF5B),
+        ],
+        halo: rgba(0.0, 0.0, 0.0, 0.45),
+        badge_fill: [
+            rgba(0.0903135542807964, 0.0857485711538537, 0.07643077451440444, 0.88),
+            rgba(0.9852924380979887, 0.9799021357731502, 0.9688777948594346, 1.0),
+        ],
+        badge_text: [
+            rgba(0.9407173436488446, 0.9340365522045692, 0.9203752857195233, 1.0),
+            rgba(0.10741054611044162, 0.10368166906060003, 0.09606751920459325, 1.0),
+        ],
+        badge_border: [
+            rgba(0.21365258056051933, 0.20850111588419062, 0.19797943136811896, 1.0),
+            rgba(0.7730374026655624, 0.7678867071192441, 0.7573536828492944, 1.0),
+        ],
+    };
+
     pub fn click(&self, c: ClickColor) -> Rgba {
         self.clicks[ClickColor::ALL.iter().position(|x| *x == c).unwrap_or(0)]
     }
@@ -69,14 +106,32 @@ pub fn paint_input(
     keystrokes: &KeystrokeDisplay,
     ink: &InputInk,
 ) {
+    if area.width <= 0.0 || area.height <= 0.0 {
+        return;
+    }
+    let map = Mapping::filling(frame.width, frame.height, area.width, area.height);
+    paint_input_mapped(frame, state, area, map, highlight, keystrokes, ink);
+}
+
+/// [`paint_input`] into pixels that show the recorded area through `map` (a zoomed export frame,
+/// or a layer over part of one). The badge is still placed in `area`.
+pub fn paint_input_mapped(
+    frame: &mut InputFrame<'_>,
+    state: &InputOverlayState,
+    area: Size,
+    map: Mapping,
+    highlight: &ClickHighlight,
+    keystrokes: &KeystrokeDisplay,
+    ink: &InputInk,
+) {
     if area.width <= 0.0 || area.height <= 0.0 || frame.width == 0 || frame.height == 0 {
         return;
     }
     for ring in &state.rings {
-        paint_ring(frame, ring, area, highlight, ink);
+        paint_ring(frame, ring, map, highlight, ink);
     }
     if let Some(badge) = &state.badge {
-        paint_badge(frame, badge, area, keystrokes, ink);
+        paint_badge(frame, badge, area, map, keystrokes, ink);
     }
 }
 
@@ -89,7 +144,7 @@ fn colour(c: Rgba, bgra: bool, alpha: f64) -> Color {
 /// Runs `draw` on a transparent layer the size of the frame's pixels in `device` (pixels), with
 /// the transform from the area's points to that layer, then lays the layer over the frame at
 /// `opacity` (a CoreGraphics transparency layer under `setAlpha`).
-fn layered(frame: &mut InputFrame<'_>, area: Size, device: Rect, opacity: f64, draw: impl FnOnce(&mut Pixmap, Transform)) {
+fn layered(frame: &mut InputFrame<'_>, map: Mapping, device: Rect, opacity: f64, draw: impl FnOnce(&mut Pixmap, Transform)) {
     if opacity <= 0.0 {
         return;
     }
@@ -106,9 +161,7 @@ fn layered(frame: &mut InputFrame<'_>, area: Size, device: Rect, opacity: f64, d
         let Some(src) = frame.data.get(start..start + row) else { return };
         pix.data_mut()[r * row..(r + 1) * row].copy_from_slice(src);
     }
-    let (sx, sy) = (f64::from(frame.width) / area.width, f64::from(frame.height) / area.height);
-    let transform = Transform::from_row(sx as f32, 0.0, 0.0, sy as f32, -(rx as f32), -(ry as f32));
-    draw(&mut layer, transform);
+    draw(&mut layer, map.shifted(rx as f64, ry as f64).transform());
     let paint = PixmapPaint { opacity: opacity.min(1.0) as f32, ..PixmapPaint::default() };
     pix.draw_pixmap(0, 0, layer.as_ref(), &paint, Transform::identity(), None);
     for r in 0..rh {
@@ -119,19 +172,14 @@ fn layered(frame: &mut InputFrame<'_>, area: Size, device: Rect, opacity: f64, d
     }
 }
 
-fn device_rect(frame: &InputFrame<'_>, area: Size, r: &Rect) -> Rect {
-    let (sx, sy) = (f64::from(frame.width) / area.width, f64::from(frame.height) / area.height);
-    Rect::new(r.min_x() * sx, r.min_y() * sy, r.width() * sx, r.height() * sy)
-}
-
-fn paint_ring(frame: &mut InputFrame<'_>, ring: &ClickRing, area: Size, h: &ClickHighlight, ink: &InputInk) {
+fn paint_ring(frame: &mut InputFrame<'_>, ring: &ClickRing, map: Mapping, h: &ClickHighlight, ink: &InputInk) {
     let circle = Rect::new(ring.x - ring.radius, ring.y - ring.radius, ring.radius * 2.0, ring.radius * 2.0);
     let Some(path) = ellipse_path(&circle) else { return };
     let halo = ring_halo_width(h);
-    let device = device_rect(frame, area, &circle.inflated(halo)).inflated(2.0);
+    let device = map.rect(&circle.inflated(halo)).inflated(2.0);
     let bgra = frame.bgra;
     let c = ink.click(h.color);
-    layered(frame, area, device, ring.opacity, |layer, transform| {
+    layered(frame, map, device, ring.opacity, |layer, transform| {
         let mut t = Target { pix: layer, transform, clip: None };
         if h.style == ClickStyle::Filled {
             t.fill(&path, colour(c, bgra, RING_FILL_ALPHA), FillRule::Winding);
@@ -165,7 +213,7 @@ fn badge_frame_of(l: &TextLayout, area: Size, k: &KeystrokeDisplay) -> Rect {
     k.position.place(Size::new(w, h), area, margin)
 }
 
-fn paint_badge(frame: &mut InputFrame<'_>, badge: &KeyBadge, area: Size, k: &KeystrokeDisplay, ink: &InputInk) {
+fn paint_badge(frame: &mut InputFrame<'_>, badge: &KeyBadge, area: Size, map: Mapping, k: &KeystrokeDisplay, ink: &InputInk) {
     let l = layout(&badge.text, k);
     let rect = badge_frame_of(&l, area, k);
     let font = k.size.font_size();
@@ -174,7 +222,7 @@ fn paint_badge(frame: &mut InputFrame<'_>, badge: &KeyBadge, area: Size, k: &Key
     let s = badge.scale;
     // The badge grows about its middle; its shadow (12 px blur, 3 px up in CoreGraphics' device
     // space, which ignores the scale and the flip) needs room around it.
-    let device = device_rect(frame, area, &rect).inflated(12.0 * 1.5 + 3.0 + 2.0);
+    let device = map.rect(&rect).inflated(12.0 * 1.5 + 3.0 + 2.0);
     let theme = InputInk::theme(k.theme);
     let bgra = frame.bgra;
     let Some(shape) = rounded_rect_path(&rect, radius) else { return };
@@ -185,7 +233,7 @@ fn paint_badge(frame: &mut InputFrame<'_>, badge: &KeyBadge, area: Size, k: &Key
     let x = if width <= rect.width() - pad * 2.0 { rect.mid_x() - width / 2.0 } else { rect.max_x() - pad - width };
     let baseline = Point::new(x, rect.mid_y() + (ascent - descent) / 2.0);
     let glyphs = l.line_path(0, baseline);
-    layered(frame, area, device, badge.opacity, |layer, transform| {
+    layered(frame, map, device, badge.opacity, |layer, transform| {
         let grow = Transform::from_row(s as f32, 0.0, 0.0, s as f32, (cx - s * cx) as f32, (cy - s * cy) as f32);
         let transform = transform.pre_concat(grow);
         let (w, h) = (layer.width(), layer.height());
