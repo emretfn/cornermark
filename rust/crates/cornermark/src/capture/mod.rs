@@ -390,6 +390,7 @@ impl Capturer {
                 path: saved.path.clone(),
                 format,
                 duration: std::time::Duration::from_secs_f64(saved.duration.max(0.0)),
+                kind: saved.kind,
             }),
             ..output::Delivery::default()
         };

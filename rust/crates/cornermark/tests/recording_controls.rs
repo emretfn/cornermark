@@ -204,14 +204,12 @@ fn delete_ends_the_recording_and_keeps_nothing() {
 }
 
 #[test]
-fn project_and_gif_are_left_to_their_tickets() {
+fn a_project_is_left_to_its_ticket() {
     let (dir, r, phases, _) = controller("styles");
     assert_eq!(recording::style_ticket(RecordingStyle::Editing), Some("R7"));
-    assert_eq!(recording::style_ticket(RecordingStyle::Gif), Some("R6"));
+    assert_eq!(recording::style_ticket(RecordingStyle::Gif), None, "R6 records GIFs");
     assert_eq!(recording::style_ticket(RecordingStyle::Video), None);
-    for style in [RecordingStyle::Editing, RecordingStyle::Gif] {
-        assert_eq!(r.start(area(), style), Outcome::NotAvailableYet(cornermark::dispatch::Feature::Recording));
-    }
+    assert_eq!(r.start(area(), RecordingStyle::Editing), Outcome::NotAvailableYet(cornermark::dispatch::Feature::Recording));
     assert!(phases.lock().unwrap().is_empty(), "nothing started");
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -286,6 +284,10 @@ impl quick_access::Seams for Seen {
     }
     fn reveal(&self, file: &Path) -> Outcome {
         self.0.lock().unwrap().push(format!("reveal {}", file.file_name().unwrap().to_string_lossy()));
+        Outcome::Done
+    }
+    fn make_gif(&self, recording: &cornermark::capture::output::DeliveredRecording) -> Outcome {
+        self.0.lock().unwrap().push(format!("gif {} {:?}", recording.path.file_name().unwrap().to_string_lossy(), recording.kind));
         Outcome::Done
     }
 }
@@ -468,9 +470,9 @@ fn a_saved_recording_gets_its_quick_access_card() {
     assert!(px[2] == 96 || (90..=102).contains(&px[2]), "a synthetic frame (blue 96): {px:?}");
     assert_eq!(cards.perform(card.id, CardAction::Play), Outcome::Done);
     assert_eq!(cards.perform(card.id, CardAction::Reveal), Outcome::Done);
-    assert_eq!(cards.perform(card.id, CardAction::MakeGif), Outcome::NotAvailableYet(cornermark::dispatch::Feature::Recording), "R6");
+    assert_eq!(cards.perform(card.id, CardAction::MakeGif), Outcome::Done);
     let name = "Cornermark Recording 2026-12-12 at 09.30.00.mp4";
-    assert_eq!(*seen.0.lock().unwrap(), [format!("play {name}"), format!("reveal {name}")]);
+    assert_eq!(*seen.0.lock().unwrap(), [format!("play {name}"), format!("reveal {name}"), format!("gif {name} Area")]);
     assert_eq!(cards.drag_file(card.id), Some(file), "the card drags out the video itself");
     let _ = &run.store;
     std::fs::remove_dir_all(&run.dir).unwrap();
