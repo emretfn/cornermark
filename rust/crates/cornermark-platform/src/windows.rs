@@ -289,3 +289,45 @@ pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyW
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
     None
 }
+
+/// No live stream on this system yet.
+pub mod stream {
+    use crate::screen::ScreenError;
+    use crate::stream::{App, Filter, OnFrame, OnStop, StreamConfig, StreamTarget, Window, WindowGeometry};
+
+    pub fn content() -> Result<(Vec<App>, Vec<Window>), ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn window_geometry(_id: u32) -> Result<WindowGeometry, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub enum Stream {}
+
+    impl Stream {
+        pub fn start(_: StreamTarget, _: StreamConfig, _: &Filter, _: OnFrame, _: OnStop) -> Result<Stream, ScreenError> {
+            Err(ScreenError::Unsupported)
+        }
+        pub fn update_filter(&self, _: &Filter) -> Result<(), ScreenError> {
+            match *self {}
+        }
+        pub fn stop(self) {
+            match self {}
+        }
+    }
+}
+
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let (mut created, mut exited, mut kernel, mut user) =
+        (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+    // SAFETY: the current process's pseudo handle and four writable FILETIMEs.
+    unsafe { GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user) }.ok()?;
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    Some(std::time::Duration::from_nanos((ticks(kernel) + ticks(user)) * 100))
+}
+
+/// H.264 MP4 through Media Foundation.
+pub mod media;
