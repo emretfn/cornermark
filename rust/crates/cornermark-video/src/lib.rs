@@ -10,6 +10,7 @@
 //! - [`export`]: the export pipeline: decode → compositor → hardware H.264 encoder, with the
 //!   sound tracks mixed in, on three threads.
 //! - [`import`]: a video file made into a project (Swift `VideoImport`).
+//! - [`thumbnails`]: the timeline's small pictures of the recording, and whether it has sound.
 #![forbid(unsafe_code)]
 
 pub mod compositor;
@@ -18,6 +19,7 @@ pub mod frames;
 pub mod gpu;
 pub mod import;
 pub mod preview;
+pub mod thumbnails;
 pub mod transport;
 
 pub use compositor::{Compositor, PixelOrder, Placement, SourcePicture};

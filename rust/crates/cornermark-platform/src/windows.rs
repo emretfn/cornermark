@@ -148,6 +148,20 @@ pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
     picked
 }
 
+pub fn save_video_project_file(name: &str) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    if init.is_err() {
+        let name = name.to_owned();
+        return std::thread::spawn(move || save_video_project_file(&name)).join().ok().flatten();
+    }
+    let picked = show_save_dialog(name, &[("Cornermark", "*.cornermarkvideo")], "cornermarkvideo", front_window());
+    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+    unsafe { CoUninitialize() };
+    picked
+}
+
 /// A picture through WIC, in straight RGBA; every type Windows has a codec for (HEIC needs the
 /// HEIF extension from the Store, as in Photos).
 pub fn decode_image(bytes: &[u8]) -> Option<crate::DecodedImage> {
