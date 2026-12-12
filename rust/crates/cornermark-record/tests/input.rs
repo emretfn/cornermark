@@ -206,3 +206,42 @@ fn a_scripted_source_replays_its_tour_as_time_passes() {
     }
     assert!((events[12].t() - 7.3).abs() < 1e-9, "the tour starts over after 7 s");
 }
+
+/// Swift's order: the camera is drawn into the screen's picture first, the marks over it.
+#[test]
+fn a_click_on_the_camera_bubble_rings_over_the_camera() {
+    use cornermark_core::camera::CameraBubble;
+    use cornermark_record::camera::{CameraLook, CameraManual, CameraPacing, CameraRecording, SyntheticCameraSource};
+    use cornermark_record::synthetic::{Manual, scene_colour};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("camera-marks.mp4");
+    let (screen, camera) = (Manual::default(), CameraManual::default());
+    let source = SyntheticFrameSource::new(
+        DISPLAY_FRAME,
+        1.0,
+        Some(AREA),
+        RecordingOptions { fps: FPS, ..RecordingOptions::default() },
+        Pacing::Manual(screen.clone()),
+    );
+    let cam = SyntheticCameraSource::new(640, 360, CameraPacing::Manual { origin_ns: 0, handle: camera.clone() });
+    // The default bubble: a medium circle in the bottom-left cell, (14, 238, 108, 108); the click at its middle.
+    let script = InputScript { clicks: vec![ScriptClick { t: 0.45, x: 0.1, y: 0.8 }], keys: vec![], period: 0.0 };
+    let input = ScriptedInputSource::new(script, ALL, InputPacing::Fixed { origin: 0.0, seconds: 2.0 });
+    let mut rec = Recorder::new(Box::new(source), Arc::new(SystemEncoders), &path, 0.2)
+        .with_camera(CameraRecording::new(Box::new(cam), CameraLook::new(CameraBubble::default())))
+        .with_input(Box::new(input))
+        .with_marks(marks());
+    rec.start(Arc::new(|e| panic!("the synthetic source failed: {e}"))).expect("started");
+    assert!(rec.camera_in_picture() && rec.marks_in_picture());
+    camera.advance(1);
+    screen.advance(30);
+    rec.stop().expect("recorded");
+    let f = frames(&path);
+    let at = frame_at(&f, 0.5);
+    assert!(lemon(at, 288.0, 72.0, 86.0), "the ring shows over the bubble");
+    let inside = at.pixel(40, 320);
+    let scene = scene_colour(40.0, 320.0, (DISPLAY_FRAME.width(), DISPLAY_FRAME.height()));
+    let differs = (0..3).any(|i| (i32::from(inside[i]) - i32::from(scene[i])).abs() > 24);
+    assert!(differs, "the camera is in the picture under it: {inside:?} vs the screen's {scene:?}");
+    assert!(!lemon(frame_at(&f, 0.95), 288.0, 72.0, 86.0), "and the ring is gone after its life, the camera still there");
+}

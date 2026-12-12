@@ -1,22 +1,25 @@
 //! The property bar under the toolbar (Swift `PropertyBar`) and the crop frame drawn over the
 //! canvas (Swift `CanvasView+Crop.drawCrop`).
 //!
-//! **Seam for E2.** The bar builds one control per [`PropertyKind`] of the style tool
-//! ([`Tool::properties`]); E3 builds Mode (blur) and Block (pixelate). [`control`] returns `None`
-//! for the kinds a later ticket builds (colour, width, size, arrow and text style), and the
-//! presets menu that follows them in Swift is not built yet.
+//! The bar builds one control per [`PropertyKind`] of the style tool ([`Tool::properties`]):
+//! colour (palette chips, custom colour, favourites), width or size, arrow style, text look
+//! (E2), blur mode and pixel block (E3), then the style presets menu.
 
-use cornermark_core::document::BlurMode;
+use cornermark_core::document::{ArrowStyle, BlurMode, Rgba, TextStylePreset};
 use cornermark_core::geometry::Rect;
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, Role, Segments, Slider, Theme, radius, size, space, text as type_};
+use cornermark_design::{
+    Button, ComponentSize, IconButton, Role, Segments, Select, SelectItem, Slider, Srgb, TextInput, Theme, radius, size, space,
+    text as type_,
+};
 use cornermark_l10n::tr;
-use rune::{El, Tx, el, row, text};
+use rune::{Cx, El, Tx, el, row, text};
 
 use super::crop::{self, CropAspect};
 use super::model::Gesture;
-use super::tools::{PropertyKind, Tool};
-use super::window::EditorWindow;
+use super::prefs::is_close;
+use super::tools::{PropertyKind, SWATCHES, Tool, ToolStyle};
+use super::window::{EditorWindow, MENU_LAYER};
 use crate::capture::overlay::{readout_number, readout_size};
 
 /// The bar's height (Swift: control height + s12).
@@ -38,7 +41,36 @@ pub fn blur_mode_title(m: BlurMode) -> String {
     }
 }
 
-pub fn property_bar(s: &EditorWindow, t: Theme) -> El {
+/// Swift `ArrowStyle.title`.
+pub fn arrow_style_title(s: ArrowStyle) -> String {
+    match s {
+        ArrowStyle::Classic => tr("Classic"),
+        ArrowStyle::Tapered => tr("Tapered"),
+        ArrowStyle::Outline => tr("Outline"),
+        ArrowStyle::Curved => tr("Curved"),
+    }
+}
+
+/// Swift `TextStylePreset.title`.
+pub fn text_style_title(s: TextStylePreset) -> String {
+    match s {
+        TextStylePreset::Plain => tr("Plain"),
+        TextStylePreset::Bold => tr("Bold"),
+        TextStylePreset::Outlined => tr("Outlined"),
+        TextStylePreset::Pill => tr("Pill"),
+        TextStylePreset::Banner => tr("Banner"),
+        TextStylePreset::Shadowed => tr("Shadowed"),
+        TextStylePreset::Mono => cornermark_l10n::tr_ctx("Mono", "text style"),
+    }
+}
+
+/// Widths and sizes reach further on a big picture (Swift `widthScale`).
+fn width_scale(s: &EditorWindow) -> f64 {
+    let doc = s.model.document();
+    (doc.pixel_size.width.max(doc.pixel_size.height) / 1400.0).round().max(1.0)
+}
+
+pub fn property_bar(s: &EditorWindow, cx: &Cx<EditorWindow>, t: Theme) -> El {
     let mut bar = row().key("editor.propertyBar").w_full().h(HEIGHT).px(space::S16).gap(space::S12).center_y().fill(t.c(Role::BgSurface));
     let tool = s.model.tool();
     if tool == Tool::Crop {
@@ -48,7 +80,7 @@ pub fn property_bar(s: &EditorWindow, t: Theme) -> El {
         return bar.child(caption(t, tr("Pick a background, padding and corner radius in the panel on the right.")).key("prop.hint"));
     }
     let style_tool = s.model.style_tool();
-    let controls: Vec<El> = style_tool.properties().iter().filter_map(|p| control(s, t, *p)).collect();
+    let controls: Vec<El> = style_tool.properties().iter().filter_map(|p| control(s, cx, t, *p)).collect();
     if controls.is_empty() {
         let hint = if tool == Tool::Select {
             tr("Click to select. Drag to move, drag a handle to resize, double-click text to edit, Delete removes.")
@@ -63,13 +95,52 @@ pub fn property_bar(s: &EditorWindow, t: Theme) -> El {
         }
         bar = bar.child(c);
     }
-    bar
+    bar.child(divider(t)).child(presets(s, cx, t))
 }
 
-/// The control for one style property, or `None` when this port does not build it yet.
-pub fn control(s: &EditorWindow, t: Theme, kind: PropertyKind) -> Option<El> {
+/// The control for one style property.
+pub fn control(s: &EditorWindow, cx: &Cx<EditorWindow>, t: Theme, kind: PropertyKind) -> Option<El> {
     let style = s.model.active_style();
     match kind {
+        PropertyKind::Color => Some(colors(s, t, style.color)),
+        PropertyKind::Width => {
+            let label = if s.model.style_tool() == Tool::Counter { tr("Size") } else { tr("Width") };
+            let max = 60.0 * width_scale(s);
+            Some(slider(t, label, "prop.width", style.width, 1.0, max, |st, v| st.width = v.round(), "width"))
+        }
+        PropertyKind::FontSize => {
+            let max = 160.0 * width_scale(s);
+            Some(slider(t, tr("Size"), "prop.fontSize", style.font_size, 8.0, max, |st, v| st.font_size = v.round(), "fontSize"))
+        }
+        PropertyKind::ArrowStyle => {
+            let titles: Vec<String> = ArrowStyle::ALL.iter().map(|a| arrow_style_title(*a)).collect();
+            let labels: Vec<&str> = titles.iter().map(String::as_str).collect();
+            let selected = ArrowStyle::ALL.iter().position(|a| *a == style.arrow_style).unwrap_or(0);
+            let seg =
+                Segments::labels(&labels).size(ComponentSize::Small).selected(selected).build(t, |s: &mut EditorWindow, i, tx: &mut Tx| {
+                    let a = ArrowStyle::ALL[i];
+                    s.edit_style(|st| st.arrow_style = a, "arrowStyle");
+                    s.model.end_coalescing();
+                    tx.instant();
+                });
+            Some(row().gap(space::S8).center_y().child(caption(t, tr("Style"))).child(seg.key("prop.arrowStyle")))
+        }
+        PropertyKind::TextStyle => {
+            const KEY: &str = "prop.textStyle";
+            let items: Vec<SelectItem> = TextStylePreset::ALL.iter().map(|p| SelectItem::new(text_style_title(*p))).collect();
+            let selected = TextStylePreset::ALL.iter().position(|p| *p == style.text_style).unwrap_or(0);
+            let state = s.menus.get(KEY).cloned().unwrap_or_default();
+            let popup = Select::new(KEY, tr("Look"), items, selected).width(120.0).state(&state).place_in(cx).in_layer(MENU_LAYER).build(
+                t,
+                |s: &mut EditorWindow| s.menus.entry(KEY.to_owned()).or_default(),
+                |s: &mut EditorWindow, i, tx: &mut Tx| {
+                    s.edit_style(|st| st.text_style = TextStylePreset::ALL[i], "textStyle");
+                    s.model.end_coalescing();
+                    tx.instant();
+                },
+            );
+            Some(row().gap(space::S8).center_y().child(caption(t, tr("Look"))).child(popup))
+        }
         PropertyKind::BlurMode => {
             let titles: Vec<String> = BlurMode::ALL.iter().map(|m| blur_mode_title(*m)).collect();
             let labels: Vec<&str> = titles.iter().map(String::as_str).collect();
@@ -104,8 +175,160 @@ pub fn control(s: &EditorWindow, t: Theme, kind: PropertyKind) -> Option<El> {
                     .child(text(shown).font(type_::READOUT).color(t.c(Role::TextSecondary)).a11y_hidden()),
             )
         }
-        _ => None,
     }
+}
+
+fn srgb(c: Rgba) -> Srgb {
+    Srgb { r: c.r, g: c.g, b: c.b, a: c.a }
+}
+
+/// A round colour chip, ringed when it is the colour in use (Swift `SwatchButton`).
+fn chip(t: Theme, key: String, color: Rgba, on: bool) -> El {
+    let side = size::CONTROL_SMALL;
+    let hex = format!("#{:02X}{:02X}{:02X}", (color.r * 255.0) as u8, (color.g * 255.0) as u8, (color.b * 255.0) as u8);
+    let dot = el().size(side - 6.0, side - 6.0).radius((side - 6.0) / 2.0).fill(srgb(color).to_rune()).border(1.0, t.c(Role::ImageOutline));
+    let mut b = el().key(key).size(side, side).center().radius(side / 2.0).role("button").label(hex.clone()).help(hex).child(dot);
+    if on {
+        b = b.border(2.0, t.c(Role::AccentMark));
+    }
+    b.focusable(true)
+}
+
+/// The palette (Swift `colorControls`): eight chips, the custom colour, Save to palette, and the
+/// favourites (right click removes one). The screen eyedropper is not offered: it reads the screen.
+fn colors(s: &EditorWindow, t: Theme, current: Rgba) -> El {
+    let mut chips = row().key("prop.colors").gap(space::S2).center_y();
+    let favorites = s.services.prefs.favorite_colors();
+    for (i, hex) in SWATCHES.iter().enumerate() {
+        let color = Rgba::from_hex(*hex, 1.0);
+        chips = chips.child(chip(t, format!("prop.chip.{i}"), color, is_close(current, color)).on_press(
+            move |s: &mut EditorWindow, tx: &mut Tx| {
+                s.edit_style(|st| st.color = color, "color");
+                s.model.end_coalescing();
+                tx.instant();
+            },
+        ));
+    }
+    let custom = !SWATCHES.iter().map(|h| Rgba::from_hex(*h, 1.0)).chain(favorites.iter().copied()).any(|c| is_close(current, c));
+    chips = chips.child(chip(t, "prop.colorWell".into(), current, custom).label(tr("Custom colour")).help(tr("Custom colour")).on_press(
+        move |s: &mut EditorWindow, tx: &mut Tx| {
+            if let Some(color) = (s.services.pick_color)(current) {
+                s.edit_style(|st| st.color = color, "color");
+                s.model.end_coalescing();
+            }
+            tx.instant();
+        },
+    ));
+    let star =
+        IconButton::new("star", tr("Save this colour to your palette")).size(ComponentSize::Small).build(t).key("prop.favorite").on_press(
+            move |s: &mut EditorWindow, tx: &mut Tx| {
+                s.services.prefs.add_favorite_color(current);
+                tx.instant();
+            },
+        );
+    chips = chips.child(star);
+    for (i, color) in favorites.into_iter().enumerate() {
+        chips = chips.child(
+            chip(t, format!("prop.favoriteChip.{i}"), color, is_close(current, color))
+                .on_press(move |s: &mut EditorWindow, tx: &mut Tx| {
+                    s.edit_style(|st| st.color = color, "color");
+                    s.model.end_coalescing();
+                    tx.instant();
+                })
+                // Swift's chip menu has one item, Remove from palette; a right click does it here.
+                .on_secondary_press(move |s: &mut EditorWindow, _, tx: &mut Tx| {
+                    s.services.prefs.remove_favorite_color(color);
+                    tx.instant();
+                }),
+        );
+    }
+    chips
+}
+
+#[allow(clippy::too_many_arguments)]
+fn slider(
+    t: Theme,
+    label: String,
+    key: &'static str,
+    value: f64,
+    min: f64,
+    max: f64,
+    set: fn(&mut ToolStyle, f64),
+    coalescing: &'static str,
+) -> El {
+    let shown = readout_number(value.round() as i64);
+    let control = Slider::new(label.clone(), value, min, max).width(110.0).value_text(shown.clone()).build(
+        t,
+        move |s: &mut EditorWindow, v: f64, tx: &mut Tx| {
+            s.edit_style(|st| set(st, v), coalescing);
+            tx.instant();
+        },
+    );
+    row()
+        .gap(space::S8)
+        .center_y()
+        .child(caption(t, label))
+        .child(control.key(key))
+        .child(text(shown).font(type_::READOUT).color(t.c(Role::TextSecondary)).w(34.0).key(format!("{key}.value")).a11y_hidden())
+}
+
+/// The style presets menu (Swift `presetsMenu`): the style tool's presets apply; Save Current
+/// Style… asks for a name in the bar; Delete Preset lists them again to delete one (Swift: a
+/// submenu).
+fn presets(s: &EditorWindow, cx: &Cx<EditorWindow>, t: Theme) -> El {
+    const KEY: &str = "prop.presets";
+    if let Some(name) = &s.style_preset_name {
+        let field = TextInput::new(name, tr("Preset name"))
+            .size(ComponentSize::Small)
+            .build(t, |s: &mut EditorWindow| s.style_preset_name.get_or_insert_with(Default::default))
+            .key("prop.presetName")
+            .w(150.0);
+        let save =
+            Button::new(tr("Save")).variant(ButtonVariant::Secondary).size(ComponentSize::Small).build(t).key("prop.presetSave").on_press(
+                |s: &mut EditorWindow, tx: &mut Tx| {
+                    s.save_style_preset();
+                    tx.instant();
+                },
+            );
+        return row().gap(space::S8).center_y().child(field).child(save);
+    }
+    let tool = s.model.style_tool().name();
+    let presets: Vec<_> = s.services.prefs.style_presets().into_iter().filter(|p| p.tool == tool).collect();
+    let mut items = vec![SelectItem::new(tr("Presets"))];
+    items.extend(presets.iter().map(|p| SelectItem::new(p.name.clone())));
+    items.push(SelectItem::Separator);
+    items.push(SelectItem::new(tr("Save Current Style…")));
+    if !presets.is_empty() {
+        items.push(SelectItem::Separator);
+        items.push(SelectItem::new(tr("Delete Preset")).disabled());
+        items.extend(presets.iter().map(|p| SelectItem::new(p.name.clone())));
+    }
+    let n = presets.len();
+    let state = s.menus.get(KEY).cloned().unwrap_or_default();
+    Select::new(KEY, tr("Presets"), items, 0).width(120.0).state(&state).place_in(cx).in_layer(MENU_LAYER).build(
+        t,
+        |s: &mut EditorWindow| s.menus.entry(KEY.to_owned()).or_default(),
+        move |s: &mut EditorWindow, i, tx: &mut Tx| {
+            let tool = s.model.style_tool().name();
+            let presets: Vec<_> = s.services.prefs.style_presets().into_iter().filter(|p| p.tool == tool).collect();
+            if (1..=n).contains(&i) {
+                if let Some(p) = presets.get(i - 1) {
+                    let style = p.style.clone();
+                    s.edit_style(|st| *st = style, "preset");
+                    s.model.end_coalescing();
+                }
+            } else if i == n + 2 {
+                let mut name = rune::TextEdit::default();
+                name.focused = true;
+                s.style_preset_name = Some(name);
+            } else if i > n + 4
+                && let Some(p) = presets.get(i - n - 5)
+            {
+                s.services.prefs.delete_style_preset(p.id);
+            }
+            tx.instant();
+        },
+    )
 }
 
 fn crop_controls(s: &EditorWindow, t: Theme, bar: El) -> El {

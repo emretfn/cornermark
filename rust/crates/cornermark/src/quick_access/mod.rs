@@ -80,8 +80,8 @@ pub trait Seams: Send + Sync {
     fn copy_file(&self, _file: &Path) -> Outcome {
         Outcome::NotAvailableYet(Feature::Recording)
     }
-    /// Makes a GIF beside a finished video (Swift `makeGif`). R6.
-    fn make_gif(&self, _file: &Path) -> Outcome {
+    /// Makes a GIF beside a finished video (Swift `makeGif`). R6: `recording::gif::CardSeams`.
+    fn make_gif(&self, _recording: &crate::capture::output::DeliveredRecording) -> Outcome {
         Outcome::NotAvailableYet(Feature::Recording)
     }
     /// Opens a project recording in the video editor (Swift `openVideoEditor`). V1.
@@ -611,7 +611,7 @@ impl Inner {
             }
             CardAction::Play => seams.play(file),
             CardAction::Reveal => seams.reveal(file),
-            CardAction::MakeGif => seams.make_gif(file),
+            CardAction::MakeGif => seams.make_gif(recording),
             // A double click (Annotate) opens a project in the video editor and plays a video.
             CardAction::Edit | CardAction::Annotate if recording.format == RecordingFormat::Project => {
                 self.close(id);

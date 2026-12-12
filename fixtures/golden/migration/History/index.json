@@ -1,0 +1,54 @@
+{
+  "records" : [
+    {
+      "createdAt" : 818778555,
+      "directoryName" : "2026-12-12_142915_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000A",
+      "kind" : "area",
+      "pixelSize" : [
+        4,
+        3
+      ],
+      "pointScale" : 2
+    },
+    {
+      "createdAt" : 818775014.5,
+      "directoryName" : "2026-12-12_133014_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000B",
+      "kind" : "window",
+      "pixelSize" : [
+        6,
+        4
+      ],
+      "pointScale" : 2
+    },
+    {
+      "createdAt" : 818519415,
+      "directoryName" : "2026-12-09_143015_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000C",
+      "kind" : "fullscreen",
+      "pixelSize" : [
+        8,
+        5
+      ],
+      "pointScale" : 2
+    },
+    {
+      "createdAt" : 818433015,
+      "directoryName" : "2026-12-08_143015_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000D",
+      "kind" : "area",
+      "pixelSize" : [
+        8,
+        5
+      ],
+      "pointScale" : 2,
+      "video" : {
+        "duration" : 12.5,
+        "format" : "video",
+        "location" : "file:\/\/\/Users\/me\/Movies\/Clip%20u%CC%88.mp4"
+      }
+    }
+  ],
+  "version" : 1
+}

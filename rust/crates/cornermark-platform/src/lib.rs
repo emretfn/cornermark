@@ -23,6 +23,7 @@ mod other;
 use other as os;
 
 pub mod audio;
+pub mod camera;
 pub mod input;
 pub mod media;
 pub mod stream;

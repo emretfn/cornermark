@@ -15,6 +15,7 @@ pub mod language;
 pub mod launch;
 mod links;
 pub mod menu;
+pub mod migration;
 mod panel;
 pub mod permission;
 pub mod pins;
@@ -159,6 +160,8 @@ pub fn run() {
     if !cornermark_platform::claim_instance(id.bundle_id, &[id.url_scheme]) {
         return;
     }
+    // Once, before the settings are read: the Swift app's preferences (M1).
+    migration::at_launch(id);
     let store = settings::shared(settings::open_for(id));
     // Before anything is built, so every window and menu starts in the right language.
     language::set_at_launch(settings::lock(&store).value().language);
@@ -193,12 +196,18 @@ pub fn run() {
     let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
     let pin_services = pins::Services::live(capture_services.outputs.clone());
     let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
-    let history_services = history::Services::live(capture_services.outputs.clone(), isolated);
+    let mut history_services = history::Services::live(capture_services.outputs.clone(), isolated);
     let editor_outputs = capture_services.outputs.clone();
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
     let editors = editor::install(&mut app, &capturer, editor_outputs);
-    card_services.seams = std::sync::Arc::new(editor::Annotate { editors, others: std::sync::Arc::new(pins::PinSeam(pinned)) });
+    // History's Edit opens the editor; R6's seams wrap it.
+    history_services.seams = std::sync::Arc::new(editor::EditPicture { editors: editors.clone() });
+    let annotate = std::sync::Arc::new(editor::Annotate { editors, others: std::sync::Arc::new(pins::PinSeam(pinned)) });
+    // Convert to GIF on a card or in History; the GIF is delivered as its own recording.
+    let gifs = recording::gif::Gifs::live(&capturer);
+    card_services.seams = std::sync::Arc::new(recording::gif::CardSeams { gifs: gifs.clone(), others: annotate });
+    history_services.seams = std::sync::Arc::new(recording::gif::HistorySeams { gifs, others: history_services.seams });
     let store_for_recording = store_for_capture.clone();
     let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
     let history = history::location(id)
@@ -210,7 +219,8 @@ pub fn run() {
         }),
         std::sync::Arc::new(move |h| huds.show(h)),
     );
-    recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    let recordings = recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    recordings.set_camera(recording::camera::CameraServices::live());
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),

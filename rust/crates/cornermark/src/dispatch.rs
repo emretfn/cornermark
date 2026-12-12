@@ -232,6 +232,13 @@ impl Features for ShellFeatures {
         }
     }
 
+    fn change_camera(&mut self, change: CameraChange) -> Outcome {
+        match &self.recording {
+            Some(r) => r.change_camera(change),
+            None => Outcome::NotAvailableYet(Feature::Camera),
+        }
+    }
+
     fn capture(&mut self, mode: CaptureMode) -> Outcome {
         match &self.capture {
             Some(capturer) => capturer.begin(mode),

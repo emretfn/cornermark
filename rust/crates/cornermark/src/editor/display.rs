@@ -136,21 +136,29 @@ impl Display {
             shown.restore(base, &d);
         }
         if let (Some(live), Some(strategy)) = (live, strategy) {
-            let around = self.plan.source_to_canvas.apply_rect(&live.bounds(&FontText).inflated(8.0));
+            let z = zoom.max(0.0001);
             let area = match strategy {
                 PreviewStrategy::Spotlight => self.plan.content_rect,
-                PreviewStrategy::Frosted => {
-                    let z = zoom.max(0.0001);
-                    let rect = self.plan.source_to_canvas.apply_rect(&live.bounds(&FontText));
-                    shown.frost(&rect, &self.plan, 2.0 / z, 6.0 / z, 4.0 / z);
-                    around.inflated(2.0 / z)
-                }
-                _ => around,
+                PreviewStrategy::Frosted => self.plan.source_to_canvas.apply_rect(&live.bounds(&FontText).inflated(8.0)).inflated(2.0 / z),
+                // Swift's `dirtyRegion` (a freehand stroke only grows at its tail) plus the 14 pt
+                // its `invalidate(source:)` pads: a stroke's curve can bulge past its points.
+                _ => self.plan.source_to_canvas.apply_rect(&dirty_region(live)).inflated(14.0),
             };
-            if strategy != PreviewStrategy::Frosted {
-                shown.overlay(live, doc, assets, &self.plan, &area);
+            // Whole pixels: what is restored is exactly what is repainted.
+            let area =
+                shown.whole_pixels(&area).map_or(area, |[x, y, w, h]| Rect::new(f64::from(x), f64::from(y), f64::from(w), f64::from(h)));
+            // The live annotation is repainted over the union of last move's area and this one's;
+            // that box can reach past both, so all of it is restored first and nothing is drawn
+            // twice (the highlighter multiplies).
+            let paint = dirty.map_or(area, |d| d.union(&area));
+            shown.restore(base, &paint);
+            if strategy == PreviewStrategy::Frosted {
+                let rect = self.plan.source_to_canvas.apply_rect(&live.bounds(&FontText));
+                shown.frost(&rect, &self.plan, 2.0 / z, 6.0 / z, 4.0 / z);
+            } else {
+                shown.overlay(live, doc, assets, &self.plan, &paint);
             }
-            dirty = Some(dirty.map_or(area, |d| d.union(&area)));
+            dirty = Some(paint);
             self.last_dirty = Some(area);
         }
         if whole {
@@ -188,5 +196,21 @@ impl Display {
     /// The picture as shown, straight alpha (tests).
     pub fn shown_rgba(&self) -> &[u8] {
         &self.rgba
+    }
+}
+
+/// The source area a live annotation's move repaints (Swift `CanvasView.dirtyRegion`): a freehand
+/// stroke only grows at its tail, so only its last points' area; anything else its whole bounds.
+pub fn dirty_region(live: &Annotation) -> Rect {
+    match &live.kind {
+        AnnotationKind::Pencil { points } | AnnotationKind::Highlighter { points } if !points.is_empty() => {
+            let tail = &points[points.len().saturating_sub(5)..];
+            let mut r = Rect::new(tail[0].x, tail[0].y, 0.0, 0.0);
+            for p in tail {
+                r = r.union(&Rect::new(p.x, p.y, 0.0, 0.0));
+            }
+            r.inflated(live.stroke.width / 2.0 + 6.0)
+        }
+        _ => live.bounds(&FontText).inflated(8.0),
     }
 }

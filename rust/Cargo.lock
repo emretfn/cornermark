@@ -856,7 +856,10 @@ dependencies = [
  "cornermark-core",
  "cornermark-platform",
  "cornermark-render",
+ "gif",
+ "serde_json",
  "tempfile",
+ "weezl",
 ]
 
 [[package]]

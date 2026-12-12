@@ -13,8 +13,11 @@
 //! The bar pauses, resumes, restarts (the take is thrown away and filmed again) and deletes (R2).
 //! A saved recording reaches Quick Access through the capturer's delivery path ([`on_saved`](Recordings::on_saved)).
 //!
-//! Only `style=video` records here. A project (R7) and a GIF (R6) report "not available yet"
-//! ([`style_ticket`]).
+//! With the camera on, the recorder draws the camera into every frame (a GIF's too, as in Swift)
+//! and a bubble shows it over the area ([`camera`], R4).
+//!
+//! `style=gif` films a hidden video and makes the GIF from it once it ends ([`gif`], R6). A project
+//! (R7) reports "not available yet" ([`style_ticket`]).
 //!
 //! Sound ([`audio`], R3): with the microphone or system audio on in Settings > Audio (or the
 //! recording panel's toggles), the Microphone track and the System audio track are written beside
@@ -22,7 +25,9 @@
 //! without access is left out with a notice; a recording never asks for it.
 
 pub mod audio;
+pub mod camera;
 pub mod controls;
+pub mod gif;
 pub mod input;
 pub mod self_test;
 pub mod sources;
@@ -45,7 +50,8 @@ use cornermark_record::{
 use crate::dispatch::{Feature, Outcome};
 use crate::hud::Hud;
 use crate::settings::{RecordingPreferences, SharedStore, lock};
-use crate::url_action::{RecordingControl, RecordingStyle, RecordingTarget};
+use crate::url_action::{CameraChange, FullScreen, RecordingControl, RecordingStyle, RecordingTarget};
+use cornermark_record::camera::{CameraLook, CameraRecording};
 
 /// Where a recording is in its life (Swift `RecordingController.Phase`, without voice cleaning,
 /// which R3 adds).
@@ -275,6 +281,12 @@ impl Saved {
     /// The first frame, as Quick Access and History show a recording (Swift `VideoPoster`): read
     /// from the file, or a dark placeholder when it cannot be read, so the recording still shows.
     pub fn poster(&self) -> cornermark_capture::Bitmap {
+        if self.style == RecordingStyle::Gif {
+            match cornermark_record::gif::first_frame(&self.path) {
+                Ok((w, h, rgba)) => return cornermark_capture::Bitmap::new(w, h, rgba),
+                Err(e) => eprintln!("cornermark: recording poster unavailable file={}: {e}", self.name()),
+            }
+        }
         match cornermark_platform::media::first_frame(&self.path) {
             Ok(f) => {
                 let mut rgba = Vec::with_capacity(f.width as usize * f.height as usize * 4);
@@ -307,17 +319,28 @@ struct Request {
     target: RecordingTarget,
     style: RecordingStyle,
     preferences: RecordingPreferences,
+    /// The file the recorder writes: the video, or a GIF's hidden video.
     path: PathBuf,
+    /// The GIF made from `path` once the recording ends.
+    gif: Option<PathBuf>,
 }
 
 /// The styles this build cannot finish yet. Each is a seam its ticket fills: R7 the Project
-/// (`style=editing`, a `.cornermarkvideo` folder with the pointer and the tracks apart), R6 the GIF
-/// (`style=gif`, made from the filmed video once it ends). Until then they record nothing and say so.
+/// (`style=editing`, a `.cornermarkvideo` folder with the pointer and the tracks apart). Until then
+/// it records nothing and says so.
 pub fn style_ticket(style: RecordingStyle) -> Option<&'static str> {
     match style {
-        RecordingStyle::Video => None,
+        RecordingStyle::Video | RecordingStyle::Gif => None,
         RecordingStyle::Editing => Some("R7"),
-        RecordingStyle::Gif => Some("R6"),
+    }
+}
+
+/// The style as the logs name it (Swift `RecordingStyle.rawValue`).
+fn style_name(style: RecordingStyle) -> &'static str {
+    match style {
+        RecordingStyle::Video => "video",
+        RecordingStyle::Editing => "editing",
+        RecordingStyle::Gif => "gif",
     }
 }
 
@@ -364,7 +387,12 @@ struct State {
     /// A stop during the countdown ends it with no file (Swift `cancelRequested`).
     cancel_requested: bool,
     last_saved: Option<PathBuf>,
+    /// The camera's look while a recording with the camera runs (Swift `cameraLook`).
+    camera_look: Option<CameraLook>,
 }
+
+/// Hears every camera picture while a recording with the camera runs, on the camera's thread.
+pub type CameraPictureListener = Arc<dyn Fn(&cornermark_record::source::BgraFrame) + Send + Sync>;
 
 /// Starts, pauses and stops the one recording the app may have at a time. Cheap to clone.
 #[derive(Clone)]
@@ -385,6 +413,8 @@ struct Inner {
     bar: OnceLock<controls::BarMemory>,
     sources: OnceLock<sources::SourceToggles>,
     me: OnceLock<Weak<Inner>>,
+    camera: Mutex<Option<camera::CameraServices>>,
+    camera_pictures: Mutex<Option<CameraPictureListener>>,
 }
 
 impl Recordings {
@@ -398,6 +428,8 @@ impl Recordings {
             bar: OnceLock::new(),
             sources: OnceLock::new(),
             me: OnceLock::new(),
+            camera: Mutex::default(),
+            camera_pictures: Mutex::default(),
         });
         inner.me.set(Arc::downgrade(&inner)).ok();
         Recordings(inner)
@@ -444,6 +476,83 @@ impl Recordings {
         self.0.sources.get().cloned()
     }
 
+    /// Fills the camera's seam (R4): recordings take the camera from `services`, and the recording
+    /// panel's camera toggle reads and asks for its permission through it. Without it, recordings
+    /// have no camera.
+    pub fn set_camera(&self, services: camera::CameraServices) {
+        if let Some(toggles) = self.sources() {
+            toggles.set_access(crate::capture::record_panel::RecordingSource::Camera, services.access.clone());
+        }
+        *self.0.camera.lock().unwrap_or_else(|e| e.into_inner()) = Some(services);
+    }
+
+    /// Hears every camera picture from now on (the bubble on screen; Swift `cameraFeed`).
+    pub fn on_camera_picture(&self, listener: CameraPictureListener) {
+        *self.0.camera_pictures.lock().unwrap_or_else(|e| e.into_inner()) = Some(listener);
+    }
+
+    /// The camera's look while a recording with the camera runs.
+    pub fn camera_look(&self) -> Option<CameraLook> {
+        self.0.lock().camera_look.clone()
+    }
+
+    /// Changes the camera's look while recording (Swift `changeCamera`). A click on the bubble
+    /// toggles full screen through here too.
+    pub fn change_camera(&self, change: CameraChange) -> Outcome {
+        let inner = &self.0;
+        let look = {
+            let s = inner.lock();
+            match (s.phase, s.camera_look.clone()) {
+                (Some(p), Some(look)) if p != Phase::Stopping => look,
+                _ => {
+                    eprintln!("cornermark: recording refused: no camera is showing");
+                    return Outcome::Done;
+                }
+            }
+        };
+        look.update(|b| {
+            if let Some(shape) = change.shape {
+                b.shape = camera::shape_of(shape);
+            }
+            if let Some(size) = change.size {
+                b.size = camera::size_of(size);
+            }
+            if let Some(corner) = change.corner {
+                b.position = corner;
+            }
+            if let Some(mirrored) = change.mirrored {
+                b.is_mirrored = mirrored;
+            }
+        });
+        if let Some(full) = change.full_screen {
+            let on = match full {
+                FullScreen::On => true,
+                FullScreen::Off => false,
+                FullScreen::Toggle => !look.is_full_screen(),
+            };
+            let clock = inner.camera.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| c.clock.clone());
+            look.set_full_screen(on, clock.map_or(0.0, |c| c()));
+        }
+        let b = look.current();
+        eprintln!(
+            "cornermark: camera changed shape={} size={} corner={} mirrored={} fullScreen={}",
+            b.shape.raw(),
+            b.size.raw(),
+            b.position.raw(),
+            b.is_mirrored,
+            look.is_full_screen()
+        );
+        inner.changed();
+        Outcome::Done
+    }
+
+    /// A drag settled the bubble in `corner`: the recording's camera moves there, and so does the
+    /// next recording's (Swift `onCorner`).
+    pub fn settle_camera(&self, corner: cornermark_core::grid_position::GridPosition) {
+        self.change_camera(CameraChange { corner: Some(corner), ..CameraChange::default() });
+        lock(&self.0.settings).update(|v| v.recording.camera.position = corner);
+    }
+
     /// The file the last recording saved.
     pub fn last_saved(&self) -> Option<PathBuf> {
         self.0.lock().last_saved.clone()
@@ -479,8 +588,13 @@ impl Recordings {
             (inner.services.notice)(Hud::warning(&tr("Could not save the recording")));
             return Outcome::Done;
         }
-        let path = unique_file(&settings_folder, (inner.services.now)(), "mp4");
-        inner.launch_take(Request { target, style, preferences, path }, source);
+        let (path, gif) = if style == RecordingStyle::Gif {
+            let gif = unique_file(&settings_folder, (inner.services.now)(), "gif");
+            (gif::film_of(&gif), Some(gif))
+        } else {
+            (unique_file(&settings_folder, (inner.services.now)(), "mp4"), None)
+        };
+        inner.launch_take(Request { target, style, preferences, path, gif }, source);
         Outcome::Done
     }
 
@@ -609,7 +723,14 @@ impl Inner {
     /// Opens a take of `request` on `source` and films it on its own thread.
     fn launch_take(&self, request: Request, mut source: Box<dyn FrameSource>) {
         let options = options(&request.preferences, request.style);
-        let (microphone, system, hearing, sound) = self.sound(&request.preferences.audio, &mut *source, &request.path);
+        // A GIF has no sound, so it takes none (Swift `audio(for:)`).
+        let audio = match request.style {
+            RecordingStyle::Gif => {
+                crate::settings::AudioPreferences { microphone: false, system_audio: false, ..request.preferences.audio.clone() }
+            }
+            _ => request.preferences.audio.clone(),
+        };
+        let (microphone, system, hearing, sound) = self.sound(&audio, &mut *source, &request.path);
         let mut recorder = Recorder::new(source, self.services.encoders.clone(), &request.path, options.bits_per_pixel);
         if let Some(m) = microphone {
             recorder = recorder.with_microphone(m);
@@ -617,7 +738,14 @@ impl Inner {
         if let Some(s) = system {
             recorder = recorder.with_system_audio(s);
         }
-        recorder = self.input(&request, recorder);
+        let (recorder, camera_look) = match self.camera_recording(&request.preferences) {
+            Some(camera) => {
+                let look = camera.look.clone();
+                (recorder.with_camera(camera), Some(look))
+            }
+            None => (recorder, None),
+        };
+        let recorder = self.input(&request, recorder);
         let countdown = request.preferences.countdown;
         let take = {
             let mut s = self.lock();
@@ -632,6 +760,7 @@ impl Inner {
                 request: Some(request),
                 take,
                 last_saved: s.last_saved.take(),
+                camera_look,
                 ..State::default()
             };
             take
@@ -639,6 +768,29 @@ impl Inner {
         self.changed();
         let me = self.me();
         std::thread::spawn(move || me.launch(take, countdown, options.fps));
+    }
+
+    /// The camera for a recording with `preferences` (Swift `cameraRecording`): none when the camera
+    /// is off, not allowed or missing. A camera that is not allowed says how to allow it.
+    fn camera_recording(&self, preferences: &RecordingPreferences) -> Option<CameraRecording> {
+        if !preferences.camera.is_visible {
+            return None;
+        }
+        let services = self.camera.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+        let access = services.access.answer().unwrap_or(sources::PermissionAnswer::Allowed);
+        if access != sources::PermissionAnswer::Allowed {
+            eprintln!("cornermark: recording camera unavailable: camera access is {access:?}, recording without the camera");
+            (self.services.notice)(Hud::warning(&tr("Allow camera access in Settings > Camera to show the camera")));
+            return None;
+        }
+        let source = (services.source)()?;
+        let look = CameraLook::new(camera::bubble_of(preferences));
+        let pictures = self.camera_pictures.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let recording = CameraRecording::new(source, look);
+        Some(match pictures {
+            Some(listener) => recording.preview(listener),
+            None => recording,
+        })
     }
 
     /// Restart and delete: the take's file goes; a restart then films again from the countdown.
@@ -683,6 +835,7 @@ impl Inner {
     /// Prepares the source, counts down when asked, then films (Swift `launch`). Its own thread.
     fn launch(self: Arc<Inner>, take: u64, countdown: i64, fps: u32) {
         let Some(recorder) = self.recorder() else { return };
+        let style = self.lock().request.as_ref().map_or("video", |r| style_name(r.style));
         let name = recorder.lock().unwrap_or_else(|e| e.into_inner()).output().file_name().map(|n| n.to_string_lossy().into_owned());
         let name = name.unwrap_or_default();
         let prepared = recorder.lock().unwrap_or_else(|e| e.into_inner()).prepare();
@@ -725,7 +878,25 @@ impl Inner {
         }
         self.log_audio(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
         self.log_input(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
-        let writer = recorder.lock().unwrap_or_else(|e| e.into_inner()).writer();
+        let (writer, camera_failed) = {
+            let r = recorder.lock().unwrap_or_else(|e| e.into_inner());
+            let wanted = self.lock().request.as_ref().is_some_and(|q| q.preferences.camera.is_visible);
+            eprintln!(
+                "cornermark: recording camera wanted={wanted} source={} inPicture={} failure={} requests={} sessions={}",
+                r.camera_kind(),
+                r.camera_in_picture(),
+                r.camera_failure().map_or("none".to_string(), ToString::to_string),
+                cornermark_platform::camera::requests(),
+                cornermark_platform::camera::CameraStream::sessions_opened()
+            );
+            (r.writer(), r.camera_failure().is_some())
+        };
+        if camera_failed {
+            self.lock().camera_look = None;
+            (self.services.notice)(Hud::warning(&tr(
+                "The camera could not start, so this recording has no camera. Quit other apps using the camera and record again.",
+            )));
+        }
         let stop = {
             let mut s = self.lock();
             s.writer = writer;
@@ -733,7 +904,7 @@ impl Inner {
             s.stop_requested
         };
         eprintln!(
-            "cornermark: recording started project={name} style=video size={}x{} fps={fps} area={},{},{},{}",
+            "cornermark: recording started project={name} style={style} size={}x{} fps={fps} area={},{},{},{}",
             format.width,
             format.height,
             area.min_x(),
@@ -787,7 +958,7 @@ impl Inner {
                     self.mix_sound(&report);
                 }
                 let v = &report.video;
-                let saved = Saved {
+                let mut saved = Saved {
                     path: v.path.clone(),
                     style: request.style,
                     duration: v.duration,
@@ -796,8 +967,9 @@ impl Inner {
                     area: report.area,
                 };
                 eprintln!(
-                    "cornermark: recording finished file={} style=video frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{}",
+                    "cornermark: recording finished file={} style={} frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{}",
                     saved.name(),
+                    style_name(request.style),
                     v.frames_written,
                     v.frames_dropped,
                     v.drop_rate() * 100.0,
@@ -808,8 +980,42 @@ impl Inner {
                     v.format.width,
                     v.format.height
                 );
-                self.lock().last_saved = Some(v.path.clone());
+                if let Some(c) = &report.camera {
+                    let b = &c.bubble;
+                    eprintln!(
+                        "cornermark: recording camera finished pictures={} filled={} file=none fullScreenSpans={} shape={} size={} corner={} mirrored={}",
+                        c.pictures,
+                        c.filled,
+                        b.full_screen.len(),
+                        b.shape.raw(),
+                        b.size.raw(),
+                        b.position.raw(),
+                        b.is_mirrored
+                    );
+                }
+                if request.gif.is_none() {
+                    self.lock().last_saved = Some(saved.path.clone());
+                }
                 self.reset();
+                // The recorder is free again while the GIF is made, so a new recording can start.
+                if let Some(out) = &request.gif {
+                    match gif::finish_gif(&gif::live_convert(), out) {
+                        gif::Finished::Gif(made) => {
+                            saved.path = made.path;
+                            saved.duration = made.duration;
+                            saved.pixel_size = (made.width, made.height);
+                        }
+                        gif::Finished::KeptVideo { path, duration, pixel_size } => {
+                            (self.services.notice)(Hud::warning(&tr("Could not convert the recording to GIF. It is saved as a video.")));
+                            saved = Saved { path, style: RecordingStyle::Video, duration, pixel_size, ..saved };
+                        }
+                        gif::Finished::Lost => {
+                            (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
+                            return;
+                        }
+                    }
+                    self.lock().last_saved = Some(saved.path.clone());
+                }
                 let listeners = self.saved.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 if listeners.is_empty() {
                     (self.services.notice)(Hud::done(&tr_args("Saved {name}", &[("name", saved.name().into())])));
@@ -1025,6 +1231,7 @@ pub fn install(
     let recordings = Recordings::new(settings, services);
     recordings.0.sources.set(toggles.clone()).ok();
     recordings.0.bar.set(controls::install(app, &recordings)).ok();
+    camera::install(app, &recordings);
     // The menu bar shows the time while a recording runs, and an open menu panel its rows.
     let shell = app.handle();
     let last = Arc::new(Mutex::new(Phase::Idle));

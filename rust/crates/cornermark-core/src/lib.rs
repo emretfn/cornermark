@@ -6,6 +6,7 @@
 pub mod annotation_geometry;
 pub mod arrow_shape;
 pub mod audio_level;
+pub mod camera;
 pub mod capture_store;
 pub mod crop_geometry;
 pub mod document;
@@ -14,5 +15,6 @@ pub mod edit;
 pub mod geometry;
 pub mod grid_position;
 pub mod input;
+pub mod plist;
 pub mod selection;
 pub mod update;
