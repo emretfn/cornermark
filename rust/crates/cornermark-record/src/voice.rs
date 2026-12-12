@@ -226,8 +226,7 @@ impl CleanupStep for NoiseRemoval {
                 return;
             }
             let s = self.strength;
-            for c in 0..count {
-                let (data, wet, dry) = (&mut channels[c], &self.wet[c], &self.dry[c]);
+            for ((data, wet), dry) in channels[..count].iter_mut().zip(&self.wet).zip(&self.dry) {
                 for i in 0..n {
                     data[done + i] = s * wet[i] + (1.0 - s) * dry[done + i];
                 }

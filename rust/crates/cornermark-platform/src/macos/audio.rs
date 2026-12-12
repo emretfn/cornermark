@@ -1095,7 +1095,7 @@ mod isolation {
         }
 
         pub fn new(channels: usize, rate: f64, max_frames: usize) -> Result<SoundIsolation, MediaError> {
-            if channels == 0 || channels > MOST_CHANNELS || !(rate > 0.0) || max_frames == 0 {
+            if channels == 0 || channels > MOST_CHANNELS || rate.is_nan() || rate <= 0.0 || max_frames == 0 {
                 return Err(MediaError::Failed(format!("no sound isolation for {channels} channels at {rate} Hz")));
             }
             let fail = |what: &str, status: i32| MediaError::Failed(format!("{what} ({status})"));

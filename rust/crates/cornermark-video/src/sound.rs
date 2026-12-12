@@ -144,7 +144,7 @@ impl CleanedTracks {
     /// The cleaned copy of `microphone` for `settings` when it is already made, read from beside
     /// the recording if it is not in memory.
     pub fn ready(&self, microphone: &Path, settings: &VoiceCleanup) -> Option<Hit> {
-        self.0.in_memory(microphone, settings).or_else(|| self.0.from_disk(microphone, &sound_of(settings)))
+        self.0.in_memory(microphone, settings).or_else(|| self.0.on_disk(microphone, &sound_of(settings)))
     }
 
     /// The cleaned copy of `microphone` for `settings`, made first unless it is there, joining a
@@ -299,7 +299,7 @@ impl Tracks {
     }
 
     /// The copy beside the recording that plays for `sound`, decoded (Swift `VoiceCleanupCache.ready`).
-    fn from_disk(&self, microphone: &Path, sound: &VoiceCleanup) -> Option<Hit> {
+    fn on_disk(&self, microphone: &Path, sound: &VoiceCleanup) -> Option<Hit> {
         let ready = voice_cache::ready(microphone, sound, self.noise_removal.is_some())?;
         let track = platform_audio::read_audio(&ready).ok()?;
         let report = VoiceCleanupReport { noise_removal_unavailable: ready != voice_cache::file(microphone, sound) };
@@ -312,7 +312,7 @@ impl Tracks {
     /// beside the recording when it is there, else cleaned now and written there under its
     /// settings' name, the copies made for other settings removed, so the project keeps one.
     fn make(&self, microphone: &Path, sound: &VoiceCleanup, stop: &dyn Fn() -> bool) -> Option<Hit> {
-        if let Some(hit) = self.from_disk(microphone, sound) {
+        if let Some(hit) = self.on_disk(microphone, sound) {
             return Some(hit);
         }
         let recorded = self.decoded(microphone)?;
