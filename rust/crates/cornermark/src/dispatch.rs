@@ -181,6 +181,8 @@ pub struct ShellFeatures {
     pub recording: Option<crate::recording::Recordings>,
     /// Capture history `history::install` puts here: an opened picture joins it (E4).
     pub history: Option<crate::history::History>,
+    /// Capture Text, which `text_recognition::install` puts here (C6).
+    pub text: Option<crate::text_recognition::TextRecognition>,
 }
 
 impl ShellFeatures {
@@ -197,6 +199,7 @@ impl std::fmt::Debug for ShellFeatures {
             .field("quick_access", &self.quick_access.is_some())
             .field("recording", &self.recording.is_some())
             .field("history", &self.history.is_some())
+            .field("text", &self.text.is_some())
             .finish()
     }
 }
@@ -235,10 +238,24 @@ impl Features for ShellFeatures {
         }
     }
 
+    fn change_camera(&mut self, change: CameraChange) -> Outcome {
+        match &self.recording {
+            Some(r) => r.change_camera(change),
+            None => Outcome::NotAvailableYet(Feature::Camera),
+        }
+    }
+
     fn capture(&mut self, mode: CaptureMode) -> Outcome {
         match &self.capture {
             Some(capturer) => capturer.begin(mode),
             None => Outcome::NotAvailableYet(Feature::Capture),
+        }
+    }
+
+    fn capture_text(&mut self) -> Outcome {
+        match (&self.text, &self.capture) {
+            (Some(text), Some(capturer)) => text.capture(capturer),
+            _ => Outcome::NotAvailableYet(Feature::TextRecognition),
         }
     }
 

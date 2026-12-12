@@ -256,10 +256,12 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
 }
 
 pub mod audio;
+pub mod camera;
 pub mod image;
 pub mod media;
 pub mod screen;
 pub mod stream;
+pub mod text;
 
 #[repr(C)]
 struct Tm {

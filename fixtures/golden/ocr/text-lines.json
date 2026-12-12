@@ -1,0 +1,35 @@
+{
+  "clipboardText": "Hello Cornermark OCR\nSecond line 12345\nThird line done",
+  "isEmpty": false,
+  "lines": [
+    {
+      "box": {
+        "height": 0.1597,
+        "width": 0.6286,
+        "x": 0.0343,
+        "y": 0.6891
+      },
+      "text": "Hello Cornermark OCR"
+    },
+    {
+      "box": {
+        "height": 0.1597,
+        "width": 0.5171,
+        "x": 0.0343,
+        "y": 0.4118
+      },
+      "text": "Second line 12345"
+    },
+    {
+      "box": {
+        "height": 0.1597,
+        "width": 0.4114,
+        "x": 0.0314,
+        "y": 0.1345
+      },
+      "text": "Third line done"
+    }
+  ],
+  "qrPayloads": [],
+  "text": "Hello Cornermark OCR\nSecond line 12345\nThird line done"
+}
