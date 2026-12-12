@@ -22,6 +22,8 @@ mod other;
 #[cfg(not(any(target_os = "macos", windows)))]
 use other as os;
 
+pub mod media;
+pub mod stream;
 pub mod windows_privacy;
 pub mod windows_screen;
 
@@ -151,6 +153,12 @@ pub fn pointer_location() -> Option<(f64, f64)> {
 /// space there); `None` on macOS, whose native space is points ([`pointer_location`]).
 pub fn pointer_pixels() -> Option<(f64, f64)> {
     os::pointer_pixels()
+}
+
+/// The CPU time this process has used so far, user and system together, for the recording CPU
+/// budget. `None` where it cannot be read.
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    os::process_cpu_time()
 }
 
 /// The sound after a capture: macOS plays "Grab" (or the alert sound when the system has no

@@ -16,6 +16,7 @@ pub mod menu;
 mod panel;
 pub mod permission;
 pub mod quick_access;
+pub mod recording;
 pub mod settings;
 pub mod tray;
 pub mod updates;
@@ -160,7 +161,16 @@ pub fn run() {
     }));
     let card_services = quick_access::Services::live(capture_services.outputs.clone());
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
+    let store_for_recording = store_for_capture.clone();
     quick_access::install(&mut app, store_for_capture, &capturer, card_services);
+    let huds = hud::Huds::new(app.handle());
+    let recording_services = recording::Services::live(
+        std::sync::Arc::new(|| {
+            permission::open();
+        }),
+        std::sync::Arc::new(move |h| huds.show(h)),
+    );
+    recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),

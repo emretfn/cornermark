@@ -8,8 +8,10 @@ use cornermark_capture::{Bitmap, CaptureFailure, DisplaySnapshot, ScreenSource, 
 use cornermark_core::document::CaptureKind;
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_core::selection::{
-    DisplayGeometry, Finish, Flow, Input, Intent, MachineConfig, OverlayState, ScrollArea, SelectionMachine, Target,
+    DisplayGeometry, Finish, Flow, Input, Intent, MachineConfig, OverlayState, ScrollArea, SelectionMachine, SelectionSpace, Target,
 };
+
+use crate::url_action::RecordingTarget;
 
 /// A full-display capture (Swift `.fullscreen`, which opens no overlay): the display under the
 /// pointer as it is now, else the first display.
@@ -115,6 +117,36 @@ impl Session {
         match &self.machine.state {
             OverlayState::ScrollingCapture(area, _) => Some(area),
             _ => None,
+        }
+    }
+
+    /// The recording overlay over `displays` (Swift `.recording` → `present(flow: .adjustable,
+    /// intent: .record, wantsWindows: true, remembered:)`): a released drag stays adjustable and
+    /// Return (or a start button) says how to record it.
+    pub fn recording(displays: Vec<DisplaySnapshot>, windows: Vec<WindowSnapshot>, cursor: Point, remembered: Option<Rect>) -> Session {
+        let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
+        let mut config = MachineConfig::new(Flow::Adjustable, geometry);
+        config.intent = Intent::Record;
+        config.windows = windows;
+        config.remembered = remembered;
+        Session::start(config, displays, cursor)
+    }
+
+    /// What a finished recording overlay films (Swift `resolveRecording`): an area on the display
+    /// holding most of it, a whole display, or a window. Remembers an area or display as the last
+    /// selection.
+    pub fn recording_target(&mut self, target: &Target) -> RecordingTarget {
+        match target {
+            Target::Area(sel) => {
+                self.last_selection = Some(sel.rect);
+                let display = SelectionSpace::new(self.geometry()).dominant(&sel.rect, None).map(|d| d.id);
+                RecordingTarget::Display { display, area: Some(sel.rect) }
+            }
+            Target::Fullscreen(d) => {
+                self.last_selection = Some(d.frame);
+                RecordingTarget::Display { display: Some(d.id), area: None }
+            }
+            Target::Window(w, _) => RecordingTarget::Window(w.id),
         }
     }
 

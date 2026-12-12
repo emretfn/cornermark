@@ -36,7 +36,7 @@ use crate::Shell;
 use crate::dispatch::{Feature, Outcome as Dispatched};
 use crate::hud::{Hud, Huds};
 use crate::settings::{SharedStore, lock};
-use crate::url_action::CaptureMode;
+use crate::url_action::{CaptureMode, RecordingStyle, RecordingTarget};
 use countdown::Countdown;
 use desktop::{Desktop, EscapeWatch, FakeDesktop, LiveDesktop};
 use output::Outputs;
@@ -164,7 +164,12 @@ struct Inner {
     previous_app: Mutex<Option<i32>>,
     escape_watch: Mutex<Option<EscapeWatch>>,
     timing: Mutex<Timing>,
+    /// Starts a recording the recording overlay chose (R1).
+    on_record: Mutex<Option<RecordHook>>,
 }
+
+/// Hears what the recording overlay chose to record and how (R1).
+pub type RecordHook = Arc<dyn Fn(RecordingTarget, RecordingStyle) + Send + Sync>;
 
 /// How fast the timer counts and how long a fresh capture waits for the overlays to leave the
 /// screen (Swift `countdownTickInterval`, `settleDelay`).
@@ -211,6 +216,7 @@ impl Capturer {
             scrolling: scrolling::Scrolling::default(),
             delivered: Mutex::default(),
             me: OnceLock::new(),
+            on_record: Mutex::default(),
             countdown: Mutex::default(),
             ticking: Mutex::default(),
             previous_app: Mutex::default(),
@@ -226,7 +232,8 @@ impl Capturer {
     /// display under the pointer; a full-display capture takes that display at once; Capture
     /// Previous Area takes the last area again without an overlay. Recording arrives with R1.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
-        if mode == CaptureMode::Recording {
+        // The recording overlay needs a recording controller to hand its choice to (R1).
+        if mode == CaptureMode::Recording && self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
         let inner = &self.0;
@@ -246,7 +253,7 @@ impl Capturer {
                 // them; the all-in-one overlay can switch to picking one and just has none then.
                 let windows = match mode {
                     CaptureMode::Window => source.windows()?,
-                    CaptureMode::AllInOne => source.windows().unwrap_or_default(),
+                    CaptureMode::AllInOne | CaptureMode::Recording => source.windows().unwrap_or_default(),
                     _ => Vec::new(),
                 };
                 Ok((displays, windows))
@@ -302,6 +309,11 @@ impl Capturer {
     /// Changes how fast the timer counts and how long a fresh capture waits (tests).
     pub fn set_timing(&self, timing: Timing) {
         *self.0.timing.lock().unwrap_or_else(|e| e.into_inner()) = timing;
+    }
+
+    /// Where the recording overlay sends what it chose (the recording controller, R1).
+    pub fn on_record(&self, hook: RecordHook) {
+        *self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()) = Some(hook);
     }
 
     /// Closes an open overlay as Escape would.
@@ -441,6 +453,10 @@ impl Inner {
             CaptureMode::Timed { seconds } => {
                 let flow = Flow::TimedFullscreen { seconds: seconds.clamp(1, 60) as i32 };
                 Session::new(displays.clone(), MachineConfig { timer_seconds, ..MachineConfig::new(flow, geometry) }, cursor)
+            }
+            CaptureMode::Recording => {
+                let remembered = *self.last_selection.lock().unwrap_or_else(|e| e.into_inner());
+                Session::recording(displays.clone(), windows, cursor, remembered)
             }
             _ => Session::area(displays.clone(), cursor),
         };
@@ -583,6 +599,24 @@ impl Inner {
         }
         let Some(mut session) = session else { return };
         let me = self.me();
+        if let Finish::Record(target, style) = &finish {
+            let (target, style) = (session.recording_target(target), recording_style(*style));
+            if let Some(rect) = session.last_selection() {
+                *me.last_selection.lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
+            }
+            let hook = me.on_record.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let settle = me.timing.lock().unwrap_or_else(|e| e.into_inner()).settle;
+            // The overlay leaves the screen first, so the recording's first frames never show it.
+            std::thread::spawn(move || {
+                std::thread::sleep(settle);
+                if me.serial.load(Ordering::SeqCst) == serial
+                    && let Some(hook) = hook
+                {
+                    hook(target, style);
+                }
+            });
+            return;
+        }
         // A timed capture pictures the screen afresh once the countdown has left it.
         let fresh = matches!(finish, Finish::Capture(_, CaptureKind::Timed));
         let settle = self.timing.lock().unwrap_or_else(|e| e.into_inner()).settle;
@@ -692,6 +726,15 @@ impl Inner {
 
 /// The countdown overlay's name: headless scripts select it by it.
 pub const COUNTDOWN: &str = "capture-countdown";
+
+fn recording_style(style: cornermark_core::selection::RecordingStyle) -> RecordingStyle {
+    use cornermark_core::selection::RecordingStyle as Core;
+    match style {
+        Core::Video => RecordingStyle::Video,
+        Core::Editing => RecordingStyle::Editing,
+        Core::Gif => RecordingStyle::Gif,
+    }
+}
 
 /// Adds capture to `app`: links and shortcuts that capture now reach it. The overlay panes are
 /// made as soon as the app runs, so the first shortcut shows them without building them.
