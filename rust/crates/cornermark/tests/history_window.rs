@@ -138,12 +138,15 @@ fn captures_show_by_day_with_their_titles_and_the_count() {
         assert!(texts.iter().any(|x| x == t), "{t:?} missing from {texts:?}");
     }
     assert!(!texts.iter().any(|t| t == "Previous 7 Days"), "an empty group is left out");
-    // Today's tile shows the time with seconds; older ones the day too.
-    assert!(texts.iter().any(|t| t == "14:29:15"), "{texts:?}");
+    // Today's tile shows the time with seconds; older ones the day too. Windows writes the time
+    // in the user's own time format, 24 or 12 hours (docs/windows-deviations.md).
+    let times: &[&str] = if cfg!(windows) { &["14:29:15", "2:29:15 PM"] } else { &["14:29:15"] };
+    let plain = |t: &str| t.replace(['\u{202F}', '\u{00A0}'], " ");
+    let time = texts.iter().find(|t| times.contains(&plain(t).as_str())).unwrap_or_else(|| panic!("one of {times:?} in {texts:?}"));
     let first = w.rt.state.records()[0].clone();
     let tile = w.find(&format!("history.item.{}", first.id)).unwrap();
     assert_eq!((tile.rect[2], tile.rect[3]), metrics::ITEM);
-    assert_eq!(tile.label.as_deref(), Some("Area capture, 14:29:15"));
+    assert_eq!(tile.label.as_deref(), Some(format!("Area capture, {time}").as_str()));
     // Nothing selected: every action is off.
     for action in Action::BAR {
         assert!(!w.enabled(action), "{action:?} is on with nothing selected");

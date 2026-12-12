@@ -67,7 +67,9 @@ fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
     let script = dir.join("script.json");
     std::fs::write(&script, events).unwrap();
     let tree = dir.join("tree.json");
-    let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400"];
+    // On the wall clock: the recorder films and the sound plays in real seconds, so the stop
+    // click must come a real while after the start, however fast the frames are drawn.
+    let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400", "--realtime"];
     let result = app.args(args.map(String::from)).try_run().map(|_| ());
     Run { dir, recordings, huds, asked_microphone, result }
 }

@@ -120,8 +120,9 @@ fn pause_and_resume_make_one_continuous_file_without_the_paused_time() {
     assert_eq!(files.len(), 1, "one file");
     let (info, numbers) = frames(&files[0]);
     let gaps: Vec<i64> = info.frame_times_ns.windows(2).map(|w| w[1] - w[0]).collect();
-    // Real-time frames arrive with some jitter; the 0.7 s pause must not show as a gap.
-    assert!(gaps.iter().all(|g| *g > 0 && *g < 100_000_000), "frames follow each other, the pause left out: {gaps:?}");
+    // Real-time frames arrive with jitter, and a busy machine (CI) holds the source back for well
+    // over 100 ms now and then; the 0.7 s pause must not show as a gap, so no gap reaches half of it.
+    assert!(gaps.iter().all(|g| *g > 0 && *g < 350_000_000), "frames follow each other, the pause left out: {gaps:?}");
     let jump = numbers.windows(2).map(|w| w[1] - w[0]).max().unwrap();
     assert!(jump >= 15, "the frames filmed while paused are not in the file (largest jump {jump}): {numbers:?}");
     assert!(numbers.windows(2).all(|w| w[0] < w[1]), "in order: {numbers:?}");
