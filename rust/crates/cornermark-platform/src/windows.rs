@@ -270,3 +270,67 @@ pub mod screen {
 pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
+
+/// Windows needs no activation: the overlay takes the keys through Rune's `request_keys`, and
+/// Windows gives the foreground back to the window under it when the overlay hides.
+pub fn activate_app() -> Option<i32> {
+    None
+}
+
+pub fn reactivate_app(_pid: i32) {}
+
+type EscapeHandler = Box<dyn Fn() + Send + Sync>;
+
+static ESCAPE: std::sync::Mutex<Option<EscapeHandler>> = std::sync::Mutex::new(None);
+
+/// A low-level keyboard hook (it observes, it never swallows a key); removed on drop.
+pub struct KeyWatch(windows::Win32::UI::WindowsAndMessaging::HHOOK);
+
+// SAFETY: an HHOOK is a plain handle; `UnhookWindowsHookEx` accepts it from any thread.
+unsafe impl Send for KeyWatch {}
+
+impl Drop for KeyWatch {
+    fn drop(&mut self) {
+        // SAFETY: the hook came from `SetWindowsHookExW` and is removed once.
+        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::UnhookWindowsHookEx(self.0) };
+        *ESCAPE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+unsafe extern "system" fn escape_hook(
+    code: i32,
+    wparam: windows::Win32::Foundation::WPARAM,
+    lparam: windows::Win32::Foundation::LPARAM,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_SYSKEYDOWN};
+    if code == HC_ACTION as i32 && (wparam.0 as u32 == WM_KEYDOWN || wparam.0 as u32 == WM_SYSKEYDOWN) {
+        // SAFETY: for HC_ACTION, `lparam` points at the key's KBDLLHOOKSTRUCT.
+        let key = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+        // VK_ESCAPE.
+        if key.vkCode == 0x1B
+            && let Ok(guard) = ESCAPE.try_lock()
+            && let Some(f) = guard.as_ref()
+        {
+            f();
+        }
+    }
+    // SAFETY: passes the event on unchanged.
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> {
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowsHookExW, WH_KEYBOARD_LL};
+    *ESCAPE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(on_escape));
+    // SAFETY: the hook procedure is a plain function for the life of the process; the hook runs
+    // on this thread's message loop (the UI thread's).
+    let hook = unsafe {
+        let module = GetModuleHandleW(None).ok()?;
+        SetWindowsHookExW(WH_KEYBOARD_LL, Some(escape_hook), Some(module.into()), 0).ok()?
+    };
+    Some(KeyWatch(hook))
+}
+
+pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    None
+}

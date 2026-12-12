@@ -18,12 +18,14 @@
 pub mod area;
 mod bitmap;
 mod fake;
+pub mod scroll;
+pub mod stitch;
 pub mod synthetic;
 mod system;
 
 pub use bitmap::Bitmap;
 pub use cornermark_core::selection::{DisplayGeometry, WindowSnapshot};
-pub use fake::FakeScreenSource;
+pub use fake::{FakeScreenSource, LiveFrame};
 pub use system::SystemSource;
 
 /// What a display showed when it was captured (Swift `DisplaySnapshot`).
