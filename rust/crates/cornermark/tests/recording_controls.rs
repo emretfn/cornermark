@@ -49,6 +49,7 @@ fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
         default_folder: Arc::new(move || folder.clone()),
         countdown_tick: Duration::from_millis(100),
         notice: Arc::new(move |h| huds.lock().unwrap().push(h)),
+        audio: recording::audio::AudioServices::scripted(),
     }
 }
 
@@ -219,7 +220,7 @@ fn the_menu_bar_shows_the_time_while_a_recording_runs() {
     use cornermark::menu::model::UpdateState;
     use cornermark::tray::{StatusIcon, accessibility_label, status_icon, status_title};
     let available = UpdateState::Available { version: "9.9.9".into() };
-    let running = Status { phase: Phase::Recording, seconds: 65.4, area: None, dims: false };
+    let running = Status { phase: Phase::Recording, seconds: 65.4, area: None, dims: false, hears_microphone: false, microphone: None };
     let paused = Status { phase: Phase::Paused, ..running };
     let counting = Status { phase: Phase::CountingDown(2), ..running };
     assert_eq!(status_title(RELEASE, &UpdateState::Idle, Some(&running)), "1:05");
@@ -484,8 +485,8 @@ fn the_recording_overlay_shows_its_panel_and_records_from_its_buttons() {
     }
     let link = format!("{}://record-screen", cornermark::identity::current().url_scheme);
     // An area big enough to hold the panel; Record MP4 on the panel records it. The options menu
-    // picks 30 fps (the settings start at 60 here), and the microphone toggle, whose ticket (R3)
-    // has not come, changes nothing.
+    // picks 30 fps (the settings start at 60 here), and the microphone toggle turns the microphone
+    // on (R3; the scripted microphone is allowed, so nothing is asked).
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{link}"}},
             {{"t": 0.5, "window": "capture-1", "type": "drag", "x": 40, "y": 40, "dx": 520, "dy": 340, "dur": 0.2}},
@@ -511,7 +512,8 @@ fn the_recording_overlay_shows_its_panel_and_records_from_its_buttons() {
     assert_eq!((info.width, info.height), (520, 340), "the dragged area");
     let settings = lock(&run.store).value().recording.clone();
     assert_eq!(settings.fps, 30, "the options menu wrote the Recording settings");
-    assert!(!settings.audio.microphone, "a source whose ticket has not come stays off");
+    assert!(settings.audio.microphone, "the toggle wrote the Audio settings");
+    assert!(cornermark_platform::audio::read_audio(&path).is_ok(), "the video carries the microphone's sound");
     std::fs::remove_dir_all(&run.dir).unwrap();
 }
 

@@ -36,6 +36,11 @@ pub trait FrameSource: Send {
     fn point_area(&self) -> Rect;
     fn start(&mut self, deliver: FrameSink, failed: FailureSink) -> Result<(), RecordingError>;
     fn stop(&mut self);
+    /// What the computer plays, recorded alongside these pictures where this source can (Swift
+    /// `StreamFrameSource.systemAudio`). Asking, before `start`, turns it on. `None` by default.
+    fn system_audio(&mut self) -> Option<Box<dyn crate::audio::AudioSource>> {
+        None
+    }
 }
 
 /// What a live source shares between the thread its frames arrive on and the one that stops it

@@ -13,7 +13,7 @@ use rune::{App, AppHandle, AppSpec, Cx, El, KeyEvent, ScrollSpec, Tx, col, el, r
 
 use super::form::metrics::*;
 use super::recorder::Recorder;
-use super::system::System;
+use super::system::{Access, Listening, System};
 use super::{Settings, SharedStore, lock, panes};
 use crate::actions::ActionId;
 use crate::hot_keys::{self, Detached, HotKeys, SharedHotKeys};
@@ -104,6 +104,14 @@ pub struct SettingsWindow {
     pub hot_keys: SharedHotKeys,
     /// [`cornermark_l10n::revision`] the view last saw; a change re-renders in place.
     pub language_revision: u64,
+    /// Whether the window is on screen; the Audio pane listens only then.
+    pub visible: bool,
+    /// The microphone the Audio pane listens to while it shows (Swift `AudioPane.listening`).
+    pub listening: Option<Listening>,
+    /// What the Audio pane's input level meter shows.
+    pub meter: crate::recording::audio::LevelMeter,
+    /// The microphone (by id) that could not be opened: its note says so until another is chosen.
+    pub meter_failed: Option<Option<String>>,
 }
 
 impl SettingsWindow {
@@ -117,7 +125,53 @@ impl SettingsWindow {
             login_error: None,
             hot_keys,
             language_revision: cornermark_l10n::revision(),
+            visible: true,
+            listening: None,
+            meter: Default::default(),
+            meter_failed: None,
         }
+    }
+
+    /// Shows the chosen microphone's level while the Audio pane is on show and the microphone is on
+    /// and allowed (Swift `AudioPane.listen`); stops listening otherwise. True when the pane changed.
+    pub fn follow_microphone(&mut self, tx: &mut Tx) -> bool {
+        let a = self.settings().recording.audio;
+        let wanted = self.visible && self.pane == Pane::Audio && a.microphone && self.system.microphone_access() == Access::Allowed;
+        if !wanted {
+            let changed = self.listening.take().is_some() || self.meter != Default::default() || self.meter_failed.is_some();
+            self.meter.reset();
+            self.meter_failed = None;
+            return changed;
+        }
+        let mut changed = false;
+        if self.listening.as_ref().is_some_and(|l| l.id != a.microphone_id) {
+            self.listening = None;
+            self.meter.reset();
+            changed = true;
+        }
+        if self.meter_failed.as_ref().is_some_and(|id| *id != a.microphone_id) {
+            self.meter_failed = None;
+            changed = true;
+        }
+        if self.listening.is_none() && self.meter_failed.is_none() {
+            let id = a.microphone_id.clone();
+            match self.system.open_microphone(id.clone()).map(|source| Listening::start(id.clone(), source)) {
+                Some(Ok(listening)) => self.listening = Some(listening),
+                Some(Err(e)) => {
+                    eprintln!("cornermark: settings microphone not opened: {e}");
+                    self.meter_failed = Some(id);
+                }
+                None => self.meter_failed = Some(id),
+            }
+            changed = true;
+        }
+        if let Some(l) = &self.listening {
+            self.meter.show(l.hearing.now().level, cornermark_record::audio::clock_now());
+            // About 30 times a second (Swift's meter timer).
+            tx.wake_after(std::time::Duration::from_millis(33));
+            changed = true;
+        }
+        changed
     }
 
     /// How `id`'s global shortcut registration went.
@@ -192,6 +246,15 @@ pub const SCROLL_KEY: &str = "settings.scroll";
 /// Swift `SettingsWindowController.window.title`.
 pub fn title() -> String {
     tr("Cornermark Settings")
+}
+
+fn poll(s: &mut SettingsWindow, _t: f64, tx: &mut Tx) -> bool {
+    s.follow_microphone(tx)
+}
+
+fn on_visibility(s: &mut SettingsWindow, visible: bool, tx: &mut Tx) {
+    s.visible = visible;
+    tx.request_poll();
 }
 
 fn view(s: &SettingsWindow, cx: &mut Cx<SettingsWindow>) -> El {
@@ -275,10 +338,12 @@ pub fn app_with(store: SharedStore, system: Arc<dyn System>, hot_keys: SharedHot
     let app = App::new(AppSpec {
         families: cornermark_design::FAMILIES,
         on_key: Some(on_key),
+        poll: Some(poll),
         scenes: scenes::ALL,
         ..AppSpec::new("Cornermark Settings", WINDOW, init, view)
     })
     .modifier_keys()
+    .on_visibility(on_visibility)
     .window_options(rune::WindowOptions::default().resizable(false))
     .chrome(rune::Chrome { full_size_content: true, traffic_lights: None, drag_regions: true });
     follow_language(&app.handle());

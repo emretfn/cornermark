@@ -24,7 +24,7 @@ use super::media::Native;
 use super::screen::{BGRA, Handover, Reply, appkit, error, main_height, reply, send, wait, with_content};
 use crate::media::{NativeFrame, Pixels};
 use crate::screen::ScreenError;
-use crate::stream::{App, Filter, OnFrame, OnStop, StreamConfig, StreamTarget, Window, WindowGeometry};
+use crate::stream::{App, Filter, OnAudio, OnFrame, OnStop, StreamConfig, StreamTarget, Window, WindowGeometry};
 
 /// `SCFrameStatusComplete`.
 const COMPLETE: isize = 0;
@@ -94,6 +94,7 @@ fn display_filter(content: &SCShareableContent, display: u32, filter: &Filter) -
 
 pub struct Ivars {
     on_frame: OnFrame,
+    on_audio: Option<OnAudio>,
     on_stop: OnStop,
 }
 
@@ -108,6 +109,13 @@ define_class!(
     unsafe impl SCStreamOutput for StreamOutput {
         #[unsafe(method(stream:didOutputSampleBuffer:ofType:))]
         fn stream_did_output(&self, _stream: &SCStream, sample: &CMSampleBuffer, kind: SCStreamOutputType) {
+            if kind == SCStreamOutputType::Audio {
+                // SAFETY: a valid sample buffer stamped on the host clock (Swift `StreamAudio.receive`).
+                if let (Some(on_audio), Some(packet)) = (self.ivars().on_audio.as_ref(), unsafe { super::audio::packet(sample, None) }) {
+                    on_audio(packet);
+                }
+                return;
+            }
             if kind != SCStreamOutputType::Screen {
                 return;
             }
@@ -133,8 +141,8 @@ define_class!(
 );
 
 impl StreamOutput {
-    fn new(on_frame: OnFrame, on_stop: OnStop) -> Retained<StreamOutput> {
-        let this = StreamOutput::alloc().set_ivars(Ivars { on_frame, on_stop });
+    fn new(on_frame: OnFrame, on_audio: Option<OnAudio>, on_stop: OnStop) -> Retained<StreamOutput> {
+        let this = StreamOutput::alloc().set_ivars(Ivars { on_frame, on_audio, on_stop });
         // SAFETY: NSObject's designated initializer.
         unsafe { msg_send![super(this), init] }
     }
@@ -171,6 +179,7 @@ pub struct Stream {
     stream: Retained<SCStream>,
     _output: Retained<StreamOutput>,
     _queue: DispatchRetained<DispatchQueue>,
+    _audio_queue: Option<DispatchRetained<DispatchQueue>>,
     display: Option<u32>,
     stopped: Mutex<bool>,
 }
@@ -190,6 +199,17 @@ impl Stream {
         on_frame: OnFrame,
         on_stop: OnStop,
     ) -> Result<Stream, ScreenError> {
+        Self::start_with_audio(target, c, filter, on_frame, None, on_stop)
+    }
+
+    pub fn start_with_audio(
+        target: StreamTarget,
+        c: StreamConfig,
+        filter: &Filter,
+        on_frame: OnFrame,
+        on_audio: Option<OnAudio>,
+        on_stop: OnStop,
+    ) -> Result<Stream, ScreenError> {
         let content = shareable()?;
         // SAFETY: ScreenCaptureKit calls with objects it handed out and a fresh configuration.
         unsafe {
@@ -202,6 +222,14 @@ impl Stream {
             // The stream spaces frames about a millisecond wider than asked: 8% headroom keeps 60 fps (Swift).
             config.setMinimumFrameInterval(CMTime::new((0.92 / f64::from(c.fps.max(1)) * 60_000.0).round() as i64, 60_000));
             config.setQueueDepth(6);
+            let audio = on_audio.is_some();
+            if audio {
+                // What the Mac plays, leaving out Cornermark's own sounds (Swift).
+                config.setCapturesAudio(true);
+                config.setExcludesCurrentProcessAudio(true);
+                config.setSampleRate(48_000);
+                config.setChannelCount(2);
+            }
             let (scfilter, display) = match target {
                 StreamTarget::Window(id) => {
                     let w = window(&content, id).ok_or_else(|| ScreenError::Other(format!("window {id} not found")))?;
@@ -214,7 +242,7 @@ impl Stream {
                     (display_filter(&content, id, filter)?, Some(id))
                 }
             };
-            let output = StreamOutput::new(on_frame, on_stop);
+            let output = StreamOutput::new(on_frame, on_audio, on_stop);
             let delegate: &ProtocolObject<dyn SCStreamDelegate> = ProtocolObject::from_ref(&*output);
             let stream = SCStream::initWithFilter_configuration_delegate(SCStream::alloc(), &scfilter, &config, Some(delegate));
             let queue = DispatchQueue::new("cornermark.stream-frames", None);
@@ -222,10 +250,19 @@ impl Stream {
             stream
                 .addStreamOutput_type_sampleHandlerQueue_error(as_output, SCStreamOutputType::Screen, Some(&queue))
                 .map_err(|e| ScreenError::Other(e.localizedDescription().to_string()))?;
+            let audio_queue = if audio {
+                let queue = DispatchQueue::new("cornermark.stream-audio", None);
+                stream
+                    .addStreamOutput_type_sampleHandlerQueue_error(as_output, SCStreamOutputType::Audio, Some(&queue))
+                    .map_err(|e| ScreenError::Other(e.localizedDescription().to_string()))?;
+                Some(queue)
+            } else {
+                None
+            };
             let (done, rx) = completion();
             stream.startCaptureWithCompletionHandler(Some(&done));
             wait(rx)?;
-            Ok(Stream { stream, _output: output, _queue: queue, display, stopped: Mutex::new(false) })
+            Ok(Stream { stream, _output: output, _queue: queue, _audio_queue: audio_queue, display, stopped: Mutex::new(false) })
         }
     }
 
