@@ -210,7 +210,7 @@ fn position_grid(
     key: &str,
     pick: fn(&mut VideoEditorWindow, GridPosition),
 ) -> El {
-    let labels: [String; 9] = std::array::from_fn(|i| tr(GridPosition::ALL[i].title()));
+    let labels: [String; 9] = std::array::from_fn(|i| crate::settings::panes::grid_title(GridPosition::ALL[i]));
     let selected = GridPosition::ALL.iter().position(|p| *p == position).unwrap_or(0);
     PositionGrid::new(labels, selected)
         .disabled(!enabled)
