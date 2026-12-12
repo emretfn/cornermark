@@ -73,6 +73,16 @@ pub fn assert_settings_matches_golden(name: &str, scene: &str, theme: &str) {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Compares `actual` with the golden `<name>.<os>.png`; a platform without one says SKIPPED.
+pub fn assert_platform_matches_golden(actual: &Path, name: &str) {
+    let platform_name = format!("{name}.{}", std::env::consts::OS);
+    if std::env::var_os("CORNERMARK_UPDATE_SNAPSHOTS").is_none() && !golden(&platform_name).exists() {
+        eprintln!("SKIPPED {name}: no golden {} on this platform", golden(&platform_name).display());
+    } else {
+        assert_matches_golden(actual, &platform_name);
+    }
+}
+
 fn golden(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots").join(format!("{name}.png"))
 }

@@ -5,17 +5,21 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cornermark_core::document::Document;
+use std::collections::BTreeMap;
+
+use cornermark_core::document::{Document, Rgba};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, Theme, space};
+use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Theme, space};
 use cornermark_l10n::{Subscription, tr, tr_args};
 use cornermark_render::{Assets, FontText, Image, dpi, render};
-use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, Tx, col, el, row};
+use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, TextEdit, Tx, col, el, row};
 
 use super::display::Display;
 use super::model::EditorModel;
-use super::tools::Tool;
+use super::prefs::Prefs;
+use super::tools::{InputModel, Tool, ToolStyle};
+use super::{bars, panel};
 use crate::capture::output::{Hud, Outputs};
 use crate::language;
 
@@ -39,11 +43,29 @@ pub struct Services {
     pub notify: Arc<dyn Fn(Hud) + Send + Sync>,
     /// Asks where to save, `name` filled in (Swift `NSSavePanel`); `None` when cancelled.
     pub save_panel: SavePanel,
+    /// Asks for a picture to open (Swift `NSOpenPanel`, image types); `None` when cancelled.
+    pub open_image: OpenImage,
+    /// The system colour picker on a colour (Swift `NSColorWell`); `None` when cancelled.
+    pub pick_color: PickColor,
+    /// What the editor remembers between windows (background presets).
+    pub prefs: Prefs,
 }
+
+/// Asks for a picture to open.
+pub type OpenImage = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
+/// Picks a colour, starting from the given one.
+pub type PickColor = Arc<dyn Fn(Rgba) -> Option<Rgba> + Send + Sync>;
 
 impl Services {
     pub fn live(outputs: Arc<dyn Outputs>, notify: Arc<dyn Fn(Hud) + Send + Sync>) -> Services {
-        Services { outputs, notify, save_panel: Arc::new(cornermark_platform::save_image_file) }
+        Services {
+            outputs,
+            notify,
+            save_panel: Arc::new(cornermark_platform::save_image_file),
+            open_image: Arc::new(cornermark_platform::open_image_file),
+            pick_color: Arc::new(|c: Rgba| cornermark_platform::pick_color([c.r, c.g, c.b, c.a]).map(|[r, g, b, a]| Rgba::new(r, g, b, a))),
+            prefs: Prefs::memory(),
+        }
     }
 
     /// Nothing reaches the system: copies vanish, saves are refused, confirmations are dropped.
@@ -61,7 +83,14 @@ impl Services {
                 std::env::temp_dir()
             }
         }
-        Services { outputs: Arc::new(NoOutputs), notify: Arc::new(|_| {}), save_panel: Arc::new(|_| None) }
+        Services {
+            outputs: Arc::new(NoOutputs),
+            notify: Arc::new(|_| {}),
+            save_panel: Arc::new(|_| None),
+            open_image: Arc::new(|| None),
+            pick_color: Arc::new(|_| None),
+            prefs: Prefs::memory(),
+        }
     }
 }
 
@@ -71,12 +100,22 @@ pub struct EditorWindow {
     pub assets: Assets,
     pub display: Display,
     pub services: Services,
-    /// The canvas area's rect in window points, as last laid out.
-    pub viewport: [f32; 4],
+    /// The window's size in points, as last laid out.
+    pub window_size: (f32, f32),
     /// [`cornermark_l10n::revision`] the view last saw.
     pub language_revision: u64,
     language: Option<Subscription>,
+    /// The background panel's open popup menus.
+    pub menus: BTreeMap<String, SelectState>,
+    /// The name typed for a new background preset.
+    pub preset_name: TextEdit,
+    pub thumbnails: panel::Thumbnails,
+    /// A review scene picked before the picture arrived; applied once it has.
+    pending_scene: Option<fn(&mut EditorWindow)>,
 }
+
+/// The layer open popup menus draw in.
+pub const MENU_LAYER: &str = "editor.menus";
 
 impl EditorWindow {
     /// A window on `image` (a capture at `point_scale` pixels per point).
@@ -91,9 +130,13 @@ impl EditorWindow {
             assets,
             display,
             services,
-            viewport: [0.0, TOOLBAR, SIZE.0, SIZE.1 - TOOLBAR],
+            window_size: SIZE,
             language_revision: cornermark_l10n::revision(),
             language: None,
+            menus: BTreeMap::new(),
+            preset_name: TextEdit::default(),
+            thumbnails: panel::Thumbnails::default(),
+            pending_scene: None,
         };
         w.refresh();
         w
@@ -102,13 +145,32 @@ impl EditorWindow {
     /// Brings the canvas up to the model.
     pub fn refresh(&mut self) {
         let (live, hidden) = self.model.live();
-        self.display.sync(self.model.document(), &self.assets, self.model.revision(), live.as_ref(), hidden);
+        // The crop tool shows another document (the whole picture): its own cache key.
+        let key = self.model.revision() * 2 + u64::from(self.model.tool() == Tool::Crop);
+        let zoom = self.zoom();
+        self.display.sync(&self.model.display_document(), &self.assets, key, live.as_ref(), hidden, zoom);
+    }
+
+    /// Changes the style the property bar shows (Swift `EditorModel.editStyle`).
+    pub fn edit_style(&mut self, edit: impl FnOnce(&mut ToolStyle), key: &str) {
+        self.model.edit_style(edit, key);
+        self.refresh();
+    }
+
+    /// The canvas area in window points: the window less the toolbar, the property bar and,
+    /// with the Background tool, the panel. Derived from the window, so the canvas fits in the
+    /// same layout that shows or hides the panel.
+    pub fn viewport(&self) -> [f32; 4] {
+        let top = TOOLBAR + 1.0 + bars::HEIGHT + 1.0;
+        let panel = if self.model.tool() == Tool::Background { panel::WIDTH } else { 0.0 };
+        [0.0, top, (self.window_size.0 - panel).max(0.0), (self.window_size.1 - top).max(0.0)]
     }
 
     /// Screen points per canvas pixel: fitted into the canvas area less its margins, at most 1.
     pub fn zoom(&self) -> f64 {
         let (cw, ch) = self.display.size();
-        let (aw, ah) = (f64::from(self.viewport[2] - 2.0 * MARGIN), f64::from(self.viewport[3] - 2.0 * MARGIN));
+        let [_, _, vw, vh] = self.viewport();
+        let (aw, ah) = (f64::from(vw - 2.0 * MARGIN), f64::from(vh - 2.0 * MARGIN));
         (aw / f64::from(cw.max(1))).min(ah / f64::from(ch.max(1))).clamp(0.01, 1.0)
     }
 
@@ -234,6 +296,10 @@ impl EditorWindow {
             return true;
         }
         match &e.key {
+            Key::Enter if !m.cmd && !m.shift => {
+                self.model.return_key();
+                self.refresh();
+            }
             Key::Escape => {
                 self.model.escape();
                 self.refresh();
@@ -281,15 +347,23 @@ impl EditorWindow {
 
 fn view(s: &EditorWindow, cx: &mut Cx<EditorWindow>) -> El {
     let t = Theme::from_cx(cx);
+    let mut body = row().key("editor.body").grow(1.0).w_full().min_h(0.0).child(canvas_area(s, t));
+    if s.model.tool() == Tool::Background {
+        body = body.child(panel::panel(s, cx, t));
+    }
     col()
         .key("editor.window")
+        .on_layout(|s: &mut EditorWindow, r| s.window_size = (r[2], r[3]))
         .w_full()
         .h_full()
         .fill(t.c(Role::BgWindow))
         .dir(language::direction())
         .child(toolbar(s, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
-        .child(canvas_area(s, t))
+        .child(bars::property_bar(s, t))
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(body)
+        .child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(MENU_LAYER))
 }
 
 fn toolbar(s: &EditorWindow, t: Theme) -> El {
@@ -323,8 +397,9 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
             s.save();
         },
     );
+    // A view has one primary action, and while cropping that is Apply.
     let copy = Button::new(tr("Copy"))
-        .variant(ButtonVariant::Primary)
+        .variant(if s.model.tool() == Tool::Crop { ButtonVariant::Secondary } else { ButtonVariant::Primary })
         .size(ComponentSize::Regular)
         .build(t)
         .key("toolbar.copy")
@@ -360,7 +435,10 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
         .pixels(&s.display.pixels)
         .image_filter(if z < 1.0 { ImageFilter::Linear } else { ImageFilter::Nearest })
         .border(1.0, t.c(Role::ImageOutline))
-        .cursor(if s.model.tool() == Tool::Select { Cursor::Default } else { Cursor::Crosshair })
+        .cursor(match s.model.tool().spec().input {
+            InputModel::Select | InputModel::Inert => Cursor::Default,
+            _ => Cursor::Crosshair,
+        })
         .hit()
         .on_drag(|s: &mut EditorWindow, drag, tx: &mut Tx| {
             tx.instant();
@@ -387,15 +465,18 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
                 .border(1.5, t.c(Role::SelectionStroke)),
         );
     }
+    for c in bars::crop_chrome(s, t) {
+        canvas = canvas.child(c);
+    }
     el().key("editor.canvasArea")
         .grow(1.0)
-        .w_full()
+        .h_full()
+        .min_w(0.0)
         .min_h(0.0)
         .fill(t.c(Role::BgCanvas))
         .center()
         // A capture is never mirrored, whatever the language.
         .dir(Direction::Ltr)
-        .on_layout(|s: &mut EditorWindow, r| s.viewport = r)
         .child(canvas)
 }
 
@@ -420,13 +501,18 @@ pub fn app(image: Image, point_scale: f64, services: Services) -> App<EditorWind
         families: cornermark_design::FAMILIES,
         on_key: Some(on_key),
         min_size: Some(MIN_SIZE),
+        scenes: scenes::ALL,
         ..AppSpec::new("Cornermark", SIZE, init, view)
     })
     .chrome(rune::Chrome { full_size_content: true, traffic_lights: None, drag_regions: true });
     let handle = app.handle();
     let follow = handle.clone();
     handle.update(move |s, _| {
+        let scene = s.pending_scene.take();
         *s = EditorWindow::new(image, point_scale, services);
+        if let Some(scene) = scene {
+            scene(s);
+        }
         s.language = Some(cornermark_l10n::on_change(move |_| {
             let revision = cornermark_l10n::revision();
             follow.update(move |s, _| s.language_revision = revision);
@@ -438,4 +524,46 @@ pub fn app(image: Image, point_scale: f64, services: Services) -> App<EditorWind
 /// Opens the editor in the running app as a window of its own, keyed `key`.
 pub fn spec(key: &str, image: Image, point_scale: f64, services: Services) -> rune::WindowSpec<EditorWindow> {
     rune::WindowSpec::from_app(key, app(image, point_scale, services))
+}
+
+/// Review snapshots of the editor: `editor` (Select), `editor-crop` (the crop frame shaped in),
+/// `editor-background` (the panel with a gradient picked), `editor-blur` (a redaction drawn).
+pub mod scenes {
+    use cornermark_core::document::BackgroundFill;
+    use cornermark_core::geometry::Point;
+
+    use super::super::crop::CropAspect;
+    use super::super::tools::Tool;
+    use super::EditorWindow;
+
+    pub type Scene = (&'static str, fn(&mut EditorWindow));
+
+    fn crop(s: &mut EditorWindow) {
+        s.set_tool(Tool::Crop);
+        s.model.set_crop_aspect(CropAspect::FourThree);
+        s.refresh();
+    }
+
+    fn background(s: &mut EditorWindow) {
+        s.set_tool(Tool::Background);
+        s.edit_background(|b| b.fill = BackgroundFill::Builtin { index: 1 }, None);
+    }
+
+    fn blur(s: &mut EditorWindow) {
+        s.set_tool(Tool::Blur);
+        let (w, h) = (s.model.document().pixel_size.width, s.model.document().pixel_size.height);
+        s.model.press(Point::new(w * 0.1, h * 0.1), 1.0, false);
+        s.model.drag(Point::new(w * 0.5, h * 0.5), 1.0, false);
+        s.model.release();
+        s.refresh();
+    }
+
+    // Rune applies a scene to the state `init` makes; the picture arrives after, so each scene
+    // waits for it.
+    pub const ALL: &[Scene] = &[
+        ("editor", |s| s.pending_scene = Some(|s| s.refresh())),
+        ("editor-crop", |s| s.pending_scene = Some(crop)),
+        ("editor-background", |s| s.pending_scene = Some(background)),
+        ("editor-blur", |s| s.pending_scene = Some(blur)),
+    ];
 }
