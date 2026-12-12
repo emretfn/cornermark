@@ -41,18 +41,27 @@ fn scripted(frames: u32, origin: f64, fps: u32) -> SyntheticFrameSource {
 
 /// The start of each full-white picture run, in seconds of the video.
 fn flash_times(video: &Path) -> Vec<f64> {
+    flashes_after(video).into_iter().map(|(at, _)| at).collect()
+}
+
+/// Each white frame's time with the time of the frame before it in the file (one frame earlier
+/// at 60 fps for the first frame): the click it shows happened between the two.
+fn flashes_after(video: &Path) -> Vec<(f64, f64)> {
     let mut times = Vec::new();
     let mut was_white = false;
+    let mut previous: Option<f64> = None;
     read_video(video, &mut |t, frame| {
         let (w, h) = (frame.width, frame.height);
         let white = [(0.1, 0.1), (0.5, 0.5), (0.9, 0.9)].iter().all(|(fx, fy)| {
             let [b, g, r, _] = frame.pixel((f64::from(w) * fx) as u32, (f64::from(h) * fy) as u32);
             b > 235 && g > 235 && r > 235
         });
+        let at = t as f64 / 1e9;
         if white && !was_white {
-            times.push(t as f64 / 1e9);
+            times.push((at, previous.unwrap_or(at - 1.0 / 60.0)));
         }
         was_white = white;
+        previous = Some(at);
     })
     .expect("the video decodes");
     times
@@ -225,16 +234,20 @@ fn live_clock_with_a_pause_keeps_the_sound_on_the_video_timeline() {
         !residuals.is_empty() && residuals.iter().all(|r| r.abs() < tolerance),
         "every click lands where the clock puts it: {residuals:?}"
     );
-    let flashes = flash_times(&video);
-    let offsets = sync_offsets(&flashes, &onsets);
+    let flashes = flashes_after(&video);
     let pause_at = report.video.pauses[0].from;
-    let (before, after) = (flashes.iter().filter(|f| **f < pause_at).count(), flashes.iter().filter(|f| **f >= pause_at).count());
+    let (before, after) = (flashes.iter().filter(|f| f.0 < pause_at).count(), flashes.iter().filter(|f| f.0 >= pause_at).count());
     // At least two each: a loaded machine drops frames in a real-time run.
-    assert!(before >= 2 && after >= 2, "clicks flash on both sides of the pause: {before} + {after}");
+    assert!(before >= 2 && after >= 2, "clicks flash on both sides of the pause: {before} + {after} in {flashes:?}");
     // A click falls between two frames, so its flash is the next frame: sound may lead the picture
-    // by up to one frame, never trail it.
+    // by up to the time since the frame before (one frame, longer where a busy machine held the
+    // source back), never trail it.
     let slack = if cfg!(windows) { 25.0 } else { 1.0 };
-    assert!(offsets.iter().all(|o| *o <= slack && *o >= -1000.0 / 60.0 - slack), "within one frame before its flash: {offsets:?}");
+    for (flash, previous) in &flashes {
+        let offset = *sync_offsets(&[*flash], &onsets).first().expect("a click near each flash");
+        let lead = (flash - previous) * 1000.0;
+        assert!(offset <= slack && offset >= -lead - slack, "the click at most {lead:.1} ms before its flash at {flash}: {offset:.1} ms");
+    }
 }
 
 /// A microphone sending runs of sound at a device's own format: its clock 200 ppm fast, opening

@@ -123,9 +123,10 @@ struct Geometry {
     display: (f64, f64),
 }
 
-/// Draws frame `number`; a white frame when `flash` says a click happened since the last one.
-fn render_at(g: &Geometry, number: u32, flash: Option<Clicks>, time_ns: i64) -> BgraFrame {
-    if flash.is_some_and(|c| c.is_first_frame(time_ns as f64 / 1e9, g.format.fps)) {
+/// Draws frame `number`; a white frame when `flash` says a click happened since the frame
+/// before, at `previous_ns`.
+fn render_at(g: &Geometry, number: u32, flash: Option<Clicks>, previous_ns: i64, time_ns: i64) -> BgraFrame {
+    if flash.is_some_and(|c| c.clicked_between(previous_ns as f64 / 1e9, time_ns as f64 / 1e9)) {
         let (w, h) = (g.format.width, g.format.height);
         return BgraFrame::packed(w, h, vec![255u8; w as usize * h as usize * 4]);
     }
@@ -241,31 +242,36 @@ impl FrameSource for SyntheticFrameSource {
             Pacing::Scripted { frames, skipping, origin_ns } => {
                 for i in (0..*frames).filter(|i| !skipping.contains(i)) {
                     let t = origin_ns + at(i);
-                    deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, i, flash, t)), time_ns: t });
+                    deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, i, flash, t - frame_ns, t)), time_ns: t });
                     delivered.fetch_add(1, Ordering::SeqCst);
                 }
             }
             Pacing::Realtime => {
                 // The first picture right away, as a live stream sends one when it starts.
-                let t = clock_ns();
-                deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, 0, flash, t)), time_ns: t });
+                let first = clock_ns();
+                deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, 0, flash, first - frame_ns, first)), time_ns: first });
                 delivered.fetch_add(1, Ordering::SeqCst);
                 self.running.store(true, Ordering::SeqCst);
                 let running = self.running.clone();
                 self.thread = Some(std::thread::spawn(move || {
                     let start = Instant::now();
-                    let mut n: u32 = 1;
+                    let slot = Duration::from_nanos(frame_ns as u64);
+                    let (mut n, mut previous): (u32, i64) = (1, first);
                     while running.load(Ordering::SeqCst) {
-                        let due = start + Duration::from_nanos(u64::from(n) * frame_ns as u64);
-                        if let Some(wait) = due.checked_duration_since(Instant::now()) {
-                            std::thread::sleep(wait);
+                        let due = start + slot * n;
+                        match due.checked_duration_since(Instant::now()) {
+                            Some(wait) => std::thread::sleep(wait),
+                            // Behind (a busy machine held this thread): like a screen stream, send
+                            // the picture of now rather than every frame missed, at once.
+                            None => n = n.max((start.elapsed().as_nanos() / slot.as_nanos()) as u32),
                         }
                         if !running.load(Ordering::SeqCst) {
                             break;
                         }
                         let t = clock_ns();
-                        deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, n, flash, t)), time_ns: t });
+                        deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, n, flash, previous, t)), time_ns: t });
                         delivered.fetch_add(1, Ordering::SeqCst);
+                        previous = t;
                         n += 1;
                     }
                 }));
