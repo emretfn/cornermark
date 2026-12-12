@@ -806,6 +806,7 @@ version = "0.6.0"
 dependencies = [
  "regex",
  "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -854,6 +855,7 @@ version = "0.6.0"
 dependencies = [
  "cornermark-core",
  "cornermark-platform",
+ "cornermark-render",
  "tempfile",
 ]
 

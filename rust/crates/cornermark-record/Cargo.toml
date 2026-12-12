@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 cornermark-core.workspace = true
 cornermark-platform.workspace = true
+# Click rings and the keystroke badge drawn into the frames (R5).
+cornermark-render.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

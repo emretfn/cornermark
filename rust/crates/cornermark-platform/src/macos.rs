@@ -194,6 +194,7 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
 }
 
 pub mod audio;
+pub mod input;
 pub mod media;
 pub mod screen;
 pub mod stream;
