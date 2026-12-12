@@ -277,8 +277,8 @@ fn slider(
 /// submenu).
 fn presets(s: &EditorWindow, cx: &Cx<EditorWindow>, t: Theme) -> El {
     const KEY: &str = "prop.presets";
-    if s.style_preset_name.is_some() {
-        let field = TextInput::new(s.style_preset_name.as_ref().expect("naming"), tr("Preset name"))
+    if let Some(name) = &s.style_preset_name {
+        let field = TextInput::new(name, tr("Preset name"))
             .size(ComponentSize::Small)
             .build(t, |s: &mut EditorWindow| s.style_preset_name.get_or_insert_with(Default::default))
             .key("prop.presetName")
