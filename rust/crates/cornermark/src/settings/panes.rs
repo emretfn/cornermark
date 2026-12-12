@@ -520,7 +520,8 @@ fn click_color(t: Theme, c: ClickColor) -> Srgb {
     }
 }
 
-fn grid_title(p: cornermark_core::grid_position::GridPosition) -> String {
+/// Swift `GridPosition.localizedTitle`.
+pub fn grid_title(p: cornermark_core::grid_position::GridPosition) -> String {
     use cornermark_core::grid_position::GridPosition::*;
     match p {
         TopLeft => tr("Top left"),

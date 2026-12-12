@@ -22,17 +22,20 @@ use cornermark_l10n::{tr, tr_args};
 use cornermark_render::Image;
 use cornermark_video::export::{ExportError, ExportReport};
 use cornermark_video::preview::Preview;
+use cornermark_video::sound::{Mixed, Preparer, SoundPlayer};
 use cornermark_video::transport::{Transport, timecode};
 use rune::{App, AppHandle, AppSpec, Cx, El, ImageFilter, Key, KeyEvent, Pixels, Tx, col, el, row, text};
 
-use super::Services;
+use super::sections::Section;
+use super::{FrameExport, Services};
 use crate::capture::output::Hud;
 use crate::language;
 
 pub const SIZE: (f32, f32) = (1200.0, 780.0);
 pub const MIN_SIZE: (f32, f32) = (900.0, 600.0);
 pub const HEADER: f32 = 52.0;
-pub const TRANSPORT: f32 = 52.0;
+/// Swift `TransportBar.height`.
+pub const TRANSPORT: f32 = 44.0;
 /// Room around the picture in the preview area.
 const PREVIEW_MARGIN: f32 = 24.0;
 /// Preview pixels per point: sharp on a Retina screen, scaled down by Rune elsewhere.
@@ -67,8 +70,8 @@ pub struct VideoEditorWindow {
     has_saved: bool,
     undo: Vec<ProjectEdits>,
     redo: Vec<ProjectEdits>,
-    /// The control whose changes make one undo step (a slider's drag).
-    coalescing: Option<&'static str>,
+    /// The control whose changes make one undo step (a slider's drag, a trim).
+    coalescing: Option<String>,
     pub transport: Transport,
     clock: Instant,
     preview: Option<Preview>,
@@ -91,6 +94,69 @@ pub struct VideoEditorWindow {
     pub language_revision: u64,
     language: Option<cornermark_l10n::Subscription>,
     source_bytes: Option<i64>,
+    /// The preview's sound (Swift's player half of `PlayerFrames`), and its mix being made.
+    pub sound: Option<SoundPlayer>,
+    preparer: Option<Preparer>,
+    /// The newest mix asked for; an older one that finishes late is not played.
+    sound_request: u64,
+    /// The cleaned Microphone track for the current settings is being made (Swift
+    /// `PreviewMicrophone.isPreparing`); the previous sound plays meanwhile.
+    pub voice_preparing: bool,
+    /// The sound playing has the microphone as recorded, not cleaned.
+    pub plays_recorded_microphone: bool,
+    /// False once a render said Noise removal could not run (Swift `AudioPanel.noiseRemovalAvailable`).
+    pub noise_removal_available: bool,
+    /// The video file has sound of its own (a video opened from a file).
+    pub has_own_sound: bool,
+    /// The settings column's section (Swift `VideoEditorState.section`).
+    pub section: Section,
+    /// How the last Export Frame ended: the output time and the picture's size (tests read it).
+    pub last_frame_export: Option<Result<(f64, u32, u32), String>>,
+    /// The timeline's picked clip, drag and pictures (V2).
+    pub timeline: super::timeline::TimelineState,
+    /// The picked zoom and a press on the zoom lane.
+    pub zooms: super::zooms::ZoomState,
+    /// Volume, mute and the full-screen preview (Swift `VideoEditorState`).
+    pub playback: Playback,
+    /// The Custom ratio's width and height fields.
+    pub ratio_edits: [rune::TextEdit; 2],
+}
+
+/// How the editor is being watched (Swift `VideoEditorState.volume`, `isMuted`, `isPreviewOnly`).
+/// The preview's sound itself is V5's: it plays at [`Playback::level`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct Playback {
+    pub volume: f32,
+    pub muted: bool,
+    /// Whether the recording has any sound; read once on a thread.
+    pub has_audio: bool,
+    /// The preview fills the window and the editing columns step aside.
+    pub preview_only: bool,
+    /// The editor took the window full screen for the preview, so leaving gives it back.
+    entered_full_screen: bool,
+    /// Window changes to make after the handler that asked for them.
+    requests: Vec<WindowRequest>,
+}
+
+impl Default for Playback {
+    fn default() -> Playback {
+        Playback { volume: 1.0, muted: false, has_audio: false, preview_only: false, entered_full_screen: false, requests: Vec::new() }
+    }
+}
+
+impl Playback {
+    /// The level the preview plays at: nothing while muted.
+    pub fn level(&self) -> f32 {
+        if self.muted { 0.0 } else { self.volume }
+    }
+}
+
+/// A change to the window itself, made through the handler's [`Tx`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum WindowRequest {
+    FullScreen(bool),
+    Dark(bool),
+    Title(String),
 }
 
 impl VideoEditorWindow {
@@ -125,10 +191,66 @@ impl VideoEditorWindow {
             language_revision: cornermark_l10n::revision(),
             language: None,
             source_bytes,
+            sound: None,
+            preparer: None,
+            sound_request: 0,
+            voice_preparing: false,
+            plays_recorded_microphone: true,
+            noise_removal_available: true,
+            has_own_sound: false,
+            section: Section::Cursor,
+            last_frame_export: None,
+            timeline: Default::default(),
+            zooms: Default::default(),
+            playback: Playback::default(),
+            ratio_edits: Default::default(),
         }
     }
 
-    fn now(&self) -> f64 {
+    // MARK: Sound
+
+    /// Starts the preview's sound: the player on the sound output, and the first mix.
+    fn start_sound(&mut self) {
+        self.sound = Some(SoundPlayer::new(&self.services.sound_output));
+        self.apply_volume();
+        let handle = self.handle.clone();
+        let on_mixed: cornermark_video::sound::OnMixed = Arc::new(move |id, mixed| {
+            if let Some(h) = &handle {
+                h.update(move |s, _| s.sound_mixed(id, mixed));
+            }
+        });
+        let video = self.folder.join(&self.project.source.video);
+        self.preparer = Some(Preparer::new(self.folder.clone(), video, on_mixed));
+        self.ask_sound();
+    }
+
+    /// Asks for a new mix when the clips or the audio edits changed (Swift `PreviewMicrophone.update`).
+    fn ask_sound(&mut self) {
+        let Some(preparer) = &mut self.preparer else { return };
+        if let Some(id) = preparer.update(&self.project) {
+            self.sound_request = id;
+            self.voice_preparing = preparer.needs_cleaning(&self.project);
+        }
+    }
+
+    /// A mix is ready: the newest one takes over at the same place without stopping.
+    pub fn sound_mixed(&mut self, id: u64, mixed: Mixed) {
+        if id != self.sound_request {
+            return;
+        }
+        self.voice_preparing = false;
+        if mixed.report.noise_removal_unavailable {
+            self.noise_removal_available = false;
+        }
+        self.plays_recorded_microphone = !self.project.edits.audio.voice_cleanup.is_on;
+        self.has_own_sound = self.has_own_sound
+            || (mixed.stereo.is_some() && self.project.source.microphone.is_none() && self.project.source.system_audio.is_none());
+        if let Some(player) = &self.sound {
+            player.set_sound(mixed.stereo);
+        }
+    }
+
+    pub(super) fn now(&self) -> f64 {
         self.clock.elapsed().as_secs_f64()
     }
 
@@ -157,7 +279,9 @@ impl VideoEditorWindow {
     /// The picture's size in points inside the preview area: the canvas's shape, as large as fits.
     pub fn picture_size(&self) -> (f32, f32) {
         let c = self.canvas();
-        let (aw, ah) = ((self.area[2] - 2.0 * PREVIEW_MARGIN).max(1.0), (self.area[3] - 2.0 * PREVIEW_MARGIN).max(1.0));
+        // Watching full screen, the picture reaches the window's edges (Swift `preview.inset = 0`).
+        let margin = if self.playback.preview_only { 0.0 } else { PREVIEW_MARGIN };
+        let (aw, ah) = ((self.area[2] - 2.0 * margin).max(1.0), (self.area[3] - 2.0 * margin).max(1.0));
         let k = (aw / c.width as f32).min(ah / c.height as f32);
         ((c.width as f32 * k).max(1.0), (c.height as f32 * k).max(1.0))
     }
@@ -214,20 +338,36 @@ impl VideoEditorWindow {
             self.shown = Some((frame.time, frame.width, frame.height));
         }
         let now = self.now();
-        if self.transport.settle(now)
-            && let Some(p) = &self.preview
-        {
-            p.pause(self.transport.time(now));
+        if self.transport.settle(now) {
+            let at = self.transport.time(now);
+            if let Some(p) = &self.preview {
+                p.pause(at);
+            }
+            if let Some(sound) = &self.sound {
+                sound.pause(at);
+            }
         }
     }
 
-    fn follow(&self) {
-        let Some(p) = &self.preview else { return };
+    pub(super) fn follow(&self) {
         let now = self.now();
         match self.transport.state() {
-            cornermark_video::transport::TransportState::Paused { at } => p.pause(at),
+            cornermark_video::transport::TransportState::Paused { at } => {
+                if let Some(sound) = &self.sound {
+                    sound.pause(at);
+                }
+                if let Some(p) = &self.preview {
+                    p.pause(at);
+                }
+            }
             cornermark_video::transport::TransportState::Playing { from, since } => {
-                p.play(from, Instant::now() - std::time::Duration::from_secs_f64((now - since).max(0.0)))
+                let elapsed = (now - since).max(0.0);
+                if let Some(sound) = &self.sound {
+                    sound.play(from + elapsed);
+                }
+                if let Some(p) = &self.preview {
+                    p.play(from, Instant::now() - std::time::Duration::from_secs_f64(elapsed));
+                }
             }
         }
     }
@@ -260,20 +400,35 @@ impl VideoEditorWindow {
 
     /// Changes the edits; a run of one `key` (a slider's drag) is one undo step.
     pub fn edit(&mut self, change: impl FnOnce(&mut ProjectEdits), key: Option<&'static str>) {
-        let before = self.project.edits.clone();
-        change(&mut self.project.edits);
-        if self.project.edits == before {
+        let mut edits = self.project.edits.clone();
+        change(&mut edits);
+        self.commit(edits, key.map(str::to_owned), None, None);
+    }
+
+    /// Takes `edits` as one undo step, or into the open one when `key` is the last step's key
+    /// (Swift `commit`). Clips that change keep only clip `keeping` picked, and the playhead goes
+    /// to `playhead` (or stays).
+    pub(super) fn commit(&mut self, edits: ProjectEdits, key: Option<String>, keeping: Option<usize>, playhead: Option<f64>) {
+        if edits == self.project.edits {
             return;
         }
         if key.is_none() || key != self.coalescing {
-            self.undo.push(before);
+            self.undo.push(self.project.edits.clone());
             self.redo.clear();
         }
         self.coalescing = key;
-        self.edited();
+        let t = playhead.unwrap_or_else(|| self.playhead());
+        self.show(edits, keeping, t);
     }
 
-    fn edited(&mut self) {
+    /// Closes the open undo step, so the next change starts its own.
+    pub(super) fn end_coalescing(&mut self) {
+        self.coalescing = None;
+    }
+
+    fn show(&mut self, edits: ProjectEdits, keeping: Option<usize>, playhead: f64) {
+        let clips_changed = edits.clips != self.project.edits.clips;
+        self.project.edits = edits;
         if let Some(p) = &self.preview {
             // A new shape (padding, ratio) changes the preview's size too.
             let (w, h) = self.preview_pixels();
@@ -281,24 +436,103 @@ impl VideoEditorWindow {
             p.set_project(&self.project, self.background_picture.clone());
         }
         let now = self.now();
-        let t = self.transport.time(now);
-        self.transport.set_duration(self.project.output_duration(), t, now);
+        self.transport.set_duration(self.project.output_duration(), playhead, now);
+        self.sync_ratio_fields();
+        if clips_changed {
+            // Indices move when clips come and go, so only an edge edit keeps its clip picked.
+            let count = self.project.timeline().clips.len();
+            self.timeline.selection = keeping.filter(|&i| i < count);
+        }
+        self.follow();
+        self.ask_sound();
     }
 
     pub fn undo(&mut self) -> bool {
+        self.cancel_trim();
         let Some(edits) = self.undo.pop() else { return false };
-        self.redo.push(std::mem::replace(&mut self.project.edits, edits));
+        self.redo.push(self.project.edits.clone());
         self.coalescing = None;
-        self.edited();
+        let t = self.playhead();
+        self.show(edits, None, t);
         true
     }
 
     pub fn redo(&mut self) -> bool {
+        self.cancel_trim();
         let Some(edits) = self.redo.pop() else { return false };
-        self.undo.push(std::mem::replace(&mut self.project.edits, edits));
+        self.undo.push(self.project.edits.clone());
         self.coalescing = None;
-        self.edited();
+        let t = self.playhead();
+        self.show(edits, None, t);
         true
+    }
+
+    // MARK: Watching
+
+    pub fn set_volume(&mut self, level: f32) {
+        self.playback.volume = level.clamp(0.0, 1.0);
+        self.playback.muted = self.playback.volume == 0.0;
+        self.apply_volume();
+    }
+
+    pub fn set_muted(&mut self, muted: bool) {
+        self.playback.muted = muted;
+        if !muted && self.playback.volume == 0.0 {
+            self.playback.volume = 1.0;
+        }
+        self.apply_volume();
+    }
+
+    /// The preview's sound plays at the volume, silent while muted (V2's `Playback::level`).
+    fn apply_volume(&self) {
+        if let Some(sound) = &self.sound {
+            sound.set_volume(self.playback.level());
+        }
+    }
+
+    /// Hides the editing columns so the preview fills the window, dark, and takes the window full
+    /// screen (Swift `setPreviewOnly`).
+    pub fn set_preview_only(&mut self, on: bool) {
+        if on == self.playback.preview_only {
+            return;
+        }
+        self.playback.preview_only = on;
+        if on {
+            self.close_export();
+        }
+        if on || self.playback.entered_full_screen {
+            self.playback.entered_full_screen = on;
+            self.playback.requests.push(WindowRequest::FullScreen(on));
+        }
+        self.playback.requests.push(WindowRequest::Dark(on));
+    }
+
+    /// Makes the window changes the last handler asked for.
+    pub fn apply_window_requests(&mut self, tx: &mut Tx) {
+        for r in std::mem::take(&mut self.playback.requests) {
+            match r {
+                WindowRequest::FullScreen(on) => tx.set_full_screen(on),
+                WindowRequest::Dark(on) => tx.set_color_scheme(if on { rune::ColorScheme::Dark } else { rune::ColorScheme::System }),
+                WindowRequest::Title(title) => tx.set_title(title),
+            }
+        }
+    }
+
+    /// Escape: leaves the full-screen preview, else lets the picked zoom go, else the picked clip
+    /// (Swift `escape`).
+    pub fn escape(&mut self) -> bool {
+        if self.playback.preview_only {
+            self.set_preview_only(false);
+            return true;
+        }
+        if self.escape_zoom() {
+            return true;
+        }
+        if self.timeline.selection.is_some() {
+            self.select_clip(None);
+            return true;
+        }
+        false
     }
 
     /// Puts the picture at `path` behind the recording: copied into the project folder (Swift
@@ -352,6 +586,49 @@ impl VideoEditorWindow {
                 false
             }
         }
+    }
+
+    /// Asks where to write a copy of the project, then writes it there and goes on editing the
+    /// copy (Swift `chooseAndSaveAs`).
+    pub fn choose_and_save_as(&mut self) {
+        let Some(target) = (self.services.choose_save_location)(&ProjectFile::display_name(&self.folder)) else { return };
+        if let Err(e) = self.save_as(&target) {
+            eprintln!("cornermark: video project save as failed: {e}");
+            (self.services.notify)(Hud::warning(&tr("Could not save the edits. Choose File > Save As to keep them somewhere else.")));
+        }
+    }
+
+    /// Copies the project, edits included, to the package `target` and edits the copy from now
+    /// on. The project it leaves keeps what was last saved there (Swift `saveAs`).
+    pub fn save_as(&mut self, target: &Path) -> std::io::Result<()> {
+        let mut target = target.to_path_buf();
+        if !target.extension().is_some_and(|e| e.eq_ignore_ascii_case(ProjectFile::PACKAGE_EXTENSION)) {
+            let mut name = target.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+            name.push(format!(".{}", ProjectFile::PACKAGE_EXTENSION));
+            target.set_file_name(name);
+        }
+        let here = std::fs::canonicalize(&self.folder).unwrap_or_else(|_| self.folder.clone());
+        let parent = target.parent().map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())).unwrap_or_default();
+        let there = parent.join(target.file_name().unwrap_or_default());
+        if there == here {
+            self.save();
+            return Ok(());
+        }
+        if there.starts_with(&here) {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "a project cannot be saved inside itself"));
+        }
+        ProjectFile::copy(&self.project, &self.folder, &there)?;
+        let from = std::mem::replace(&mut self.folder, there.clone());
+        self.saved = self.project.clone();
+        self.has_saved = true;
+        self.playback.requests.push(WindowRequest::Title(ProjectFile::display_name(&there)));
+        crate::links::log(&format!(
+            "video project saved as project={} from={}",
+            there.file_name().map(|n| n.to_string_lossy()).unwrap_or_default(),
+            from.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+        ));
+        (self.services.saved_as)(&from, &there, &self.project);
+        Ok(())
     }
 
     fn name(&self) -> String {
@@ -471,12 +748,53 @@ impl VideoEditorWindow {
         self.last_export = Some(result);
     }
 
+    /// Draws the frame at the playhead the way export would, sharp and at the original size, on
+    /// a thread of its own, and hands it to the app as a capture (Swift `exportFrame`).
+    pub fn export_frame(&mut self) {
+        let t = self.playhead();
+        let source = &self.project.source;
+        let point_scale = if source.pixel_width > 0 { source.pixel_width as f64 / source.point_width.max(1.0) } else { 1.0 };
+        let (project, folder, services, handle) = (self.project.clone(), self.folder.clone(), self.services.clone(), self.handle.clone());
+        std::thread::Builder::new()
+            .name("video.frame".into())
+            .spawn(move || {
+                let result = (services.gpu)()
+                    .map_err(|e| e.to_string())
+                    .and_then(|gpu| cornermark_video::export::frame(&gpu, &project, &folder, t).map_err(|e| e.to_string()))
+                    .map(|image| FrameExport { image, output_time: t, point_scale });
+                let seen = result.as_ref().map(|f| (f.output_time, f.image.width(), f.image.height())).map_err(Clone::clone);
+                (services.frame_exported)(&folder, result);
+                if let Some(h) = handle {
+                    h.update(move |s, _| s.last_frame_export = Some(seen));
+                }
+            })
+            .expect("a frame export thread");
+    }
+
     // MARK: Keys
 
     pub fn key(&mut self, e: &KeyEvent) -> bool {
         let m = e.mods;
+        if e.is_command('s') && m.shift {
+            self.choose_and_save_as();
+            return true;
+        }
         if e.is_command('s') {
             self.save();
+            return true;
+        }
+        if e.is_command('b') {
+            // The picked zoom first, else the clip under the playhead (Swift `splitSelection`).
+            if self.split_picked_zoom().is_none() {
+                self.split_at_playhead();
+            }
+            return true;
+        }
+        // ⌃⌘F on macOS; F11 on Windows, its full-screen key.
+        let full_screen = if cfg!(target_os = "windows") { e.key == Key::Function(11) } else { e.is_command('f') && m.ctrl };
+        if full_screen {
+            let on = !self.playback.preview_only;
+            self.set_preview_only(on);
             return true;
         }
         if e.is_command('z') {
@@ -488,7 +806,11 @@ impl VideoEditorWindow {
             return true;
         }
         if e.is_command('e') {
-            self.open_export();
+            if m.shift {
+                self.export_frame();
+            } else {
+                self.open_export();
+            }
             return true;
         }
         if m.cmd || m.ctrl || m.alt {
@@ -496,12 +818,17 @@ impl VideoEditorWindow {
         }
         match &e.key {
             Key::Escape if self.export == ExportPhase::Choosing => self.close_export(),
+            Key::Escape => return self.escape(),
             Key::Enter if self.export == ExportPhase::Choosing => self.start_export(),
             Key::Text(t) if t == " " => self.toggle_playback(),
-            Key::Left => self.step(if m.shift { -10 } else { -1 }),
-            Key::Right => self.step(if m.shift { 10 } else { 1 }),
-            Key::Home => self.seek(0.0),
-            Key::End => self.seek(self.transport.duration()),
+            Key::Backspace | Key::Delete => {
+                // The picked zoom first (Swift `deleteSelection`).
+                if !self.delete_picked_zoom() {
+                    self.delete_clip();
+                }
+            }
+            // Unfocused, the arrows still step the playhead as the timeline's do.
+            Key::Left | Key::Right | Key::Home | Key::End => return self.timeline_key(e),
             _ => return false,
         }
         true
@@ -554,6 +881,7 @@ fn on_key(s: &mut VideoEditorWindow, e: &KeyEvent, tx: &mut Tx) -> bool {
     if used {
         tx.instant();
     }
+    s.apply_window_requests(tx);
     used
 }
 
@@ -570,6 +898,8 @@ fn on_window_close(s: &mut VideoEditorWindow, _: &mut Tx) {
     }
     crate::links::log(&format!("video editor closed project={}", s.name()));
     s.preview = None;
+    s.sound = None;
+    s.preparer = None;
     if let Some(f) = s.on_close.take() {
         f();
     }
@@ -598,12 +928,15 @@ pub fn app(
     let (own, follow) = (handle.clone(), handle.clone());
     handle.update(move |s, _| {
         *s = VideoEditorWindow::new(folder, project, services);
+        s.sync_ratio_fields();
         s.on_close = on_close;
         s.handle = Some(own);
+        s.start_sound();
         s.language = Some(cornermark_l10n::on_change(move |_| {
             let revision = cornermark_l10n::revision();
             follow.update(move |s, _| s.language_revision = revision);
         }));
+        s.prepare();
         if export {
             s.open_export();
             s.start_export();
@@ -612,10 +945,27 @@ pub fn app(
     app
 }
 
+impl VideoEditorWindow {
+    /// Reads what the editor reads once, on a thread: the clip lane's pictures and whether the
+    /// recording has sound (Swift `prepare`).
+    fn prepare(&mut self) {
+        let (Some(handle), duration) = (self.handle.clone(), self.project.source.duration) else { return };
+        let (project, folder) = (self.project.clone(), self.folder.clone());
+        let _ = std::thread::Builder::new().name("video.thumbnails".into()).spawn(move || {
+            let has_audio = cornermark_video::thumbnails::has_sound(&project, &folder);
+            handle.update(move |s, _| s.playback.has_audio = has_audio);
+            use cornermark_video::thumbnails::{COUNT, MAX_SIDE, thumbnails};
+            let pictures = thumbnails(&folder.join(&project.source.video), duration, COUNT, MAX_SIDE, &AtomicBool::new(false));
+            handle.update(move |s, _| s.thumbnails_ready(pictures));
+        });
+    }
+}
+
 // MARK: View
 
 fn view(s: &VideoEditorWindow, cx: &mut Cx<VideoEditorWindow>) -> El {
-    let t = Theme::from_cx(cx);
+    // Watching is a dark surface, like the capture overlay (Swift `applyLayout`).
+    let t = if s.playback.preview_only { Theme::from_cx(cx).dark() } else { Theme::from_cx(cx) };
     let preview = col()
         .key("video.previewColumn")
         .grow(1.0)
@@ -624,12 +974,22 @@ fn view(s: &VideoEditorWindow, cx: &mut Cx<VideoEditorWindow>) -> El {
         .child(preview_area(s, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
         .child(transport(s, t));
+    if s.playback.preview_only {
+        return col()
+            .key("video.window")
+            .w_full()
+            .h_full()
+            .fill(t.c(Role::BgWindow))
+            .dir(language::direction())
+            .child(preview.w_full())
+            .child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(MENU_LAYER));
+    }
     let body = row()
         .key("video.body")
         .grow(1.0)
         .w_full()
         .min_h(0.0)
-        .child(super::panel::panel(s, cx, t))
+        .child(super::sections::column(s, cx, t))
         .child(el().w(1.0).h_full().fill(t.c(Role::Separator)))
         .child(preview);
     let mut window = col()
@@ -640,7 +1000,9 @@ fn view(s: &VideoEditorWindow, cx: &mut Cx<VideoEditorWindow>) -> El {
         .dir(language::direction())
         .child(header(s, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
-        .child(body);
+        .child(body)
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(super::timeline::view(s, t));
     if s.export != ExportPhase::Closed {
         window = window
             .child(row().absolute(0.0, HEADER + space::S8).w_full().pr(space::S12).child(el().grow(1.0)).child(export_panel(s, cx, t)));
@@ -710,55 +1072,130 @@ fn preview_area(s: &VideoEditorWindow, t: Theme) -> El {
     area
 }
 
+/// The row under the preview (Swift `TransportBar`): the time on the left; go to start, a round
+/// play or pause and go to end centred under the picture; on the right the clip edits at the
+/// playhead, the volume and the full-screen preview switch.
 fn transport(s: &VideoEditorWindow, t: Theme) -> El {
     let now = s.playhead();
     let duration = s.transport.duration();
     let playing = s.transport.is_playing();
-    let start = IconButton::new("backward.end.fill", tr("Go to Start")).build(t).key("video.start").on_press(
-        |s: &mut VideoEditorWindow, tx: &mut Tx| {
-            s.seek(0.0);
+    let press = |f: fn(&mut VideoEditorWindow)| {
+        move |s: &mut VideoEditorWindow, tx: &mut Tx| {
+            f(s);
+            s.apply_window_requests(tx);
             tx.instant();
-        },
-    );
+        }
+    };
+    let start = IconButton::new("backward.end.fill", tr("Go to Start"))
+        .disabled(now <= 0.0)
+        .build(t)
+        .key("video.start")
+        .on_press(press(|s| s.seek(0.0)));
     let play = if playing { IconButton::new("pause.fill", tr("Pause (Space)")) } else { IconButton::new("play.fill", tr("Play (Space)")) }
         .size(ComponentSize::Large)
+        .tone(cornermark_design::look::IconTone::Round)
+        .disabled(duration <= 0.0)
         .build(t)
-        .key("video.play")
-        .on_press(|s: &mut VideoEditorWindow, tx: &mut Tx| {
-            s.toggle_playback();
-            tx.instant();
-        });
-    let end = IconButton::new("forward.end.fill", tr("Go to End")).build(t).key("video.end").on_press(
-        |s: &mut VideoEditorWindow, tx: &mut Tx| {
+        .key(if playing { "video.pause" } else { "video.play" })
+        .on_press(press(VideoEditorWindow::toggle_playback));
+    let end =
+        IconButton::new("forward.end.fill", tr("Go to End")).disabled(now >= duration).build(t).key("video.end").on_press(press(|s| {
             let end = s.transport.duration();
             s.seek(end);
-            tx.instant();
-        },
-    );
+        }));
     let (current, total) = (timecode_text(now), timecode_text(duration));
     let readout = tr_args("{current} / {duration}", &[("current", current.clone().into()), ("duration", total.clone().into())]);
-    // V2's timeline takes over scrubbing; until then a slider moves the playhead.
-    let scrub = Slider::new(tr("Timeline"), now, 0.0, duration.max(0.001))
-        .value_text(tr_args("{current} of {duration}", &[("current", current.clone().into()), ("duration", total.clone().into())]))
-        .width(320.0)
-        .build(t, |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
-            s.seek(v);
-            tx.instant();
-        })
-        .key("video.scrub");
-    row()
-        .key("video.transport")
+    let spoken = tr_args("{current} of {duration}", &[("current", current.into()), ("duration", total.into())]);
+    let (can_split, can_delete) = (s.can_split(), s.can_delete());
+    let split =
+        IconButton::new("scissors", tr("Split Clip at Playhead (\u{2318}B)")).disabled(!can_split).build(t).key("video.split").on_press(
+            press(|s| {
+                s.split_at_playhead();
+            }),
+        );
+    let keeps_one = tr("A video keeps at least one clip");
+    let mut delete =
+        IconButton::new("trash", tr("Delete Clip (\u{232B})")).disabled(!can_delete).build(t).key("video.deleteClip").on_press(press(
+            |s| {
+                s.delete_clip();
+            },
+        ));
+    if !can_delete {
+        delete = delete.help(keeps_one);
+    }
+    // A recording without sound has nothing to turn up: the speaker stays, off and saying why,
+    // and the slider steps aside instead of showing a level nothing plays at.
+    let p = &s.playback;
+    let no_sound = tr("This recording has no sound");
+    let mut speaker =
+        if p.muted { IconButton::new("speaker.slash.fill", tr("Unmute")) } else { IconButton::new("speaker.wave.2.fill", tr("Mute")) }
+            .disabled(!p.has_audio)
+            .build(t)
+            .key(if p.muted { "video.unmute" } else { "video.mute" })
+            .on_press(press(|s| {
+                let muted = !s.playback.muted;
+                s.set_muted(muted);
+            }));
+    if !p.has_audio {
+        speaker = speaker.help(no_sound);
+    }
+    let full = if p.preview_only {
+        IconButton::new("arrow.down.right.and.arrow.up.left", tr("Exit Full Screen Preview (Esc)")).build(t).key("video.exitFullscreen")
+    } else {
+        IconButton::new("arrow.up.left.and.arrow.down.right", tr("Full Screen Preview")).build(t).key("video.fullscreen")
+    }
+    .on_press(press(|s| {
+        let on = !s.playback.preview_only;
+        s.set_preview_only(on);
+    }));
+    let mut right = row()
+        .items_center()
+        .gap(space::S4)
+        .child(split)
+        .child(delete)
+        .child(el().w(space::S4))
+        .child(Separator::vertical().build(t).h(space::S16))
+        .child(el().w(space::S4))
+        .child(speaker);
+    if p.has_audio {
+        let level = p.level();
+        let volume = Slider::new(tr("Volume"), f64::from(level), 0.0, 1.0)
+            .style(cornermark_design::SliderStyle::Field)
+            .value_text(crate::pins::model::percent((level * 100.0).round() as u32))
+            .width(80.0)
+            .build(t, |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
+                s.set_volume(v as f32);
+                tx.instant();
+            })
+            .key("video.volume");
+        right = right.child(volume).child(el().w(space::S8));
+    }
+    right = right.child(full);
+    let playback = row().items_center().gap(space::S8).child(start).child(play).child(end);
+    el().key("video.transport")
         .w_full()
         .h(TRANSPORT)
-        .items_center()
-        .px(space::S16)
-        .gap(space::S8)
-        .child(start)
-        .child(play)
-        .child(end)
-        .child(text(readout.clone()).font(type_::READOUT).color(t.c(Role::TextPrimary)).label(readout).key("video.time"))
-        .child(el().grow(1.0))
-        .child(scrub)
+        .child(
+            row()
+                .w_full()
+                .h_full()
+                .items_center()
+                .px(space::S12)
+                .child(
+                    text(readout)
+                        .font(type_::READOUT)
+                        .color(t.c(Role::TextPrimary))
+                        // A time code keeps its shape in every language.
+                        .dir(rune::Direction::Ltr)
+                        .label(spoken)
+                        .key("video.time"),
+                )
+                .child(super::audio::cleanup_notice(s, t))
+                .child(el().grow(1.0))
+                .child(right),
+        )
+        // Play sits under the picture it plays.
+        .child(row().absolute(0.0, 0.0).w_full().h_full().center().child(playback))
 }
 
 fn export_panel(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {

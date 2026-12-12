@@ -21,6 +21,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use cornermark_core::frame_state::frame_state;
+use cornermark_core::motion_blur::frame_samples;
 use cornermark_core::project::RecordingProject;
 use cornermark_core::video_export::{ExportPlan, ExportSettings};
 use cornermark_platform::audio as platform_audio;
@@ -28,7 +29,7 @@ use cornermark_platform::media::{self, BgraFrame, Mp4Writer, Pixels, VideoSettin
 use cornermark_render::Image;
 
 use crate::compositor::{Compositor, PendingRead, PixelOrder, READS_IN_FLIGHT};
-use crate::frames::FrameReader;
+use crate::frames::{CameraFeed, FrameReader};
 use crate::gpu::Gpu;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,8 +69,12 @@ pub struct ExportReport {
     pub render_seconds: f64,
     /// The recording's sound, mixed into the file's one sound track.
     pub has_audio: bool,
+    /// What Voice cleanup had to leave out of the Microphone track (Swift `voiceCleanup`).
+    pub voice_cleanup: cornermark_record::voice::VoiceCleanupReport,
     /// The GPU that drew the frames.
     pub gpu: String,
+    /// Frames motion blur averaged from several drawings (Swift `blurredFrames`).
+    pub blurred_frames: i64,
 }
 
 /// The added background picture of an image fill, read from the project folder.
@@ -107,7 +112,7 @@ pub fn export(
     std::fs::create_dir_all(&scratch).map_err(|e| ExportError::Writer(e.to_string()))?;
     let result = run(gpu, project, folder, &video, &plan, &scratch, output, progress, cancel);
     let _ = std::fs::remove_dir_all(&scratch);
-    let (has_audio, bytes) = result?;
+    let (has_audio, bytes, voice_cleanup, blurred_frames) = result?;
     let duration = media::video_info(output).map(|i| i.duration_ns as f64 / 1e9).unwrap_or(plan.duration());
     Ok(ExportReport {
         path: output.to_path_buf(),
@@ -117,7 +122,9 @@ pub fn export(
         bytes,
         render_seconds: started.elapsed().as_secs_f64(),
         has_audio,
+        voice_cleanup,
         gpu: gpu.name.to_string(),
+        blurred_frames,
     })
 }
 
@@ -132,8 +139,49 @@ fn run(
     output: &Path,
     progress: &dyn Fn(f64),
     cancel: &AtomicBool,
-) -> Result<(bool, u64), ExportError> {
+) -> Result<(bool, u64, cornermark_record::voice::VoiceCleanupReport, i64), ExportError> {
+    // The sound, with the Microphone track cleaned when Voice cleanup is on, is made while the
+    // frames are drawn (Swift makes it before them); the recorded files are only read.
+    let (blurred, sound) = std::thread::scope(|scope| {
+        let mixing = scope.spawn(|| crate::sound::export_mix(project, folder, video, plan.duration(), &|| cancel.load(Ordering::Relaxed)));
+        let pictures = draw_and_encode(gpu, project, folder, video, plan, scratch, progress, cancel);
+        let sound = mixing.join().map_err(|_| ExportError::Writer("the sound could not be mixed".into()));
+        pictures.and_then(|blurred| sound.map(|sound| (blurred, sound)))
+    })?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(ExportError::Cancelled);
+    }
+    let Some(sound) = sound else { return Err(ExportError::Cancelled) };
     let name = output.file_name().map_or_else(|| "export.mp4".into(), |n| n.to_owned());
+    let pictures = scratch.join("pictures.mp4");
+    let finished = scratch.join(&name);
+    let has_audio = match &sound.stereo {
+        Some(stereo) => {
+            platform_audio::mux(&pictures, stereo, &finished).map_err(|e| ExportError::Writer(e.to_string()))?;
+            true
+        }
+        None => {
+            std::fs::rename(&pictures, &finished).map_err(|e| ExportError::Writer(e.to_string()))?;
+            false
+        }
+    };
+    let bytes = std::fs::metadata(&finished).map(|m| m.len()).unwrap_or(0);
+    std::fs::rename(&finished, output).map_err(|e| ExportError::Writer(e.to_string()))?;
+    Ok((has_audio, bytes, sound.report, blurred))
+}
+
+/// The frames drawn and encoded into `pictures.mp4` in `scratch`; how many motion blur averaged.
+#[allow(clippy::too_many_arguments)]
+fn draw_and_encode(
+    gpu: &Gpu,
+    project: &RecordingProject,
+    folder: &Path,
+    video: &Path,
+    plan: &ExportPlan,
+    scratch: &Path,
+    progress: &dyn Fn(f64),
+    cancel: &AtomicBool,
+) -> Result<i64, ExportError> {
     let pictures = scratch.join("pictures.mp4");
     let (w, h) = (plan.width as u32, plan.height as u32);
     let settings = VideoSettings {
@@ -177,8 +225,8 @@ fn run(
     let drawn = draw_frames(gpu, project, folder, video, plan, &to_encoder, &spent, progress, cancel);
     drop(to_encoder);
     let writer = encoder.join().map_err(|_| ExportError::Writer("the encoder stopped".into()))?;
-    let writer = match (drawn, writer) {
-        (Ok(()), Ok(writer)) => writer,
+    let (writer, blurred) = match (drawn, writer) {
+        (Ok(blurred), Ok(writer)) => (writer, blurred),
         (Err(e), Ok(writer)) => {
             writer.cancel();
             return Err(e);
@@ -189,22 +237,7 @@ fn run(
     if cancel.load(Ordering::Relaxed) {
         return Err(ExportError::Cancelled);
     }
-
-    let finished = scratch.join(&name);
-    let sound = mix(project, folder, video, plan.duration());
-    let has_audio = match &sound {
-        Some(stereo) => {
-            platform_audio::mux(&pictures, stereo, &finished).map_err(|e| ExportError::Writer(e.to_string()))?;
-            true
-        }
-        None => {
-            std::fs::rename(&pictures, &finished).map_err(|e| ExportError::Writer(e.to_string()))?;
-            false
-        }
-    };
-    let bytes = std::fs::metadata(&finished).map(|m| m.len()).unwrap_or(0);
-    std::fs::rename(&finished, output).map_err(|e| ExportError::Writer(e.to_string()))?;
-    Ok((has_audio, bytes))
+    Ok(blurred)
 }
 
 /// Walks the frames in order: reads the source picture each shows, draws it, and hands it on.
@@ -220,17 +253,21 @@ fn draw_frames(
     spent: &mpsc::Receiver<Arc<[u8]>>,
     progress: &dyn Fn(f64),
     cancel: &AtomicBool,
-) -> Result<(), ExportError> {
+) -> Result<i64, ExportError> {
     let picture = background_picture(project, folder);
     let mut compositor = Compositor::new(gpu, project, plan.width as u32, plan.height as u32, picture.as_ref(), PixelOrder::Bgra);
     let size = plan.width as usize * plan.height as usize * 4;
     let timeline = project.timeline();
     let mut reader: Option<(usize, FrameReader)> = None;
+    let mut camera = CameraFeed::new(project, folder);
     // The picture on the GPU: (clip, its time), so a still stretch uploads it once.
     let mut shown: Option<(usize, f64)> = None;
     let mut reads: VecDeque<PendingRead> = VecDeque::new();
     let mut written = 0i64;
+    let mut blurred = 0i64;
     let mut reported = -1;
+    // Movement is measured in pixels of the recording as drawn (Swift `frameRect.width`).
+    let pixels_across = compositor.placement().frame().width();
     let mut send = |compositor: &mut Compositor, pending: PendingRead| -> bool {
         // A buffer the encoder gave back, or a new one while the first frames fill the pipeline.
         let mut buffer: Arc<[u8]> = spent.try_recv().ok().filter(|b| b.len() == size).unwrap_or_else(|| vec![0u8; size].into());
@@ -256,7 +293,8 @@ fn draw_frames(
             return Err(ExportError::Cancelled);
         }
         let t = plan.time_of_frame(k);
-        let state = frame_state(project, t);
+        let samples = frame_samples(project, t, plan.fps, pixels_across);
+        let state = samples[0].clone();
         let clip = timeline.clip_index(t);
         if reader.as_ref().is_none_or(|(c, _)| *c != clip) {
             reader = Some((clip, FrameReader::new(video, timeline.clips[clip].start)));
@@ -272,62 +310,60 @@ fn draw_frames(
         } else if shown.is_none() {
             return Err(ExportError::Decoder("the video holds no picture".into()));
         }
-        compositor.draw(&state);
+        camera.feed(&mut compositor, &state, clip, timeline.clips[clip].start);
+        if samples.len() > 1 {
+            blurred += 1;
+        }
+        compositor.draw_samples(&samples);
         reads.push_back(compositor.queue_read());
         if reads.len() >= READS_IN_FLIGHT - 1 && !send(&mut compositor, reads.pop_front().expect("a read")) {
-            return Ok(());
+            return Ok(blurred);
         }
     }
     while let Some(pending) = reads.pop_front() {
         if !send(&mut compositor, pending) {
-            return Ok(());
+            return Ok(blurred);
         }
     }
-    Ok(())
+    Ok(blurred)
 }
 
-/// The recording's sound (Swift `AudioMixReader`): the video file's own sound (a video opened
-/// from a file has some) and each recorded track at its Track level, a track that is off left
-/// out, cut by the clips and laid back to back, 48 kHz stereo, `seconds` long. `None` without
-/// any sound. Voice cleanup on the Microphone track is V5/V6's.
+/// The finished video's frame at `output_time` as one picture at the export's original size
+/// (Swift `VideoExporter.frame`): the same drawing, and the recording and camera read the same way,
+/// as the frame an export writes at that moment. The sharp frame, since a still has no shutter.
+/// Straight RGBA (the frame is opaque).
+pub fn frame(gpu: &Gpu, project: &RecordingProject, folder: &Path, output_time: f64) -> Result<Image, ExportError> {
+    let video = folder.join(&project.source.video);
+    if project.source.video.is_empty() || !video.is_file() {
+        return Err(ExportError::NoVideo);
+    }
+    let plan = ExportPlan::new(project, ExportSettings::default(), None);
+    let t = output_time.clamp(0.0, project.output_duration().max(0.0));
+    let state = frame_state(project, t);
+    let timeline = project.timeline();
+    let clip = timeline.clip_index(t);
+    // The reader starts shortly before the moment rather than at the clip's start, so a late
+    // frame does not decode the whole clip.
+    let start = timeline.clips[clip].start.max(state.source_time - 1.0);
+    let picture = background_picture(project, folder);
+    let (w, h) = (plan.width as u32, plan.height as u32);
+    let mut compositor = Compositor::new(gpu, project, w, h, picture.as_ref(), PixelOrder::Rgba);
+    let mut frames = FrameReader::new(&video, start);
+    match frames.picture_at(state.source_time) {
+        Some(p) => compositor.set_source(p.source()),
+        None => {
+            return Err(ExportError::Decoder(frames.failure().map_or_else(|| "the video holds no picture".into(), |e| e.to_string())));
+        }
+    }
+    CameraFeed::new(project, folder).feed(&mut compositor, &state, clip, start);
+    compositor.draw(&state);
+    let mut rgba = Vec::new();
+    compositor.read_into(&mut rgba);
+    Ok(Image::new(w, h, rgba))
+}
+
+/// The recording's sound (Swift `AudioMixReader`), Voice cleanup included: see [`crate::sound::mix`].
+/// `None` without any sound.
 pub fn mix(project: &RecordingProject, folder: &Path, video: &Path, seconds: f64) -> Option<Vec<f32>> {
-    let audio = &project.edits.audio;
-    let mut files: Vec<(PathBuf, f64)> = vec![(video.to_path_buf(), 1.0)];
-    if let Some(m) = &project.source.microphone {
-        files.push((folder.join(m), audio.microphone.gain()));
-    }
-    if let Some(s) = &project.source.system_audio {
-        files.push((folder.join(s), audio.system_audio.gain()));
-    }
-    const RATE: f64 = cornermark_record::mix::RATE;
-    let frames = (seconds * RATE).round().max(0.0) as usize;
-    let mut out = vec![0.0f32; frames * 2];
-    let mut any = false;
-    for (file, gain) in files {
-        let Ok(track) = platform_audio::read_audio(&file) else { continue };
-        if track.channels.is_empty() || track.frames() == 0 {
-            continue;
-        }
-        any = true;
-        if gain <= 0.0 {
-            continue;
-        }
-        let length = track.frames() as f64 / track.rate;
-        let whole = cornermark_record::mix::mix(std::slice::from_ref(&track), length);
-        let mut at = 0usize;
-        for clip in &project.timeline().clips {
-            let (a, b) = ((clip.start * RATE).round() as usize, (clip.end * RATE).round() as usize);
-            for i in a..b {
-                if at >= frames {
-                    break;
-                }
-                if let Some(s) = whole.get(2 * i..2 * i + 2) {
-                    out[2 * at] += s[0] * gain as f32;
-                    out[2 * at + 1] += s[1] * gain as f32;
-                }
-                at += 1;
-            }
-        }
-    }
-    any.then_some(out)
+    crate::sound::mix(project, folder, video, seconds, &|| false).and_then(|m| m.stereo)
 }

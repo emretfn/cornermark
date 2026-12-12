@@ -63,8 +63,7 @@ use crate::settings::{RecordingPreferences, SharedStore, lock};
 use crate::url_action::{CameraChange, FullScreen, RecordingControl, RecordingStyle, RecordingTarget};
 use cornermark_record::camera::{CameraLook, CameraRecording};
 
-/// Where a recording is in its life (Swift `RecordingController.Phase`, without voice cleaning,
-/// which R3 adds).
+/// Where a recording is in its life (Swift `RecordingController.Phase`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Idle,
@@ -75,6 +74,9 @@ pub enum Phase {
     /// The file is open and held: frames reach it again on resume, with the pause left out.
     Paused,
     Stopping,
+    /// A finished MP4's microphone is being cleaned before its sound is mixed in (Swift
+    /// `.cleaningVoice`); it lasts until the recording is saved.
+    CleaningVoice,
 }
 
 impl Phase {
@@ -94,6 +96,7 @@ impl Phase {
             Phase::Recording => P::Recording,
             Phase::Paused => P::Paused,
             Phase::Stopping => P::Stopping,
+            Phase::CleaningVoice => P::CleaningVoice,
         }
     }
 }
@@ -128,6 +131,7 @@ impl Status {
             Phase::Recording => tr_args("Recording, {time}", &[("time", time.into())]),
             Phase::Starting => tr("Preparing to record"),
             Phase::Stopping => tr("Saving recording"),
+            Phase::CleaningVoice => tr("Cleaning up voice…"),
             Phase::Idle => tr("Not recording"),
         }
     }
@@ -630,7 +634,7 @@ impl Recordings {
         let look = {
             let s = inner.lock();
             match (s.phase, s.camera_look.clone()) {
-                (Some(p), Some(look)) if p != Phase::Stopping => look,
+                (Some(p), Some(look)) if !matches!(p, Phase::Stopping | Phase::CleaningVoice) => look,
                 _ => {
                     eprintln!("cornermark: recording refused: no camera is showing");
                     return Outcome::Done;
@@ -1103,7 +1107,7 @@ impl Inner {
                 self.log_audio_finished(&report, &recorder.lock().unwrap_or_else(|e| e.into_inner()));
                 // Only a finished video carries its sound in the file; a project keeps its tracks apart.
                 if request.style == RecordingStyle::Video && !report.audio.is_empty() {
-                    self.mix_sound(&report);
+                    self.mix_sound(&report, request.preferences.audio.voice_cleanup);
                 }
                 let v = &report.video;
                 let mut saved = Saved {
@@ -1116,7 +1120,7 @@ impl Inner {
                 };
                 if let Some(folder) = &request.project {
                     // The panel's cursor, clicks and keystrokes settings are the project's first look
-                    // (Swift `finish`). Voice cleanup is prepared by the editor (V5/V6).
+                    // (Swift `finish`).
                     let mut project = report.project();
                     project.edits.cursor.is_visible = request.preferences.show_cursor;
                     project.edits.clicks = input::highlight(&request.preferences);
@@ -1127,6 +1131,9 @@ impl Inner {
                         (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
                         return;
                     }
+                    // Under way before the editor opens, which joins it, so a short recording
+                    // usually opens with its voice cleaned.
+                    (self.services.audio.prepare_voice)(&project, folder);
                     saved.path = folder.clone();
                     saved.duration = project.source.duration;
                 }
@@ -1371,19 +1378,30 @@ impl Inner {
     }
 
     /// A finished video carries its sound in the file: the tracks are mixed into it and their
-    /// hidden files removed. When the mix fails the video stays without sound and a notice says so
-    /// (Swift `mixSound`). Voice cleanup before the mix arrives with the Voice cleanup ticket.
-    fn mix_sound(&self, report: &cornermark_record::RecordingReport) {
+    /// hidden files removed (Swift `mixSound`). With `cleaning_voice` the microphone is cleaned
+    /// first, while the menu bar says so; when that fails it goes in as recorded and a notice says
+    /// so. When the mix fails the video stays without sound and a notice says so.
+    fn mix_sound(&self, report: &cornermark_record::RecordingReport, cleaning_voice: bool) {
         let film = &report.video.path;
         let mixed = audio::mixing_file(film);
         let files: Vec<PathBuf> = report.audio.iter().map(|t| t.path.clone()).collect();
+        let microphone = report.audio.iter().find(|t| t.kind == TrackKind::Microphone).map(|t| t.path.clone()).filter(|_| cleaning_voice);
+        // The phase stays cleaning until the recording ends, so the bar never comes back meanwhile.
+        if microphone.is_some() {
+            self.set_phase(Phase::CleaningVoice);
+        }
         let seconds = report.video.duration + 1.0 / f64::from(report.video.format.fps);
-        let done = cornermark_record::mix::mux(film, &files, seconds, &mixed)
-            .and_then(|()| std::fs::rename(&mixed, film).map_err(|e| RecordingError::Writer(e.to_string())));
+        let clean = self.services.audio.clean_voice.clone();
+        let done = cornermark_record::mix::mux_cleaning(film, &files, microphone.as_deref(), seconds, &mixed, &*clean)
+            .and_then(|c| std::fs::rename(&mixed, film).map(|()| c).map_err(|e| RecordingError::Writer(e.to_string())));
         match done {
-            Ok(()) => {
+            Ok(cleanup) => {
                 let name = film.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                eprintln!("cornermark: recording sound mixed file={name} tracks={} voiceCleanup=off", files.len());
+                eprintln!("cornermark: recording sound mixed file={name} tracks={} voiceCleanup={cleanup}", files.len());
+                if let cornermark_record::mix::Cleanup::Failed { reason } = &cleanup {
+                    eprintln!("cornermark: recording voice not cleaned, the microphone went into the video as recorded: {reason}");
+                    (self.services.notice)(Hud::warning(&tr("Could not clean up the voice. The video has the microphone as recorded.")));
+                }
             }
             Err(e) => {
                 let _ = std::fs::remove_file(&mixed);

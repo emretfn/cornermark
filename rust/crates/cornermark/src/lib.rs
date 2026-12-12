@@ -208,10 +208,10 @@ pub fn run() {
     let late_history: std::sync::Arc<std::sync::OnceLock<history::History>> = std::sync::Arc::default();
     let late_cards: std::sync::Arc<std::sync::OnceLock<quick_access::QuickAccess>> = std::sync::Arc::default();
     let recording_folder = recording::Services::default_folder_for_this_instance();
-    let video_editors = video_editor::VideoEditors::new(
-        app.handle(),
-        video_editor::live_services(capturer.huds(), store_for_capture.clone(), recording_folder, late_history.clone(), late_cards.clone()),
-    );
+    let mut video_services =
+        video_editor::live_services(capturer.huds(), store_for_capture.clone(), recording_folder, late_history.clone(), late_cards.clone());
+    video_services.frame_exported = video_editor::frame_to_capture(capturer.clone(), late_history.clone());
+    let video_editors = video_editor::VideoEditors::new(app.handle(), video_services);
     // History's Edit opens the editor, a project the video editor; R6's seams wrap them.
     history_services.seams = std::sync::Arc::new(video_editor::HistorySeams {
         editors: video_editors.clone(),

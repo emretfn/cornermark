@@ -46,7 +46,10 @@ fn store() -> SharedStore {
     store
 }
 
-fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
+/// Voice cleanup prepared at a recording's end: the project folder and its Microphone track.
+type Prepared = Arc<Mutex<Vec<(PathBuf, Option<String>, bool)>>>;
+
+fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>, prepared: Prepared) -> Services {
     let folder = dir.join("Desktop");
     Services {
         frame_source: Arc::new(recording::isolated_source),
@@ -57,7 +60,17 @@ fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
         default_folder: Arc::new(move || folder.clone()),
         countdown_tick: Duration::from_millis(100),
         notice: Arc::new(move |h| huds.lock().unwrap().push(h)),
-        audio: recording::audio::AudioServices::scripted(),
+        audio: recording::audio::AudioServices {
+            // Noted, not cleaned: the folder's files stay the recording's own in these tests.
+            prepare_voice: Arc::new(move |project: &RecordingProject, folder: &Path| {
+                prepared.lock().unwrap().push((
+                    folder.to_path_buf(),
+                    project.source.microphone.clone(),
+                    project.edits.audio.voice_cleanup.is_on,
+                ))
+            }),
+            ..recording::audio::AudioServices::scripted()
+        },
         input: recording::input::InputServices::scripted(),
     }
 }
@@ -69,20 +82,22 @@ struct Run {
     huds: Arc<Mutex<Vec<Hud>>>,
     saved: Arc<Mutex<Vec<Saved>>>,
     journal: Journal,
+    prepared: Prepared,
 }
 
 fn controller(name: &str) -> Run {
     let dir = dir(name);
     let huds = Arc::new(Mutex::new(Vec::new()));
     let store = store();
-    let recordings = Recordings::new(store.clone(), services(&dir, huds.clone()));
+    let prepared = Prepared::default();
+    let recordings = Recordings::new(store.clone(), services(&dir, huds.clone(), prepared.clone()));
     recordings.set_pointer(Arc::new(|| Box::new(ScriptedPointerSource::tour()) as Box<dyn PointerSource>));
     let journal = Journal::new(dir.join("unfinished"));
     recordings.set_journal(Some(journal.clone()));
     let saved = Arc::new(Mutex::new(Vec::new()));
     let s = saved.clone();
     recordings.on_saved(Arc::new(move |x| s.lock().unwrap().push(x.clone())));
-    Run { dir, recordings, store, huds, saved, journal }
+    Run { dir, recordings, store, huds, saved, journal, prepared }
 }
 
 fn wait_for(recordings: &Recordings, phase: Phase) {
@@ -155,6 +170,8 @@ fn a_project_recording_keeps_every_track_apart_in_its_package() {
     assert!((s.duration - info.duration_ns as f64 / 1e9).abs() < 0.02, "{} vs {}", s.duration, info.duration_ns);
     assert!(!project.events.pointer.is_empty(), "the pointer is a track");
     assert!(project.edits.audio.voice_cleanup.is_on, "a Microphone track turns Voice cleanup on");
+    // Its cleaning starts as the recording ends, so the editor opening it often finds it ready.
+    assert_eq!(*run.prepared.lock().unwrap(), vec![(folder.clone(), Some("mic.m4a".to_owned()), true)]);
     assert!(!project.edits.cursor.is_visible, "the panel's cursor setting is the project's first look");
     assert_eq!(project.edits.clips.len(), 1);
     // The file is exactly what Swift's encoder writes for the same project.
@@ -459,7 +476,7 @@ fn the_panel_s_help_button_opens_the_project_explanation_and_close_closes_it() {
     };
     let capturer = capture::install(&mut app, store.clone(), capture_services);
     let huds = Arc::new(Mutex::new(Vec::new()));
-    recording::install(&mut app, store.clone(), services(&dir, huds), Some(capturer));
+    recording::install(&mut app, store.clone(), services(&dir, huds, Prepared::default()), Some(capturer));
     let link = format!("{}://record-screen", cornermark::identity::current().url_scheme);
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{link}"}},

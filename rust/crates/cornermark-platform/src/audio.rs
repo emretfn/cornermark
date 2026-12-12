@@ -7,6 +7,8 @@
 //! - [`open_microphone`], [`microphones`], [`request_microphone_access`]: the live microphone.
 //! - [`open_system_audio`]: what the computer plays, where it is not part of the screen stream
 //!   (Windows WASAPI loopback; on macOS the `SCStream` delivers it, see [`crate::stream`]).
+//! - [`Output`]: sound played on the default output device (CoreAudio's default output unit;
+//!   WASAPI shared-mode render), for the video editor's preview.
 //!
 //! Nothing here asks for a permission except [`request_microphone_access`], which only the live
 //! app calls when someone turns the microphone on. [`open_microphone`] reads the answer first and
@@ -172,4 +174,56 @@ pub fn request_microphone_access(done: Box<dyn FnOnce(bool) + Send>) {
 /// The host clock now, in nanoseconds (the clock of [`PcmPacket::time_ns`] and the stream's pictures).
 pub fn host_clock_ns() -> i64 {
     super::os::audio::host_clock_ns()
+}
+
+/// Fills interleaved stereo frames on the output device's thread, silence where it has none.
+pub type RenderSound = Box<dyn FnMut(&mut [f32]) + Send>;
+
+/// Sound playing on the system's default output device, pulled from a [`RenderSound`] as the
+/// device needs it. Playing needs no permission. Dropping it stops it.
+pub struct Output(#[allow(dead_code)] super::os::audio::Output);
+
+impl Output {
+    /// Starts the default output device at `rate` frames a second, stereo, 32-bit float.
+    pub fn open(rate: u32, render: RenderSound) -> Result<Output, MediaError> {
+        super::os::audio::Output::open(rate, render).map(Output)
+    }
+}
+
+/// The system's voice isolation, offline, behind Noise removal (Swift `NoiseRemoval`): Apple's
+/// sound isolation audio unit (`AUSoundIsolation`, macOS 13 and later; the high-quality voice
+/// model from macOS 15) with its wet/dry mix at 100 %, so it answers only the voice. Windows has
+/// none yet (W4 brings RNNoise behind the same shape); there [`SoundIsolation::new`] fails.
+///
+/// It is fed sound, then asked for as many frames as it can answer, `latency` frames late. The
+/// unit is not deterministic from one run to the next (F1), so its answer is checked by what it
+/// does to noise and voice, not sample by sample.
+pub struct SoundIsolation(super::os::audio::SoundIsolation);
+
+impl SoundIsolation {
+    /// Whether this system has the unit.
+    pub fn available() -> bool {
+        super::os::audio::SoundIsolation::available()
+    }
+
+    /// A unit for `channels` channels at `rate`, answering at most `max_frames` frames a call.
+    pub fn new(channels: usize, rate: f64, max_frames: usize) -> Result<SoundIsolation, MediaError> {
+        super::os::audio::SoundIsolation::new(channels, rate, max_frames).map(SoundIsolation)
+    }
+
+    /// How many frames late its answer comes.
+    pub fn latency(&self) -> usize {
+        self.0.latency()
+    }
+
+    /// Queues the next frames of every channel.
+    pub fn feed(&mut self, channels: &[&[f32]]) {
+        self.0.feed(channels)
+    }
+
+    /// The next `frames` frames of its answer, written into the start of each channel of `out`.
+    /// False when the unit failed, or wanted more sound than it was fed.
+    pub fn render(&mut self, frames: usize, out: &mut [Vec<f32>]) -> bool {
+        self.0.render(frames, out)
+    }
 }

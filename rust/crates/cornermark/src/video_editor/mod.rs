@@ -9,14 +9,21 @@
 //! - [`window`]: the Rune window (header, settings column, preview, transport, export panel),
 //!   its keys and the project's saving and undo.
 //! - [`panel`]: the Background settings (fill, ratio, padding, shadow, corners).
+//! - [`motion_blur`]: the Motion blur settings (scope, shutter angle), below Background.
 //! - [`VideoEditors`]: opens one window per project folder and reaches the rest of the app.
 //!
-//! Later tickets add to it: V2 the timeline (split, trim, delete) in place of the transport's
-//! scrubber, V3 zooms and motion blur, V4 the pointer, clicks, camera, keystrokes and Export
+//! - [`timeline`]: the ruler, the zoom lane and the clip lane with split, trim and delete (V2).
+//!
+//! Later tickets add to it: V3 zooms and motion blur, V4 the pointer, clicks, camera, keystrokes and Export
 //! Frame, V5/V6 Track levels and Voice cleanup (sections beside Background in the settings column).
 
+pub mod audio;
+pub mod motion_blur;
 pub mod panel;
+pub mod sections;
+pub mod timeline;
 pub mod window;
+pub mod zooms;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -40,6 +47,20 @@ pub type OnExported = Arc<dyn Fn(&Path, &ExportReport) + Send + Sync>;
 /// Lists a project made from a video file.
 pub type ListedProject = Arc<dyn Fn(&Path, &RecordingProject) + Send + Sync>;
 
+/// A frame exported as a picture (Swift `FrameExportEvent`): the project, and the frame or why
+/// it could not be drawn.
+pub type OnFrameExported = Arc<dyn Fn(&Path, Result<FrameExport, String>) + Send + Sync>;
+
+/// The finished video's frame at the playhead, sharp, at the original size (Swift `FrameExport`).
+#[derive(Clone, Debug)]
+pub struct FrameExport {
+    pub image: cornermark_render::Image,
+    /// Seconds into the finished video.
+    pub output_time: f64,
+    /// Pixels per recorded point, so the picture keeps the recording's density.
+    pub point_scale: f64,
+}
+
 /// What the editor reaches outside its window. [`Services::inert`] reaches nothing (tests).
 #[derive(Clone)]
 pub struct Services {
@@ -60,7 +81,22 @@ pub struct Services {
     pub save_folder: Arc<dyn Fn() -> PathBuf + Send + Sync>,
     /// Lists a project made from a video file in History (Swift `listProject`).
     pub listed_project: ListedProject,
+    /// Where the preview's sound plays: the system's output, or nothing (tests hand a fake sink).
+    pub sound_output: cornermark_video::sound::OpenOutput,
+    /// An exported frame becomes a capture (Swift `frameExported` → `handleCaptured`).
+    pub frame_exported: OnFrameExported,
+    /// Asks where Save As writes, offering a name (Swift `chooseSaveLocation`).
+    pub choose_save_location: ChooseLocation,
+    /// Save As wrote a copy and the editor moved to it: the folder it left, the one it edits now
+    /// and the project (Swift `onSaveAs`).
+    pub saved_as: SavedAs,
 }
+
+/// Asks where to write, offering a name; `None` when cancelled.
+pub type ChooseLocation = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
+
+/// Save As moved an editor from one folder to another.
+pub type SavedAs = Arc<dyn Fn(&Path, &Path, &RecordingProject) + Send + Sync>;
 
 impl Services {
     /// Nothing outside: exports land in the temporary folder and go nowhere.
@@ -74,6 +110,10 @@ impl Services {
             gpu: shared_gpu(),
             save_folder: Arc::new(std::env::temp_dir),
             listed_project: Arc::new(|_, _| {}),
+            sound_output: cornermark_video::sound::no_output(),
+            frame_exported: Arc::new(|_, _| {}),
+            choose_save_location: Arc::new(|_| None),
+            saved_as: Arc::new(|_, _, _| {}),
         }
     }
 }
@@ -162,12 +202,26 @@ impl VideoEditors {
             s.pixel_height,
             project.events.pointer.len()
         ));
-        let (services, k, open, path) = (self.services.clone(), key.clone(), self.open.clone(), key_path.clone());
+        let (mut services, k, open, path) = (self.services.clone(), key.clone(), self.open.clone(), key_path.clone());
+        // Save As moves the editor to another folder: it is found there from now on.
+        let (moved, outer, moved_key) = (open.clone(), self.services.saved_as.clone(), key.clone());
+        services.saved_as = Arc::new(move |from, to, project| {
+            {
+                let mut open = moved.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(entry) = open.remove(from).or_else(|| {
+                    let at = open.iter().find(|(_, (k, _))| *k == moved_key).map(|(p, _)| p.clone())?;
+                    open.remove(&at)
+                }) {
+                    open.insert(to.to_path_buf(), entry);
+                }
+            }
+            outer(from, to, project);
+        });
         self.app.update(move |_, _| {
             let closed = open.clone();
-            let closing = path.clone();
+            let closing = k.clone();
             let on_close: window::OnClose = Arc::new(move || {
-                closed.lock().unwrap_or_else(|e| e.into_inner()).remove(&closing);
+                closed.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, (key, _)| *key != closing);
             });
             let app = window::app(path.clone(), project, services, Some(on_close), export);
             let handle = rune::open_window(rune::WindowSpec::from_app(&k, app));
@@ -336,6 +390,43 @@ impl crate::quick_access::Seams for CardSeam {
     }
 }
 
+/// An exported frame becomes a capture (Swift `frameExported`): copied, saved and listed as the
+/// capture settings say, with the kind of the recording it came from (Area when History does not
+/// list it); a failure shows a HUD. Any thread.
+pub fn frame_to_capture(capturer: crate::capture::Capturer, history: Arc<OnceLock<crate::history::History>>) -> OnFrameExported {
+    Arc::new(move |folder: &Path, result: Result<FrameExport, String>| {
+        let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        match result {
+            Ok(frame) => {
+                let kind = history
+                    .get()
+                    .and_then(|h| {
+                        h.list(&cornermark_core::capture_store::CaptureFilter { recordings: Some(true), ..Default::default() })
+                            .iter()
+                            .find(|r| r.video.as_ref().is_some_and(|v| std::fs::canonicalize(v.path()).ok().as_deref() == Some(folder)))
+                            .map(|r| r.kind)
+                    })
+                    .unwrap_or(cornermark_core::document::CaptureKind::Area);
+                crate::links::log(&format!(
+                    "video frame exported project={name} t={:.3} size={}x{} kind={}",
+                    frame.output_time,
+                    frame.image.width(),
+                    frame.image.height(),
+                    kind.raw()
+                ));
+                let image = cornermark_capture::Bitmap::new(frame.image.width(), frame.image.height(), frame.image.rgba().to_vec());
+                capturer.deliver_picture(crate::capture::session::CaptureOutput { image, kind, point_scale: frame.point_scale });
+            }
+            Err(message) => {
+                eprintln!("cornermark: video frame export failed project={name}: {message}");
+                capturer.huds().show(Hud::warning(&tr(
+                    "Could not export the frame. Check that the recording's video is still in its project, then try again.",
+                )));
+            }
+        }
+    })
+}
+
 /// The live app's services: HUDs, History's incoming folder, History and a card for a finished
 /// export, the system's open panel and colour picker. History and the cards are made after the
 /// editors, so they arrive through `history` and `cards` once they exist.
@@ -346,7 +437,7 @@ pub fn live_services(
     history: Arc<OnceLock<crate::history::History>>,
     cards: Arc<OnceLock<crate::quick_access::QuickAccess>>,
 ) -> Services {
-    let (incoming, exported, listed) = (history.clone(), history.clone(), history);
+    let (incoming, exported, listed, copied) = (history.clone(), history.clone(), history.clone(), history);
     let card_settings = settings.clone();
     Services {
         notify: Arc::new(move |hud| huds.show(hud)),
@@ -366,6 +457,21 @@ pub fn live_services(
             if let Some(h) = listed.get() {
                 list_project(h, folder, project, cornermark_core::document::CaptureKind::Imported);
             }
+        }),
+        sound_output: cornermark_video::sound::system_output(),
+        // Set by the app once the capturer exists (`frame_to_capture`).
+        frame_exported: Arc::new(|_, _| {}),
+        choose_save_location: Arc::new(cornermark_platform::save_video_project_file),
+        // The copy joins History as the kind of recording it was copied from (Swift `onSaveAs`).
+        saved_as: Arc::new(move |from, to, project| {
+            let Some(h) = copied.get() else { return };
+            let from = std::fs::canonicalize(from).unwrap_or_else(|_| from.to_path_buf());
+            let kind = h
+                .list(&cornermark_core::capture_store::CaptureFilter { recordings: Some(true), ..Default::default() })
+                .iter()
+                .find(|r| r.video.as_ref().is_some_and(|v| std::fs::canonicalize(v.path()).ok().as_deref() == Some(from.as_path())))
+                .map_or(cornermark_core::document::CaptureKind::Imported, |r| r.kind);
+            list_project(h, to, project, kind);
         }),
     }
 }

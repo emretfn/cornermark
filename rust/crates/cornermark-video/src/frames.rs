@@ -94,3 +94,54 @@ impl FrameReader {
         self.failure.as_ref()
     }
 }
+
+/// The camera file's pictures for the frames that show the camera (Swift's camera `ClipReader`):
+/// the file shares the recording's timeline, so it is read like the recording, clip by clip. A
+/// project without a camera file, or whose file is gone, draws no bubble.
+pub struct CameraFeed {
+    file: Option<PathBuf>,
+    /// The decoder, its clip, and the last moment asked for.
+    reader: Option<(usize, FrameReader, f64)>,
+    /// The picture handed over: (clip, its time).
+    shown: Option<(usize, f64)>,
+}
+
+impl CameraFeed {
+    /// The camera of `project`, whose files are in `folder`.
+    pub fn new(project: &cornermark_core::project::RecordingProject, folder: &Path) -> CameraFeed {
+        let file = project.source.camera.as_ref().map(|name| folder.join(name)).filter(|f| f.is_file());
+        CameraFeed { file, reader: None, shown: None }
+    }
+
+    /// Gives `compositor` the camera picture at `state.source_time` in clip `clip` (starting at
+    /// `clip_start` seconds) when the frame shows the camera.
+    pub fn feed(
+        &mut self,
+        compositor: &mut crate::Compositor,
+        state: &cornermark_core::frame_state::FrameState,
+        clip: usize,
+        clip_start: f64,
+    ) {
+        let Some(file) = &self.file else { return };
+        if state.camera.is_none() {
+            return;
+        }
+        let t = state.source_time;
+        let fresh = match &self.reader {
+            Some((c, _, asked)) => *c != clip || t < *asked - 1e-6 || t > *asked + 2.0,
+            None => true,
+        };
+        if fresh {
+            self.reader = Some((clip, FrameReader::new(file, clip_start.max(t - 1.0)), t));
+            self.shown = None;
+        }
+        let Some((_, reader, asked)) = &mut self.reader else { return };
+        *asked = t;
+        if let Some(p) = reader.picture_at(t)
+            && self.shown != Some((clip, p.time))
+        {
+            self.shown = Some((clip, p.time));
+            compositor.set_camera(Some(p.source()));
+        }
+    }
+}

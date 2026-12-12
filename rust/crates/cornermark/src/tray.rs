@@ -44,11 +44,12 @@ pub fn title(id: Identity) -> &'static str {
 }
 
 /// The text beside the icon: the development badge, then the length of a recording under way
-/// (filming or paused), else the update label when there is one (Swift `statusTitle`). Empty when
-/// there is nothing to say.
+/// (filming or paused), or Cleaning up voice… while a finished MP4's microphone is cleaned, else
+/// the update label when there is one (Swift `statusTitle`). Empty when there is nothing to say.
 pub fn status_title(id: Identity, update: &UpdateState, recording: Option<&Status>) -> String {
     let middle = match recording {
         Some(r) if r.phase.is_running() => r.time_text(),
+        Some(r) if r.phase == Phase::CleaningVoice => r.spoken(),
         _ => update.status_label().unwrap_or_default(),
     };
     [title(id).to_owned(), middle].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ")
@@ -58,7 +59,9 @@ pub fn status_title(id: Identity, update: &UpdateState, recording: Option<&Statu
 /// else whether an update waits (Swift `applyStatusLabel`).
 pub fn accessibility_label(id: Identity, update: &UpdateState, recording: Option<&Status>) -> String {
     match recording {
-        Some(r) if r.phase.is_running() => tr_args("{name}, {status}", &[("name", id.name.into()), ("status", r.spoken().into())]),
+        Some(r) if r.phase.is_running() || r.phase == Phase::CleaningVoice => {
+            tr_args("{name}, {status}", &[("name", id.name.into()), ("status", r.spoken().into())])
+        }
         _ if update.status_label().is_none() => id.name.to_owned(),
         _ => tr_args("{name}, update available", &[("name", id.name.into())]),
     }

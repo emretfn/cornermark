@@ -24,9 +24,20 @@ struct Run {
     huds: Arc<Mutex<Vec<Hud>>>,
     asked_microphone: Arc<AtomicU32>,
     result: Result<(), String>,
+    phases: Arc<Mutex<Vec<Phase>>>,
 }
 
 fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
+    run_cleaning(name, access, events, None, true)
+}
+
+fn run_cleaning(
+    name: &str,
+    access: DeviceAccess,
+    events: &str,
+    clean: Option<Arc<cornermark_record::mix::CleanVoice>>,
+    voice_cleanup: bool,
+) -> Run {
     let dir = std::env::temp_dir().join(format!("cornermark-recording-audio-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -36,6 +47,7 @@ fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
         v.recording.fps = 30;
         v.recording.audio.microphone = true;
         v.recording.audio.system_audio = true;
+        v.recording.audio.voice_cleanup = voice_cleanup;
     });
     let (mut app, _) = hot_keys::install(cornermark::app(), store.clone());
     let huds = Arc::new(Mutex::new(Vec::new()));
@@ -51,6 +63,7 @@ fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
         }),
         ..AudioServices::scripted()
     };
+    let audio = AudioServices { clean_voice: clean.unwrap_or(audio.clean_voice.clone()), ..audio };
     let services = Services {
         frame_source: Arc::new(recording::isolated_source),
         encoders: Arc::new(SystemEncoders),
@@ -64,6 +77,14 @@ fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
         input: recording::input::InputServices::scripted(),
     };
     let recordings = recording::install(&mut app, store, services, None);
+    let phases = Arc::new(Mutex::new(Vec::new()));
+    let seen = phases.clone();
+    recordings.listen(Arc::new(move |status: recording::Status| {
+        let mut all = seen.lock().unwrap();
+        if all.last() != Some(&status.phase) {
+            all.push(status.phase);
+        }
+    }));
     let script = dir.join("script.json");
     std::fs::write(&script, events).unwrap();
     let tree = dir.join("tree.json");
@@ -71,7 +92,7 @@ fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
     // click must come a real while after the start, however fast the frames are drawn.
     let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400", "--realtime"];
     let result = app.args(args.map(String::from)).try_run().map(|_| ());
-    Run { dir, recordings, huds, asked_microphone, result }
+    Run { dir, recordings, huds, asked_microphone, result, phases }
 }
 
 fn saved(run: &Run) -> Option<PathBuf> {
@@ -200,4 +221,78 @@ fn the_recording_panel_toggles_reach_the_microphone_and_system_audio() {
     toggles.toggle(RecordingSource::Microphone);
     assert!(!lock(&store).value().recording.audio.microphone, "a refused microphone stays off");
     assert_eq!(asked.load(Ordering::SeqCst), 1, "and is not asked again");
+}
+
+fn stop_events() -> String {
+    format!(
+        r#"[{{"t": 0.1, "open_url": "{}"}},
+            {{"t": 0.3, "window": "recording-controls"}},
+            {{"t": 0.3, "type": "move", "key": "recording.time", "wait_s": 10}},
+            {{"t": 0.6, "key": "recording.stop", "type": "click"}},
+            {{"t": 0.8, "type": "move", "x": 10, "y": 10}}]"#,
+        link()
+    )
+}
+
+#[test]
+fn a_finished_videos_microphone_is_cleaned_before_the_mix_while_the_menu_bar_says_so() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let cleaned = Arc::new(Mutex::new(Vec::new()));
+    let heard = cleaned.clone();
+    let clean: Arc<cornermark_record::mix::CleanVoice> = Arc::new(move |track: &cornermark_platform::audio::DecodedAudio| {
+        heard.lock().unwrap().push((track.channels.len(), track.frames()));
+        cornermark_record::mix::clean_recording_voice(track)
+    });
+    let run = run_cleaning("clean", DeviceAccess::Allowed, &stop_events(), Some(clean), true);
+    run.result.as_ref().unwrap();
+    let path = saved(&run).expect("a recording was saved");
+    let calls = cleaned.lock().unwrap().clone();
+    assert_eq!(calls.len(), 1, "only the Microphone track is cleaned, once");
+    assert_eq!(calls[0].0, 1, "the mono microphone, not the stereo system audio");
+    let phases = run.phases.lock().unwrap().clone();
+    let at = phases.iter().position(|p| *p == Phase::CleaningVoice).expect("the cleaning phase shows");
+    assert!(phases[..at].contains(&Phase::Stopping) && phases[at..].contains(&Phase::Idle), "{phases:?}");
+    let status =
+        recording::Status { phase: Phase::CleaningVoice, seconds: 0.0, area: None, dims: false, hears_microphone: false, microphone: None };
+    assert_eq!(status.spoken(), "Cleaning up voice…");
+    assert!(read_audio(&path).is_ok_and(|s| AudioLevel::measure(&s.channels).rms > 0.01));
+    std::fs::remove_dir_all(&run.dir).unwrap();
+}
+
+#[test]
+fn a_microphone_that_cannot_be_cleaned_goes_in_as_recorded_with_a_notice() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let clean: Arc<cornermark_record::mix::CleanVoice> = Arc::new(|_: &cornermark_platform::audio::DecodedAudio| Err("broken".into()));
+    let run = run_cleaning("clean-fails", DeviceAccess::Allowed, &stop_events(), Some(clean), true);
+    run.result.as_ref().unwrap();
+    let path = saved(&run).expect("the video is still saved");
+    let huds: Vec<String> = run.huds.lock().unwrap().iter().map(|h| h.message.clone()).collect();
+    assert!(huds.iter().any(|m| m == "Could not clean up the voice. The video has the microphone as recorded."), "{huds:?}");
+    assert!(read_audio(&path).is_ok_and(|s| AudioLevel::measure(&s.channels).rms > 0.01), "the sound is still in it");
+    assert_eq!(files(&run.dir.join("Desktop")).len(), 1, "no track or cleaned copy left beside it");
+    std::fs::remove_dir_all(&run.dir).unwrap();
+}
+
+#[test]
+fn with_voice_cleanup_off_the_microphone_is_never_cleaned() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let calls = Arc::new(AtomicU32::new(0));
+    let count = calls.clone();
+    let clean: Arc<cornermark_record::mix::CleanVoice> = Arc::new(move |track: &cornermark_platform::audio::DecodedAudio| {
+        count.fetch_add(1, Ordering::SeqCst);
+        cornermark_record::mix::clean_recording_voice(track)
+    });
+    let run = run_cleaning("clean-off", DeviceAccess::Allowed, &stop_events(), Some(clean), false);
+    run.result.as_ref().unwrap();
+    let path = saved(&run).expect("a recording was saved");
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(!run.phases.lock().unwrap().contains(&Phase::CleaningVoice));
+    assert!(read_audio(&path).is_ok());
+    std::fs::remove_dir_all(&run.dir).unwrap();
 }

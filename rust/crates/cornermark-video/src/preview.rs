@@ -1,8 +1,9 @@
 //! The editor's preview (Swift `PreviewView` + `PlayerFrames`): a thread of its own decodes the
 //! recording, draws each frame with the same [`Compositor`] export uses at the preview's size,
 //! and hands the newest frame over ([`Preview::latest`]), calling `on_frame` so the window can
-//! show it. Paused, it draws the frame at the playhead once; playing, it draws one frame per
-//! frame of the project's rate at the wall clock's pace, skipping frames it would show late.
+//! show it. Paused, it draws the frame at the playhead once, motion-blurred as export draws it;
+//! playing, it draws one sharp frame per frame of the project's rate at the wall clock's pace,
+//! skipping frames it would show late.
 //!
 //! The window owns the playhead (`transport::Transport`); the preview only follows what it is told.
 
@@ -12,11 +13,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cornermark_core::frame_state::frame_state;
+use cornermark_core::motion_blur::frame_samples;
 use cornermark_core::project::RecordingProject;
 use cornermark_render::Image;
 
 use crate::compositor::{Compositor, PixelOrder};
-use crate::frames::FrameReader;
+use crate::frames::{CameraFeed, FrameReader};
 use crate::gpu::Gpu;
 
 /// A drawn frame: straight RGBA rows, `width × 4` bytes each.
@@ -27,6 +29,9 @@ pub struct PreviewFrame {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    /// Motion blur averaged several drawings: only while paused (Swift's preview shows the sharp
+    /// frame while playing, the export's blurred drawing once paused).
+    pub blurred: bool,
 }
 
 enum Command {
@@ -57,6 +62,7 @@ impl Preview {
     ) -> Preview {
         let (tx, rx) = mpsc::channel();
         let latest = Arc::new(Mutex::new(None));
+        let camera = CameraFeed::new(&project, video.parent().unwrap_or(std::path::Path::new(".")));
         let worker = Worker {
             gpu,
             video,
@@ -64,6 +70,7 @@ impl Preview {
             picture,
             size: (size.0.max(2), size.1.max(2)),
             compositor: None,
+            camera,
             reader: None,
             shown: None,
             latest: latest.clone(),
@@ -112,6 +119,7 @@ struct Worker {
     picture: Option<Image>,
     size: (u32, u32),
     compositor: Option<Compositor>,
+    camera: CameraFeed,
     /// The decoder and the clip it reads.
     reader: Option<(usize, FrameReader, f64)>,
     /// The picture on the GPU: (clip, its time).
@@ -129,7 +137,7 @@ impl Worker {
             match mode {
                 Mode::Paused(t) => {
                     if dirty {
-                        self.draw(t);
+                        self.draw(t, true);
                         dirty = false;
                     }
                     match commands.recv() {
@@ -143,7 +151,7 @@ impl Worker {
                     let t = (from + since.elapsed().as_secs_f64()).min(duration);
                     let k = (t * fps).floor() as i64;
                     if dirty || last_frame != Some(k) {
-                        self.draw(k as f64 / fps);
+                        self.draw(k as f64 / fps, false);
                         last_frame = Some(k);
                         dirty = false;
                     }
@@ -182,6 +190,7 @@ impl Worker {
                     self.size = (w, h);
                     self.compositor = None;
                     self.shown = None;
+                    self.camera = CameraFeed::new(&self.project, self.video.parent().unwrap_or(std::path::Path::new(".")));
                 }
             }
             Command::Pause(t) => *mode = Mode::Paused(t),
@@ -193,7 +202,7 @@ impl Worker {
         *dirty = true;
     }
 
-    fn draw(&mut self, t: f64) {
+    fn draw(&mut self, t: f64, paused: bool) {
         let state = frame_state(&self.project, t);
         let timeline = self.project.timeline();
         let clip = timeline.clip_index(t);
@@ -219,10 +228,18 @@ impl Worker {
                 compositor.set_source(p.source());
             }
         }
-        compositor.draw(&state);
+        self.camera.feed(compositor, &state, clip, timeline.clips[clip].start);
+        let samples = if paused {
+            let fps = self.project.source.fps.max(1);
+            frame_samples(&self.project, t, fps, compositor.placement().frame().width())
+        } else {
+            vec![state]
+        };
+        compositor.draw_samples(&samples);
         let mut rgba = Vec::new();
         compositor.read_into(&mut rgba);
-        let frame = PreviewFrame { time: t, width: compositor.width(), height: compositor.height(), rgba };
+        let blurred = samples.len() > 1;
+        let frame = PreviewFrame { time: t, width: compositor.width(), height: compositor.height(), rgba, blurred };
         *self.latest.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
         (self.on_frame)();
     }

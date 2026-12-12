@@ -300,6 +300,9 @@ impl Default for AudioTrackLevel {
 }
 
 impl AudioTrackLevel {
+    /// Swift `AudioTrackLevel.range`.
+    pub const RANGE: (f64, f64) = (0.0, 1.0);
+
     /// What the mix multiplies the track by.
     pub fn gain(&self) -> f64 {
         if self.is_on { self.level.clamp(0.0, 1.0) } else { 0.0 }

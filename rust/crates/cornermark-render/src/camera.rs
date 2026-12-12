@@ -10,6 +10,7 @@ use cornermark_core::geometry::{Rect, Size};
 use tiny_skia::{Color, FillRule, FilterQuality, IntSize, LineCap, Mask, Pixmap, PixmapPaint, Transform};
 
 use crate::paint::{Target, rounded_rect_path, shadowed};
+use crate::pointer::Mapping;
 
 /// The edge's white, at full strength (Swift `CameraBubblePainter.edge`).
 pub const EDGE_ALPHA: f64 = 0.28;
@@ -66,22 +67,30 @@ pub struct Frame<'a> {
 /// whose pixels cover the whole area (Swift `CameraCompositor.picture` + `CameraBubblePainter.draw`).
 /// Only the pixels around the bubble are touched.
 pub fn paint_camera(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, area: Size) {
-    paint(frame, camera, placed, area, true);
-}
-
-fn paint(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, area: Size, shadow: bool) {
-    let rect = placed.rect;
-    if rect.width() < 1.0 || rect.height() < 1.0 || area.width <= 0.0 || area.height <= 0.0 || frame.width == 0 || frame.height == 0 {
+    if area.width <= 0.0 || area.height <= 0.0 {
         return;
     }
-    let (sx, sy) = (f64::from(frame.width) / area.width, f64::from(frame.height) / area.height);
+    paint(frame, camera, placed, Mapping::filling(frame.width, frame.height, area.width, area.height), true);
+}
+
+/// [`paint_camera`] into pixels that show the recorded area through `map` (an export frame's
+/// placement, or a layer over part of one).
+pub fn paint_camera_mapped(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, map: Mapping) {
+    paint(frame, camera, placed, map, true);
+}
+
+fn paint(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, map: Mapping, shadow: bool) {
+    let rect = placed.rect;
+    if rect.width() < 1.0 || rect.height() < 1.0 || frame.width == 0 || frame.height == 0 {
+        return;
+    }
     let bubbleness = 1.0 - placed.fill;
     // CoreGraphics' shadow counts in device pixels and ignores the context's scale and flip: a
     // positive height moves it up.
     let (shadow_dy, shadow_blur) = (-rect.height() * 0.02, rect.height() * 0.08);
     let shadow = shadow && bubbleness > 0.0;
     let reach = if shadow { shadow_blur * 1.5 + shadow_dy.abs() + 2.0 } else { 2.0 };
-    let device = Rect::new(rect.min_x() * sx, rect.min_y() * sy, rect.width() * sx, rect.height() * sy).inflated(reach);
+    let device = map.rect(&rect).inflated(reach);
     let bounds = Rect::new(0.0, 0.0, f64::from(frame.width), f64::from(frame.height));
     let region = device.integral_clamped(&bounds);
     if region.is_null() || region.is_empty() {
@@ -91,7 +100,7 @@ fn paint(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, ar
     let Some(mut pix) = Pixmap::new(rw as u32, rh as u32) else { return };
     copy_rows(frame, &mut pix, rx, ry, true);
 
-    let transform = Transform::from_row(sx as f32, 0.0, 0.0, sy as f32, -(rx as f32), -(ry as f32));
+    let transform = map.shifted(rx as f64, ry as f64).transform();
     let radius = placed.corner_radius.min(rect.width().min(rect.height()) / 2.0);
     let Some(path) = rounded_rect_path(&rect, radius) else { return };
     {
@@ -148,7 +157,8 @@ pub fn bubble_picture(camera: &CameraPicture, width: u32, height: u32, corner_ra
     let mut data = vec![0u8; w as usize * h as usize * 4];
     let size = Size::new(f64::from(w), f64::from(h));
     let placed = CameraFrame { rect: Rect::new(0.0, 0.0, size.width, size.height), corner_radius, is_mirrored, fill: 0.0 };
-    paint(&mut Frame { data: &mut data, width: w, height: h, stride: w as usize * 4 }, camera, &placed, size, false);
+    let map = Mapping::filling(w, h, size.width, size.height);
+    paint(&mut Frame { data: &mut data, width: w, height: h, stride: w as usize * 4 }, camera, &placed, map, false);
     crate::image::demultiply_in_place(&mut data);
     crate::Image::new(w, h, data)
 }

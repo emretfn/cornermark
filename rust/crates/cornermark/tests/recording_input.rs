@@ -47,6 +47,11 @@ fn the_ink_is_the_design_accent_and_swatches() {
     assert!(ink.badge_fill[0].a < 1.0 && ink.badge_fill[1].r > 0.9, "a dark HUD badge, a light raised one");
 }
 
+#[test]
+fn the_ink_the_video_export_draws_with_is_the_apps_design_ink() {
+    assert_eq!(cornermark_render::input::InputInk::DESIGN, design_ink(), "a token changed: update InputInk::DESIGN");
+}
+
 struct Run {
     dir: PathBuf,
     recordings: Recordings,

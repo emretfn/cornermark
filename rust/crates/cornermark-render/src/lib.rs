@@ -25,6 +25,7 @@ mod image;
 pub mod input;
 mod paint;
 mod plan;
+pub mod pointer;
 mod text;
 pub mod video;
 

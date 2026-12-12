@@ -4,14 +4,19 @@
 //!
 //! `cargo run --release --locked -p cornermark-video --example export_bench -- <movie> <out dir>`
 //!
-//! The `heavy` project's zooms, pointer and motion blur are V3's and V4's: until they land, the
-//! frames carry the background, padding, shadow and rounded corners only.
+//! The `heavy` project as Swift's `makeProject(heavy:)`: three follow-cursor zooms (2.2×, 3×, 1.8×),
+//! a moving pointer with clicks, motion blur at 180° over zooms and pointer, and the gradient,
+//! padding, shadow and corners, with the pointer (scale 1.4, pressed at each click) drawn.
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use cornermark_core::project::{ProjectEdits, ProjectEvents, ProjectSource, RecordingProject, VideoBackground, VideoFill};
+use cornermark_core::input::ClickEvent;
+use cornermark_core::project::{
+    CursorSettings, MotionBlur, MotionBlurScope, PointerSample, ProjectEdits, ProjectEvents, ProjectSource, RecordingProject,
+    VideoBackground, VideoFill, Zoom,
+};
 use cornermark_core::video_export::ExportSettings;
 use cornermark_video::{Gpu, export};
 
@@ -40,9 +45,27 @@ fn main() {
             corner_radius: 14.0,
             ..VideoBackground::default()
         },
+        zooms: vec![
+            Zoom { scale: 2.2, ..Zoom::new(2.0, 5.0) },
+            Zoom { scale: 3.0, ..Zoom::new(7.0, 10.0) },
+            Zoom { scale: 1.8, ..Zoom::new(11.0, 13.5_f64.min(duration - 0.5)) },
+        ],
+        cursor: CursorSettings { scale: 1.4, presses_on_click: true, ..CursorSettings::default() },
+        motion_blur: MotionBlur { scope: MotionBlurScope::ZoomsAndCursor, shutter_angle: 180.0 },
         ..ProjectEdits::default()
     };
-    let project = RecordingProject::new(source, ProjectEvents::default(), edits);
+    let (pw, ph) = (f64::from(w) / 2.0, f64::from(h) / 2.0);
+    let at = |t: f64| (pw * (0.5 + 0.38 * (t * 1.3).sin()), ph * (0.5 + 0.35 * (t * 2.1 + 1.0).sin()));
+    // Swift's `stride(from: 0, through: duration, by: 1/60)` and `stride(from: 1, to: duration, by: 2.5)`.
+    let pointer = (0..).map(|k| f64::from(k) * (1.0 / 60.0)).take_while(|t| *t <= duration).map(|t| {
+        let (x, y) = at(t);
+        PointerSample { t, x, y }
+    });
+    let clicks = (0..).map(|k| 1.0 + 2.5 * f64::from(k)).take_while(|t| *t < duration).map(|t| {
+        let (x, y) = at(t);
+        ClickEvent { t, x, y }
+    });
+    let project = RecordingProject::new(source, ProjectEvents::new(pointer.collect(), clicks.collect(), vec![]), edits);
     std::fs::create_dir_all(out).unwrap();
     let output = out.join("out-heavy-rust.mp4");
     let (wall, cpu) = (Instant::now(), cornermark_platform::process_cpu_time().unwrap_or_default());
@@ -52,7 +75,7 @@ fn main() {
             .expect("exported");
     let (wall, cpu) = (wall.elapsed().as_secs_f64(), (cornermark_platform::process_cpu_time().unwrap_or_default() - cpu).as_secs_f64());
     println!(
-        "scenario=heavy-v1 wall_s={wall:.3} rt_factor={:.3} cpu_s={cpu:.3} avg_cores={:.2} frames={} size={}x{} bytes={} audio={} gpu=\"{}\" out={}",
+        "scenario=heavy-v3 wall_s={wall:.3} rt_factor={:.3} cpu_s={cpu:.3} avg_cores={:.2} frames={} size={}x{} bytes={} audio={} blurred={} gpu=\"{}\" out={}",
         duration / wall,
         cpu / wall,
         report.frames_written,
@@ -60,6 +83,7 @@ fn main() {
         report.plan.height,
         report.bytes,
         report.has_audio,
+        report.blurred_frames,
         report.gpu,
         output.display()
     );
