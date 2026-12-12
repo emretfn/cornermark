@@ -350,7 +350,9 @@ fn a_project_cut_off_gets_the_project_file_swift_would_write() {
 #[test]
 fn a_recording_cut_off_by_a_crash_keeps_its_whole_seconds() {
     if !cfg!(target_os = "macos") {
-        eprintln!("SKIPPED: only macOS writes fragments (docs/windows-deviations.md)");
+        // Windows: a writer this test leaves open keeps its file locked, which a crash never does;
+        // cornermark-platform's `a_fragmented_recording_cut_off_keeps_its_whole_fragments` cuts one there.
+        eprintln!("SKIPPED: macOS only (a writer left open locks its file on Windows)");
         return;
     }
     let run = controller("crash");

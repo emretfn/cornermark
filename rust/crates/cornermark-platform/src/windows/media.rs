@@ -1,37 +1,37 @@
 //! H.264 MP4 through Media Foundation: the sink writer encodes (with a hardware encoder when the
 //! system has one, else Microsoft's software encoder, as on the GPU-less CI runner) and the source
-//! reader decodes. No ffmpeg. Fragmented files are not written (docs/windows-deviations.md).
+//! reader decodes. No ffmpeg.
+//!
+//! - Frames the screen stream holds on the GPU ([`Native`], W3) reach the encoder as DXGI surfaces
+//!   through a device manager on the recording device, so they never come back to memory; BGRA
+//!   in memory is copied into a media buffer as before.
+//! - A recording asks for fragments (`fragment_seconds`): the file is written as fragmented MP4
+//!   (`MFTranscodeContainerType_FMPEG4`) with a key frame that often, so a recording cut off by a
+//!   crash keeps every whole fragment (`super::audio::remux` rewrites them into a plain file).
+//!   When the finished file reports no duration, it is rewritten as a plain MP4 at once, so every
+//!   later reader sees what it sees on macOS. Where the fragmented sink is missing, a plain file
+//!   is written (docs/windows-deviations.md).
 
 use std::path::Path;
 use std::sync::OnceLock;
 
+use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 use windows::Win32::Media::MediaFoundation::{
-    IMF2DBuffer, IMFAttributes, IMFMediaType, IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
-    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
-    MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_PD_DURATION, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
-    MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE,
-    MF_SOURCE_READERF_ENDOFSTREAM, MF_VERSION, MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
-    MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFSTARTUP_FULL, MFStartup, MFVideoFormat_H264,
-    MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709,
-    eAVEncH264VProfile_High,
+    IMF2DBuffer, IMFAttributes, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE,
+    MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MAX_KEYFRAME_SPACING, MF_MT_MPEG2_PROFILE,
+    MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX, MF_PD_DURATION,
+    MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
+    MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_MEDIASOURCE, MF_SOURCE_READERF_ENDOFSTREAM, MF_TRANSCODE_CONTAINERTYPE,
+    MF_VERSION, MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateDXGISurfaceBuffer, MFCreateMediaType, MFCreateMemoryBuffer,
+    MFCreateSample, MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Video, MFSTARTUP_FULL, MFStartup,
+    MFTranscodeContainerType_FMPEG4, MFVideoFormat_H264, MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
+    MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{HSTRING, Interface};
 
+pub use super::gpu::Native;
 use crate::media::{BgraFrame, MediaError, Pixels, VideoInfo, VideoSettings};
-
-/// No system-held pictures on Windows yet (Windows.Graphics.Capture frames arrive with W3).
-#[derive(Clone)]
-pub enum Native {}
-
-impl Native {
-    pub fn size(&self) -> (u32, u32) {
-        match *self {}
-    }
-    pub fn to_bgra(&self) -> BgraFrame {
-        match *self {}
-    }
-}
 
 fn failed(what: &str, e: windows::core::Error) -> MediaError {
     MediaError::Failed(format!("{what}: {e}"))
@@ -69,45 +69,124 @@ unsafe fn video_type(subtype: &windows::core::GUID, s: &VideoSettings) -> window
     }
 }
 
-pub struct Writer {
+/// An RGB32 sample's pixels as packed opaque BGRA, top row first, whichever way its rows run.
+pub(super) unsafe fn sample_bgra(sample: &IMFSample, w: u32, h: u32, default_stride: Option<i32>) -> Result<BgraFrame, MediaError> {
+    let row = w as usize * 4;
+    let mut out = vec![0u8; row * h as usize];
+    // SAFETY: (caller) a valid RGB32 sample of `w` × `h`; buffers are read only while locked,
+    // row by row within the pitch Media Foundation reports.
+    unsafe {
+        let buffer = sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?;
+        if let Ok(two_d) = buffer.cast::<IMF2DBuffer>() {
+            let (mut scan0, mut pitch): (*mut u8, i32) = (std::ptr::null_mut(), 0);
+            two_d.Lock2D(&mut scan0, &mut pitch).map_err(|e| failed("Lock2D", e))?;
+            for y in 0..h as isize {
+                std::ptr::copy_nonoverlapping(scan0.offset(y * pitch as isize), out.as_mut_ptr().add(y as usize * row), row);
+            }
+            two_d.Unlock2D().map_err(|e| failed("Unlock2D", e))?;
+        } else {
+            let (mut data, mut length): (*mut u8, u32) = (std::ptr::null_mut(), 0);
+            buffer.Lock(&mut data, None, Some(&mut length)).map_err(|e| failed("Lock", e))?;
+            if (length as usize) < row * h as usize {
+                let _ = buffer.Unlock();
+                return Err(MediaError::Failed("The picture is smaller than its size".into()));
+            }
+            let stride = default_stride.unwrap_or(row as i32);
+            let base = if stride < 0 { data.add((h as usize - 1) * row) } else { data };
+            for y in 0..h as isize {
+                std::ptr::copy_nonoverlapping(base.offset(y * stride as isize), out.as_mut_ptr().add(y as usize * row), row);
+            }
+            buffer.Unlock().map_err(|e| failed("Unlock", e))?;
+        }
+    }
+    // RGB32 leaves the fourth byte undefined; pictures are opaque.
+    for px in out.as_chunks_mut::<4>().0 {
+        px[3] = 255;
+    }
+    Ok(BgraFrame::packed(w, h, out))
+}
+
+/// How one attempt at opening the sink writer is set up.
+#[derive(Clone, Copy, Debug)]
+struct Setup {
+    fragmented: bool,
+    gpu: bool,
+}
+
+/// An open sink writer.
+struct Sink {
     writer: IMFSinkWriter,
     stream: u32,
+    setup: Setup,
+    /// Kept alive with the writer that uses it.
+    _manager: Option<IMFDXGIDeviceManager>,
+}
+
+unsafe fn open(path: &Path, s: &VideoSettings, setup: Setup) -> Result<Sink, MediaError> {
+    // SAFETY: (caller) Media Foundation started; Media Foundation calls with valid interfaces
+    // and attribute keys.
+    unsafe {
+        let mut attributes: Option<IMFAttributes> = None;
+        MFCreateAttributes(&mut attributes, 3).map_err(|e| failed("MFCreateAttributes", e))?;
+        let attributes = attributes.ok_or(MediaError::Unsupported)?;
+        // A hardware encoder when there is one; Media Foundation falls back to its software encoder.
+        attributes.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).map_err(|e| failed("attributes", e))?;
+        if setup.fragmented {
+            attributes.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_FMPEG4).map_err(|e| failed("container", e))?;
+        }
+        let manager = if setup.gpu {
+            let gpu = super::gpu::shared().ok_or(MediaError::Unsupported)?;
+            let (mut token, mut manager) = (0u32, None);
+            MFCreateDXGIDeviceManager(&mut token, &mut manager).map_err(|e| failed("MFCreateDXGIDeviceManager", e))?;
+            let manager = manager.ok_or(MediaError::Unsupported)?;
+            manager.ResetDevice(&gpu.device, token).map_err(|e| failed("ResetDevice", e))?;
+            attributes.SetUnknown(&MF_SINK_WRITER_D3D_MANAGER, &manager).map_err(|e| failed("device manager", e))?;
+            Some(manager)
+        } else {
+            None
+        };
+        let writer = MFCreateSinkWriterFromURL(&HSTRING::from(path.as_os_str()), None, &attributes)
+            .map_err(|e| failed("MFCreateSinkWriterFromURL", e))?;
+        let out = video_type(&MFVideoFormat_H264, s).map_err(|e| failed("output type", e))?;
+        out.SetUINT32(&MF_MT_AVG_BITRATE, s.bit_rate.min(u64::from(u32::MAX)) as u32).map_err(|e| failed("bit rate", e))?;
+        out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32).map_err(|e| failed("profile", e))?;
+        // Swift: a key frame at least every two seconds. A fragmented file starts a fragment at
+        // a key frame, so it gets one as often as it closes a fragment.
+        let spacing = match (setup.fragmented, s.fragment_seconds) {
+            (true, Some(seconds)) => ((f64::from(s.fps) * seconds).round() as u32).max(1),
+            _ => s.fps * 2,
+        };
+        let _ = out.SetUINT32(&MF_MT_MAX_KEYFRAME_SPACING, spacing);
+        let _ = out.SetUINT32(&MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_BT709.0 as u32);
+        let _ = out.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709.0 as u32);
+        let _ = out.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32);
+        let stream = writer.AddStream(&out).map_err(|e| failed("AddStream", e))?;
+        let input = video_type(&MFVideoFormat_RGB32, s).map_err(|e| failed("input type", e))?;
+        // A positive stride: rows top first.
+        input.SetUINT32(&MF_MT_DEFAULT_STRIDE, s.width * 4).map_err(|e| failed("stride", e))?;
+        writer.SetInputMediaType(stream, &input, None).map_err(|e| failed("SetInputMediaType", e))?;
+        writer.BeginWriting().map_err(|e| failed("BeginWriting", e))?;
+        Ok(Sink { writer, stream, setup, _manager: manager })
+    }
+}
+
+pub struct Writer {
+    sink: Option<Sink>,
     path: std::path::PathBuf,
     settings: VideoSettings,
-    wrote: bool,
 }
 
 // SAFETY: the sink writer is free-threaded; `Mp4Writer` uses it from one thread at a time.
 unsafe impl Send for Writer {}
 
 impl Writer {
+    /// Checks the file can be written; the sink writer itself opens at the first picture, when it
+    /// is known whether pictures come on the GPU.
     pub fn create(path: &Path, s: &VideoSettings) -> Result<Writer, MediaError> {
         start()?;
         let _ = std::fs::remove_file(path);
-        // SAFETY: Media Foundation calls with valid interfaces and attribute keys.
-        unsafe {
-            let mut attributes: Option<IMFAttributes> = None;
-            MFCreateAttributes(&mut attributes, 1).map_err(|e| failed("MFCreateAttributes", e))?;
-            let attributes = attributes.ok_or(MediaError::Unsupported)?;
-            // A hardware encoder when there is one; Media Foundation falls back to its software encoder.
-            attributes.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).map_err(|e| failed("attributes", e))?;
-            let writer = MFCreateSinkWriterFromURL(&HSTRING::from(path.as_os_str()), None, &attributes)
-                .map_err(|e| failed("MFCreateSinkWriterFromURL", e))?;
-            let out = video_type(&MFVideoFormat_H264, s).map_err(|e| failed("output type", e))?;
-            out.SetUINT32(&MF_MT_AVG_BITRATE, s.bit_rate.min(u64::from(u32::MAX)) as u32).map_err(|e| failed("bit rate", e))?;
-            out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32).map_err(|e| failed("profile", e))?;
-            let _ = out.SetUINT32(&MF_MT_MAX_KEYFRAME_SPACING, s.fps * 2);
-            let _ = out.SetUINT32(&MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_BT709.0 as u32);
-            let _ = out.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709.0 as u32);
-            let _ = out.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32);
-            let stream = writer.AddStream(&out).map_err(|e| failed("AddStream", e))?;
-            let input = video_type(&MFVideoFormat_RGB32, s).map_err(|e| failed("input type", e))?;
-            // A positive stride: rows top first.
-            input.SetUINT32(&MF_MT_DEFAULT_STRIDE, s.width * 4).map_err(|e| failed("stride", e))?;
-            writer.SetInputMediaType(stream, &input, None).map_err(|e| failed("SetInputMediaType", e))?;
-            writer.BeginWriting().map_err(|e| failed("BeginWriting", e))?;
-            Ok(Writer { writer, stream, path: path.to_path_buf(), settings: s.clone(), wrote: false })
-        }
+        std::fs::File::create(path).map_err(|e| MediaError::Failed(format!("{}: {e}", path.display())))?;
+        Ok(Writer { sink: None, path: path.to_path_buf(), settings: s.clone() })
     }
 
     /// The sink writer holds back a caller it cannot keep up with, so it always takes the next picture.
@@ -115,45 +194,160 @@ impl Writer {
         true
     }
 
-    pub fn append(&mut self, pixels: &Pixels, time_ns: i64) -> Result<(), MediaError> {
-        let frame = pixels.to_bgra();
-        let (w, h) = (self.settings.width as usize, self.settings.height as usize);
-        let row = w * 4;
-        // SAFETY: the buffer is locked while its `w × h × 4` bytes are written; each copied row
-        // lies inside both pictures.
-        unsafe {
-            let buffer = MFCreateMemoryBuffer((row * h) as u32).map_err(|e| failed("MFCreateMemoryBuffer", e))?;
-            let mut data: *mut u8 = std::ptr::null_mut();
-            buffer.Lock(&mut data, None, None).map_err(|e| failed("Lock", e))?;
-            let copy = row.min(frame.width as usize * 4);
-            for y in 0..h.min(frame.height as usize) {
-                std::ptr::copy_nonoverlapping(frame.data.as_ptr().add(y * frame.stride), data.add(y * row), copy);
+    /// Opens the sink writer the best way this system allows: fragmented when asked, fed from
+    /// the GPU when pictures come there; each missing piece falls back to the plainer way.
+    fn sink(&mut self, gpu_frames: bool) -> Result<&mut Sink, MediaError> {
+        if self.sink.is_none() {
+            let fragmented = self.settings.fragment_seconds.is_some();
+            let gpu = gpu_frames && super::gpu::shared().is_some_and(|g| g.has_video());
+            let mut tries = vec![Setup { fragmented, gpu }];
+            if gpu {
+                tries.push(Setup { fragmented, gpu: false });
             }
-            buffer.Unlock().map_err(|e| failed("Unlock", e))?;
-            buffer.SetCurrentLength((row * h) as u32).map_err(|e| failed("SetCurrentLength", e))?;
+            if fragmented {
+                tries.push(Setup { fragmented: false, gpu: false });
+            }
+            let mut last = MediaError::Unsupported;
+            for setup in tries {
+                // SAFETY: Media Foundation started in `create`.
+                match unsafe { open(&self.path, &self.settings, setup) } {
+                    Ok(sink) => {
+                        self.sink = Some(sink);
+                        break;
+                    }
+                    Err(e) => {
+                        eprintln!("cornermark: video writer {setup:?}: {e}");
+                        last = e;
+                    }
+                }
+            }
+            if self.sink.is_none() {
+                return Err(last);
+            }
+        }
+        Ok(self.sink.as_mut().expect("opened above"))
+    }
+
+    pub fn append(&mut self, pixels: &Pixels, time_ns: i64) -> Result<(), MediaError> {
+        let (w, h, fps) = (self.settings.width, self.settings.height, self.settings.fps.max(1));
+        let native = match pixels {
+            Pixels::Native(n) if n.size() == (w, h) => Some(n.0.texture().clone()),
+            _ => None,
+        };
+        let sink = self.sink(native.is_some())?;
+        let (writer, stream, gpu) = (sink.writer.clone(), sink.stream, sink.setup.gpu);
+        // SAFETY: Media Foundation calls on a writer that began writing.
+        unsafe {
+            let buffer = match native {
+                Some(texture) if gpu => surface(&texture).or_else(|_| memory(pixels, w, h))?,
+                _ => memory(pixels, w, h)?,
+            };
             let sample = MFCreateSample().map_err(|e| failed("MFCreateSample", e))?;
             sample.AddBuffer(&buffer).map_err(|e| failed("AddBuffer", e))?;
             sample.SetSampleTime(time_ns / 100).map_err(|e| failed("SetSampleTime", e))?;
-            sample.SetSampleDuration(10_000_000 / i64::from(self.settings.fps.max(1))).map_err(|e| failed("SetSampleDuration", e))?;
-            self.writer.WriteSample(self.stream, &sample).map_err(|e| failed("WriteSample", e))?;
+            sample.SetSampleDuration(10_000_000 / i64::from(fps)).map_err(|e| failed("SetSampleDuration", e))?;
+            writer.WriteSample(stream, &sample).map_err(|e| failed("WriteSample", e))?;
         }
-        self.wrote = true;
         Ok(())
     }
 
-    pub fn finish(self, _end_ns: i64) -> Result<(), MediaError> {
-        if !self.wrote {
+    pub fn finish(mut self, _end_ns: i64) -> Result<(), MediaError> {
+        let Some(sink) = self.sink.take() else {
             self.cancel();
             return Err(MediaError::Failed("No frames".into()));
-        }
+        };
         // SAFETY: finishing a writer that began writing.
-        unsafe { self.writer.Finalize() }.map_err(|e| failed("Finalize", e))
+        unsafe { sink.writer.Finalize() }.map_err(|e| failed("Finalize", e))?;
+        let fragmented = sink.setup.fragmented;
+        drop(sink);
+        if fragmented && stated_duration(&self.path) <= 0 {
+            // Readers would see no length: rewrite it as a plain file (the pictures are copied as
+            // they are). A failure keeps the fragmented file, which still plays.
+            if let Err(e) = super::audio::plain(&self.path) {
+                eprintln!("cornermark: fragmented recording kept as it is: {e}");
+            }
+        }
+        Ok(())
     }
 
-    pub fn cancel(self) {
-        let path = self.path.clone();
-        drop(self);
-        let _ = std::fs::remove_file(path);
+    pub fn cancel(mut self) {
+        drop(self.sink.take());
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// A DXGI surface buffer over a texture on the recording device.
+unsafe fn surface(texture: &ID3D11Texture2D) -> Result<windows::Win32::Media::MediaFoundation::IMFMediaBuffer, MediaError> {
+    // SAFETY: (caller) a texture on the device the writer's device manager holds.
+    unsafe {
+        let buffer =
+            MFCreateDXGISurfaceBuffer(&ID3D11Texture2D::IID, texture, 0, false).map_err(|e| failed("MFCreateDXGISurfaceBuffer", e))?;
+        let length = buffer.cast::<IMF2DBuffer>().and_then(|b| b.GetContiguousLength()).map_err(|e| failed("GetContiguousLength", e))?;
+        buffer.SetCurrentLength(length).map_err(|e| failed("SetCurrentLength", e))?;
+        Ok(buffer)
+    }
+}
+
+/// The picture's rows copied into a memory buffer of `w` × `h` (a smaller picture is padded, a
+/// larger one cut).
+unsafe fn memory(pixels: &Pixels, w: u32, h: u32) -> Result<windows::Win32::Media::MediaFoundation::IMFMediaBuffer, MediaError> {
+    let frame = pixels.to_bgra();
+    let (w, h) = (w as usize, h as usize);
+    let row = w * 4;
+    // SAFETY: the buffer is locked while its `w × h × 4` bytes are written; each copied row
+    // lies inside both pictures.
+    unsafe {
+        let buffer = MFCreateMemoryBuffer((row * h) as u32).map_err(|e| failed("MFCreateMemoryBuffer", e))?;
+        let mut data: *mut u8 = std::ptr::null_mut();
+        buffer.Lock(&mut data, None, None).map_err(|e| failed("Lock", e))?;
+        std::ptr::write_bytes(data, 0, row * h);
+        let copy = row.min(frame.width as usize * 4);
+        for y in 0..h.min(frame.height as usize) {
+            std::ptr::copy_nonoverlapping(frame.data.as_ptr().add(y * frame.stride), data.add(y * row), copy);
+        }
+        buffer.Unlock().map_err(|e| failed("Unlock", e))?;
+        buffer.SetCurrentLength((row * h) as u32).map_err(|e| failed("SetCurrentLength", e))?;
+        Ok(buffer)
+    }
+}
+
+/// The length the source states, in nanoseconds (0 when it states none).
+unsafe fn duration_of(reader: &windows::Win32::Media::MediaFoundation::IMFSourceReader) -> i64 {
+    // SAFETY: (caller) a live reader; a plain attribute read.
+    unsafe {
+        reader
+            .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
+            .map(|v| v.Anonymous.Anonymous.Anonymous.uhVal as i64 * 100)
+            .unwrap_or(0)
+    }
+}
+
+/// The length `path` states, without decoding anything.
+fn stated_duration(path: &Path) -> i64 {
+    // SAFETY: Media Foundation calls on a reader made here.
+    unsafe { MFCreateSourceReaderFromURL(&HSTRING::from(path.as_os_str()), None).map_or(0, |r| duration_of(&r)) }
+}
+
+/// The end of the last video sample, reading the compressed samples without decoding them; a
+/// file cut off mid-sample ends at the last one that reads.
+fn scanned_duration(path: &Path) -> Option<i64> {
+    let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+    // SAFETY: Media Foundation calls on a reader made here; samples are only asked for times.
+    unsafe {
+        let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path.as_os_str()), None).ok()?;
+        let mut end = 0i64;
+        loop {
+            let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
+            if reader.ReadSample(stream, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample)).is_err()
+                || flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0
+            {
+                break;
+            }
+            if let Some(sample) = sample {
+                end = end.max(time + sample.GetSampleDuration().unwrap_or(0));
+            }
+        }
+        (end > 0).then_some(end * 100)
     }
 }
 
@@ -179,10 +373,7 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
         let current = reader.GetCurrentMediaType(stream).map_err(|e| failed("GetCurrentMediaType", e))?;
         let size = current.GetUINT64(&MF_MT_FRAME_SIZE).map_err(|e| failed("frame size", e))?;
         let (w, h) = ((size >> 32) as u32, size as u32);
-        let duration = reader
-            .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
-            .map(|v| v.Anonymous.Anonymous.Anonymous.uhVal as i64 * 100)
-            .unwrap_or(0);
+        let duration = duration_of(&reader);
         let nominal_fps = reader
             .GetNativeMediaType(stream, 0)
             .and_then(|t| t.GetUINT64(&MF_MT_FRAME_RATE))
@@ -198,37 +389,18 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
                 break;
             }
             let Some(sample) = sample else { continue };
-            let buffer = sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?;
-            let mut out = vec![0u8; w as usize * h as usize * 4];
-            let row = w as usize * 4;
-            if let Ok(two_d) = buffer.cast::<IMF2DBuffer>() {
-                let (mut scan0, mut pitch): (*mut u8, i32) = (std::ptr::null_mut(), 0);
-                two_d.Lock2D(&mut scan0, &mut pitch).map_err(|e| failed("Lock2D", e))?;
-                for y in 0..h as isize {
-                    std::ptr::copy_nonoverlapping(scan0.offset(y * pitch as isize), out.as_mut_ptr().add(y as usize * row), row);
-                }
-                two_d.Unlock2D().map_err(|e| failed("Unlock2D", e))?;
-            } else {
-                let mut data: *mut u8 = std::ptr::null_mut();
-                buffer.Lock(&mut data, None, None).map_err(|e| failed("Lock", e))?;
-                let stride = current.GetUINT32(&MF_MT_DEFAULT_STRIDE).map_or(row as i32, |s| s as i32);
-                let base = if stride < 0 { data.add((h as usize - 1) * row) } else { data };
-                for y in 0..h as isize {
-                    std::ptr::copy_nonoverlapping(base.offset(y * stride as isize), out.as_mut_ptr().add(y as usize * row), row);
-                }
-                buffer.Unlock().map_err(|e| failed("Unlock", e))?;
-            }
-            // RGB32 leaves the fourth byte undefined; pictures are opaque.
-            for px in out.as_chunks_mut::<4>().0 {
-                px[3] = 255;
-            }
+            let stride = current.GetUINT32(&MF_MT_DEFAULT_STRIDE).ok().map(|s| s as i32);
+            let frame = sample_bgra(&sample, w, h, stride)?;
             let ns = time * 100;
             times.push(ns);
-            each(ns, &BgraFrame::packed(w, h, out));
+            each(ns, &frame);
             if limit.is_some_and(|n| times.len() >= n) {
                 break;
             }
         }
+        // A fragmented file may state no length (one cut off by a crash never does): its samples
+        // tell it, read without decoding.
+        let duration = if duration > 0 { duration } else { scanned_duration(path).unwrap_or(0) };
         Ok(VideoInfo { width: w, height: h, frame_times_ns: times, duration_ns: duration, nominal_fps })
     }
 }
