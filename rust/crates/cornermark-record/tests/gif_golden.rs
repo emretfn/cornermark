@@ -127,9 +127,7 @@ fn gifs_match_the_swift_converter() {
         assert_eq!(read.frames.len(), swift.len(), "{name}");
         // The video as this system decodes it, for the palette's loss.
         let mut decoded: Vec<(f64, BgraFrame)> = Vec::new();
-        if case["pattern"] == "gradient" {
-            media::read_video(&video, &mut |t, f| decoded.push((t as f64 / 1e9, f.clone()))).unwrap();
-        }
+        media::read_video(&video, &mut |t, f| decoded.push((t as f64 / 1e9, f.clone()))).unwrap();
         let mut losses = Vec::new();
         for (n, (ours, theirs)) in read.frames.iter().zip(swift).enumerate() {
             assert_eq!(i64::from(ours.delay), theirs["delay"].as_i64().unwrap(), "{name} frame {n}: delay");
@@ -145,7 +143,18 @@ fn gifs_match_the_swift_converter() {
                 let points = [(w / 4, h / 4), (3 * w / 4, h / 4), (3 * w / 4, 3 * h / 4), (w / 4, 3 * h / 4)];
                 for ((x, y), want) in points.iter().zip(quadrants) {
                     let o = (y * w + x) * 4;
-                    assert_eq!(label(&ours.rgba[o..o + 4]), want.as_str().unwrap(), "{name} frame {n} at {x},{y}");
+                    // On failure: what the decoded video shows at that point, frame by frame.
+                    let video_at = || {
+                        decoded
+                            .iter()
+                            .map(|(t, f)| {
+                                let (vx, vy) = ((x * f.width as usize / w) as u32, (y * f.height as usize / h) as u32);
+                                let [b, g, r, a] = f.pixel(vx, vy);
+                                format!("{t:.4}:{}", label(&[r, g, b, a]))
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                    assert_eq!(label(&ours.rgba[o..o + 4]), want.as_str().unwrap(), "{name} frame {n} at {x},{y}; video {:?}", video_at());
                 }
             }
             if let Some(swift_error) = theirs["meanError"].as_f64() {

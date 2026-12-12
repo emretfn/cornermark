@@ -144,10 +144,12 @@ fn a_microphone_without_access_is_left_out_with_a_notice_and_never_asked_for() {
         r#"[{{"t": 0.1, "open_url": "{}"}},
             {{"t": 0.3, "window": "recording-controls"}},
             {{"t": 0.3, "type": "move", "key": "recording.time", "wait_s": 10}},
-            {{"t": 0.6, "key": "recording.stop", "type": "click"}},
-            {{"t": 0.8, "type": "move", "x": 10, "y": 10}}]"#,
+            {{"t": 2.0, "key": "recording.stop", "type": "click"}},
+            {{"t": 2.2, "type": "move", "x": 10, "y": 10}}]"#,
         link()
     );
+    // The stop comes well after the start: a slow machine (CI's software renderer) opens the
+    // control bar late, and the system's sound needs a moment of recording to reach the file.
     let run = run("denied", DeviceAccess::NotAsked, &events);
     run.result.as_ref().unwrap();
     let path = saved(&run).expect("the video is still recorded");

@@ -173,7 +173,10 @@ fn the_timer_shows_a_countdown_and_captures_the_display_as_it_is_at_zero() {
     }
     static SEEN: Mutex<Vec<i32>> = Mutex::new(Vec::new());
     SEEN.lock().unwrap().clear();
-    let events = format!(r#"[{{"t": 0.1, "open_url": "{}"}}, {{"t": 2.0, "type": "move", "x": 5, "y": 5}}]"#, link("timer?seconds=3"));
+    // The app stays open until the capture's HUD shows, however late a slow machine (CI's
+    // software renderer) opens the countdown: its ticks need the app running.
+    let events =
+        format!(r#"[{{"t": 0.1, "open_url": "{}"}}, {{"t": 1.2, "type": "move", "key": "hud", "wait_s": 30}}]"#, link("timer?seconds=3"));
     let run = run(
         "timer",
         changing_screen(),
