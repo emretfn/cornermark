@@ -21,6 +21,10 @@ cornermark-design = { path = "crates/cornermark-design" }
 cornermark-capture = { path = "crates/cornermark-capture" }
 cornermark-render = { path = "crates/cornermark-render" }
 cornermark-record = { path = "crates/cornermark-record" }
+cornermark-video = { path = "crates/cornermark-video" }
+# The video compositor's GPU API: the version and features Rune builds with (metal/dx12/vulkan come
+# from Rune per target), so the tree holds one wgpu.
+wgpu = { version = "~30.0.1", default-features = false, features = ["std", "parking_lot", "wgsl"] }
 # CLDR number formatting (ICU4X) for placeholders; plural rules are Cornermark's own (Swift parity).
 rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "741829336b4fc71cc77e62ea8c88ac7074cdbec9" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

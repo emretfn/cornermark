@@ -889,6 +889,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "cornermark-video"
+version = "0.6.0"
+dependencies = [
+ "bytemuck",
+ "cornermark-core",
+ "cornermark-platform",
+ "cornermark-record",
+ "cornermark-render",
+ "png",
+ "pollster",
+ "serde_json",
+ "tempfile",
+ "wgpu",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
