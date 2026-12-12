@@ -779,6 +779,7 @@ dependencies = [
  "cornermark-l10n",
  "cornermark-platform",
  "cornermark-record",
+ "cornermark-render",
  "cornermark-updater",
  "embed-resource",
  "image",
@@ -853,6 +854,18 @@ dependencies = [
  "cornermark-core",
  "cornermark-platform",
  "tempfile",
+]
+
+[[package]]
+name = "cornermark-render"
+version = "0.6.0"
+dependencies = [
+ "cornermark-core",
+ "parley",
+ "png",
+ "serde_json",
+ "skrifa",
+ "tiny-skia 0.12.0",
 ]
 
 [[package]]
