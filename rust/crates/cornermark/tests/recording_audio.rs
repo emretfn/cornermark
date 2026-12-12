@@ -105,8 +105,8 @@ fn a_recording_with_microphone_and_system_audio_saves_one_video_with_their_mix()
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{}"}},
             {{"t": 0.3, "window": "recording-controls"}},
-            {{"t": 0.3, "key": "recording.time", "wait_s": 10}},
-            {{"t": 0.4, "window": "recording-controls", "key": "recording.microphoneMeter", "wait_s": 10}},
+            {{"t": 0.3, "type": "move", "key": "recording.time", "wait_s": 10}},
+            {{"t": 0.4, "window": "recording-controls", "type": "move", "key": "recording.microphoneMeter", "wait_s": 10}},
             {{"t": 0.6, "key": "recording.stop", "type": "click"}},
             {{"t": 0.8, "type": "move", "x": 10, "y": 10}}]"#,
         link()
@@ -140,7 +140,7 @@ fn a_microphone_without_access_is_left_out_with_a_notice_and_never_asked_for() {
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{}"}},
             {{"t": 0.3, "window": "recording-controls"}},
-            {{"t": 0.3, "key": "recording.time", "wait_s": 10}},
+            {{"t": 0.3, "type": "move", "key": "recording.time", "wait_s": 10}},
             {{"t": 0.6, "key": "recording.stop", "type": "click"}},
             {{"t": 0.8, "type": "move", "x": 10, "y": 10}}]"#,
         link()
