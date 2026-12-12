@@ -7,8 +7,9 @@
 //! 2. The Capture Text shortcut (⌃⌥⇧7 in the dev build) opens the area overlay; the drag's picture is recognized and
 //!    its text copied, and nothing else happens: no picture copied, nothing saved, no new card.
 //!
-//! On macOS the recognizer is Vision (through the platform crate); elsewhere, until W5, a stand-in
-//! answers the fixture's lines. Either way the pictures it was handed are recorded and checked.
+//! On macOS the recognizer is Vision (through the platform crate); elsewhere a stand-in answers
+//! the fixture's lines (Windows' recognizer is checked on the fixtures in
+//! `text_recognition_golden.rs`). Either way the pictures it was handed are recorded and checked.
 //! No real display is pictured and no permission is read.
 
 use std::path::PathBuf;
