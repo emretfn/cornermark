@@ -201,19 +201,25 @@ pub fn panel(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El 
         .child(slider_row(t, &tr("Corners"), "corners", background.corner_radius, VideoBackground::CORNER_RANGE.1, "", |b, v| {
             b.corner_radius = v
         }));
-    col().key("video.settings").w(WIDTH).h_full().fill(t.c(Role::BgSurface)).child(
-        col().key("video.settings.scroll").w(WIDTH).grow(1.0).scroll(rune::ScrollSpec::default()).child(
-            col()
-                .w(WIDTH)
-                .padding(space::S16)
-                .gap(space::S16)
-                .child(fills)
-                .child(Separator::horizontal().build(t).w(INNER))
-                .child(frame)
-                .child(Separator::horizontal().build(t).w(INNER))
-                .child(super::motion_blur::section(s, t, INNER, LABEL_COLUMN, READOUT_WIDTH)),
-        ),
-    )
+    // A picked zoom takes the column over (Swift `InspectorView.show(zoom:)`).
+    let content = match s.picked_zoom() {
+        Some(zoom) => col().w(WIDTH).padding(space::S16).child(super::zooms::panel(s, zoom, t, INNER, LABEL_COLUMN, READOUT_WIDTH)),
+        None => col()
+            .w(WIDTH)
+            .padding(space::S16)
+            .gap(space::S16)
+            .child(fills)
+            .child(Separator::horizontal().build(t).w(INNER))
+            .child(frame)
+            .child(Separator::horizontal().build(t).w(INNER))
+            .child(super::motion_blur::section(s, t, INNER, LABEL_COLUMN, READOUT_WIDTH)),
+    };
+    col()
+        .key("video.settings")
+        .w(WIDTH)
+        .h_full()
+        .fill(t.c(Role::BgSurface))
+        .child(col().key("video.settings.scroll").w(WIDTH).grow(1.0).scroll(rune::ScrollSpec::default()).child(content))
 }
 
 fn caption(t: Theme, label: String) -> El {

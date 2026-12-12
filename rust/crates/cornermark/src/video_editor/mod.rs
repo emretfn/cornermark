@@ -21,6 +21,7 @@ pub mod motion_blur;
 pub mod panel;
 pub mod timeline;
 pub mod window;
+pub mod zooms;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

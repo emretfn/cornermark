@@ -94,6 +94,8 @@ pub struct VideoEditorWindow {
     source_bytes: Option<i64>,
     /// The timeline's picked clip, drag and pictures (V2).
     pub timeline: super::timeline::TimelineState,
+    /// The picked zoom and a press on the zoom lane.
+    pub zooms: super::zooms::ZoomState,
     /// Volume, mute and the full-screen preview (Swift `VideoEditorState`).
     pub playback: Playback,
     /// The Custom ratio's width and height fields.
@@ -170,6 +172,7 @@ impl VideoEditorWindow {
             language: None,
             source_bytes,
             timeline: Default::default(),
+            zooms: Default::default(),
             playback: Playback::default(),
             ratio_edits: Default::default(),
         }
@@ -417,10 +420,14 @@ impl VideoEditorWindow {
         }
     }
 
-    /// Escape: leaves the full-screen preview, else lets the picked clip go (Swift `escape`).
+    /// Escape: leaves the full-screen preview, else lets the picked zoom go, else the picked clip
+    /// (Swift `escape`).
     pub fn escape(&mut self) -> bool {
         if self.playback.preview_only {
             self.set_preview_only(false);
+            return true;
+        }
+        if self.escape_zoom() {
             return true;
         }
         if self.timeline.selection.is_some() {
@@ -656,7 +663,10 @@ impl VideoEditorWindow {
             return true;
         }
         if e.is_command('b') {
-            self.split_at_playhead();
+            // The picked zoom first, else the clip under the playhead (Swift `splitSelection`).
+            if self.split_picked_zoom().is_none() {
+                self.split_at_playhead();
+            }
             return true;
         }
         // ⌃⌘F on macOS; F11 on Windows, its full-screen key.
@@ -687,7 +697,10 @@ impl VideoEditorWindow {
             Key::Enter if self.export == ExportPhase::Choosing => self.start_export(),
             Key::Text(t) if t == " " => self.toggle_playback(),
             Key::Backspace | Key::Delete => {
-                self.delete_clip();
+                // The picked zoom first (Swift `deleteSelection`).
+                if !self.delete_picked_zoom() {
+                    self.delete_clip();
+                }
             }
             // Unfocused, the arrows still step the playhead as the timeline's do.
             Key::Left | Key::Right | Key::Home | Key::End => return self.timeline_key(e),
