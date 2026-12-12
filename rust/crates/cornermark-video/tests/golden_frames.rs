@@ -6,8 +6,9 @@
 //! pixels are left out of the comparison (a box around each, from Swift's own frame states in
 //! `video/tracks`).
 //!
-//! Tolerance (8-bit, per channel, over the compared pixels): at most 1.0% of pixels off by more
-//! than 24, and a mean difference of at most 1.0. Measured on Metal (M2 Pro): see learnings/V1.md.
+//! Tolerance (8-bit, per channel, over the compared pixels): the constants below, measured on
+//! Metal (M2 Pro), see learnings/V1.md and V3.md. Blurred twins use the same tolerance and must
+//! also be clearly closer to Swift's blur than the sharp frame is where the camera moves.
 
 use std::path::{Path, PathBuf};
 

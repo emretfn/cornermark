@@ -386,6 +386,9 @@ impl Compositor {
     /// [`MotionBlur::MAX_SAMPLES`](cornermark_core::project::MotionBlur) the rest are left out.
     pub fn draw_samples(&mut self, samples: &[FrameState]) {
         let Some(state) = samples.first() else { return };
+        // Drawings that differ only in the pointer (V4's layer) share one placement: the
+        // recording is drawn once, as Swift's `drawPointerMoving` does.
+        let samples = if samples.iter().all(|s| s.crop == state.crop) { std::slice::from_ref(state) } else { samples };
         let samples = &samples[..samples.len().min(MAX_PLACEMENTS)];
         let p = self.placement;
         let (w, h) = (p.width as f32, p.height as f32);

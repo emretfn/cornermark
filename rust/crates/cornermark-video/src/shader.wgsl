@@ -66,6 +66,34 @@ fn coverage(p: vec2<f32>) -> f32 {
     return clamp(0.5 - dist, 0.0, 1.0);
 }
 
+// The same Catmull-Rom where the picture is not shrunk, in nine bilinear fetches instead of
+// sixteen loads (the two middle taps of each axis merge into one fetch between them): a zoomed
+// frame, and every drawing a blurred one averages, costs about half as much.
+fn enlarged(p: vec2<f32>, picture: vec4<f32>) -> vec3<f32> {
+    let c = (p - picture.xy) / picture.zw * d.texels;
+    let t1 = floor(c - 0.5) + 0.5;
+    let f = c - t1;
+    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    let w3 = f * f * (-0.5 + 0.5 * f);
+    let w12 = w1 + w2;
+    let t0 = (t1 - 1.0) / d.texels;
+    let t3 = (t1 + 2.0) / d.texels;
+    let t12 = (t1 + w2 / w12) / d.texels;
+    var sum = vec3<f32>(0.0, 0.0, 0.0);
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t0.x, t0.y), 0.0).rgb * w0.x * w0.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t12.x, t0.y), 0.0).rgb * w12.x * w0.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t3.x, t0.y), 0.0).rgb * w3.x * w0.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t0.x, t12.y), 0.0).rgb * w0.x * w12.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t12.x, t12.y), 0.0).rgb * w12.x * w12.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t3.x, t12.y), 0.0).rgb * w3.x * w12.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t0.x, t3.y), 0.0).rgb * w0.x * w3.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t12.x, t3.y), 0.0).rgb * w12.x * w3.y;
+    sum = sum + textureSampleLevel(tex, smp, vec2<f32>(t3.x, t3.y), 0.0).rgb * w3.x * w3.y;
+    return clamp(sum, vec3<f32>(0.0, 0.0, 0.0), vec3<f32>(1.0, 1.0, 1.0));
+}
+
 // The recording's colour at target pixel `p` with the whole picture landing on `picture`.
 fn filtered(p: vec2<f32>, picture: vec4<f32>) -> vec3<f32> {
     // One to one on whole pixels (an export at the original size): the texel itself, which is
@@ -76,10 +104,13 @@ fn filtered(p: vec2<f32>, picture: vec4<f32>) -> vec3<f32> {
         let rgb1 = textureLoad(tex, clamp(texel, vec2<i32>(0, 0), vec2<i32>(d.texels) - vec2<i32>(1, 1)), 0).rgb;
         return rgb1;
     }
+    let ratio = clamp(d.texels / picture.zw, vec2<f32>(1.0, 1.0), vec2<f32>(6.0, 6.0));
+    if all(ratio == vec2<f32>(1.0, 1.0)) {
+        return enlarged(p, picture);
+    }
     // Catmull-Rom, widened by the shrink factor so it averages what it shrinks (CoreGraphics'
     // high-quality interpolation is closest to it, see learnings/V1.md); interpolating when the
     // picture is enlarged. Up to 6× shrink each way; beyond it, it starts to skip texels.
-    let ratio = clamp(d.texels / picture.zw, vec2<f32>(1.0, 1.0), vec2<f32>(6.0, 6.0));
     let c = (p - picture.xy) / picture.zw * d.texels;
     let reach = 2.0 * ratio;
     let lo = vec2<i32>(floor(c - reach));
