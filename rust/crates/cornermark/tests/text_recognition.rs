@@ -119,6 +119,7 @@ mod without_a_recognizer {
                 screen_permission: Arc::new(|| true),
                 pointer: Arc::new(|| None),
                 ask_permission: Arc::new(|| panic!("no permission is asked")),
+                desktop: Arc::new(Arc::new(cornermark::capture::desktop::FakeDesktop::default())),
             },
         );
         let missing = Arc::new(Missing::default());

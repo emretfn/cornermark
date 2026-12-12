@@ -105,6 +105,7 @@ fn copy_text_on_a_card_and_capture_text_copy_the_pictures_text() {
             screen_permission: Arc::new(|| true),
             pointer: Arc::new(|| Some(Point::new(50.0, 50.0))),
             ask_permission: Arc::new(|| {}),
+            desktop: Arc::new(Arc::new(cornermark::capture::desktop::FakeDesktop::default())),
         },
     );
     let recognizer = Arc::new(Watched::default());

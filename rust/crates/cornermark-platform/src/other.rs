@@ -91,10 +91,26 @@ pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<(
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
+pub fn activate_app() -> Option<i32> {
+    None
+}
+
+pub fn reactivate_app(_pid: i32) {}
+
+pub struct KeyWatch;
+
+pub fn watch_escape(_on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> {
+    None
+}
+
+pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    None
+}
+
 pub mod text {
     use crate::text::{RecognizeError, Recognized};
 
-    /// Windows' OCR arrives with W5.
+    /// No recognizer on this system.
     pub const AVAILABLE: bool = false;
 
     pub fn recognize(_width: u32, _height: u32, _rgba: &[u8]) -> Result<Recognized, RecognizeError> {
