@@ -548,8 +548,8 @@ pub fn open_system_audio(on_packet: OnPacket) -> Result<Capture, CaptureError> {
 
 // MARK: Output
 
-/// Windows has no system voice isolation; W4 brings RNNoise behind this shape. Until then
-/// Noise removal is unavailable and every render that asks for it says so.
+/// Windows has no system voice isolation: Noise removal runs RNNoise instead
+/// (`cornermark_record::rnnoise`, W4), so this is never made.
 pub enum SoundIsolation {}
 
 impl SoundIsolation {

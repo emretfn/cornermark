@@ -193,7 +193,8 @@ impl Output {
 /// The system's voice isolation, offline, behind Noise removal (Swift `NoiseRemoval`): Apple's
 /// sound isolation audio unit (`AUSoundIsolation`, macOS 13 and later; the high-quality voice
 /// model from macOS 15) with its wet/dry mix at 100 %, so it answers only the voice. Windows has
-/// none yet (W4 brings RNNoise behind the same shape); there [`SoundIsolation::new`] fails.
+/// none, so [`SoundIsolation::new`] fails there and Noise removal uses RNNoise instead
+/// (`cornermark_record::rnnoise`, W4).
 ///
 /// It is fed sound, then asked for as many frames as it can answer, `latency` frames late. The
 /// unit is not deterministic from one run to the next (F1), so its answer is checked by what it
