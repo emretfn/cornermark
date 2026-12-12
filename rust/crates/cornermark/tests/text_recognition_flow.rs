@@ -137,7 +137,7 @@ fn copy_text_on_a_card_and_capture_text_copy_the_pictures_text() {
             timer: false,
         },
     );
-    text_recognition::install(&mut app, &capturer, &cards, text);
+    text_recognition::install(&mut app, &capturer, text);
 
     // The medium card (220 × 150, 40pt shadow margin) lays out Copy, Save, Annotate, Copy Text,
     // Pin, Close 44pt apart from (84, 105) in the overlay's points: Copy Text is at (216, 105).

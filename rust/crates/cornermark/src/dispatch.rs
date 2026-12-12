@@ -131,6 +131,10 @@ pub trait Features {
     fn film_video_editor(&mut self, _folder: &Path, _scene: &str) -> Outcome {
         Later(Feature::RecordingTestWindow)
     }
+    /// The live app's features, so an install can add its own without dropping the others'.
+    fn shell_features(&mut self) -> Option<&mut ShellFeatures> {
+        None
+    }
 }
 
 /// Runs `action` on `features`.
@@ -162,13 +166,15 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
 /// "not available yet". Settings (S2) and What's New (M2) open their windows; in a headless run,
 /// which has none, they report not available. Check for Updates (M2) runs in the shell, which
 /// `shell` reaches; without it (a bare `ShellFeatures::default()`) it reports not available.
-/// Captures go to the capturer `capture::install` puts in `capture` (C1).
+/// Captures go to the capturer `capture::install` puts in `capture` (C1), recordings to the
+/// controller `recording::install` puts in `recording` (R1).
 #[derive(Default)]
 pub struct ShellFeatures {
     pub shell: Option<rune::AppHandle<crate::Shell>>,
     pub capture: Option<crate::capture::Capturer>,
     /// The Quick Access cards `quick_access::install` puts here (C2).
     pub quick_access: Option<crate::quick_access::QuickAccess>,
+    pub recording: Option<crate::recording::Recordings>,
     /// Capture Text, which `text_recognition::install` puts here (C6).
     pub text: Option<crate::text_recognition::TextRecognition>,
 }
@@ -185,12 +191,35 @@ impl std::fmt::Debug for ShellFeatures {
             .field("shell", &self.shell.is_some())
             .field("capture", &self.capture.is_some())
             .field("quick_access", &self.quick_access.is_some())
+            .field("recording", &self.recording.is_some())
             .field("text", &self.text.is_some())
             .finish()
     }
 }
 
 impl Features for ShellFeatures {
+    fn shell_features(&mut self) -> Option<&mut ShellFeatures> {
+        Some(self)
+    }
+
+    fn is_recording(&self) -> bool {
+        self.recording.as_ref().is_some_and(crate::recording::Recordings::is_recording)
+    }
+
+    fn start_recording(&mut self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
+        match &self.recording {
+            Some(r) => r.start(target, style),
+            None => Outcome::NotAvailableYet(Feature::Recording),
+        }
+    }
+
+    fn stop_recording(&mut self) -> Outcome {
+        match &self.recording {
+            Some(r) => r.stop(),
+            None => Outcome::NotAvailableYet(Feature::Recording),
+        }
+    }
+
     fn capture(&mut self, mode: CaptureMode) -> Outcome {
         match &self.capture {
             Some(capturer) => capturer.begin(mode),

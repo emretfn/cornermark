@@ -180,15 +180,22 @@ impl Seams for TextSeam {
 }
 
 /// Adds Capture Text to `app`: the OCR shortcut, menu tile and link run an area capture whose
-/// text is copied. Run after `quick_access::install` (it keeps the capturer and the cards).
-pub fn install(app: &mut rune::App<crate::Shell>, capturer: &Capturer, cards: &crate::quick_access::QuickAccess, text: TextRecognition) {
-    let (capture, cards, shell) = (capturer.clone(), cards.clone(), app.handle());
-    app.handle().update(move |s, _| {
-        s.features = Box::new(crate::dispatch::ShellFeatures {
-            capture: Some(capture),
-            quick_access: Some(cards),
-            text: Some(text),
-            ..crate::dispatch::ShellFeatures::new(shell)
-        })
+/// text is copied. Keeps the features other installs put in place.
+pub fn install(app: &mut rune::App<crate::Shell>, capturer: &Capturer, text: TextRecognition) {
+    let (capture, shell) = (capturer.clone(), app.handle());
+    app.handle().update(move |s, _| match s.features.shell_features() {
+        Some(f) => {
+            f.text = Some(text);
+            if f.capture.is_none() {
+                f.capture = Some(capture);
+            }
+        }
+        None => {
+            s.features = Box::new(crate::dispatch::ShellFeatures {
+                capture: Some(capture),
+                text: Some(text),
+                ..crate::dispatch::ShellFeatures::new(shell)
+            })
+        }
     });
 }
