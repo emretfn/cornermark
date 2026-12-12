@@ -1,7 +1,8 @@
 //! Text recognition end to end through Rune's headless seam, over a fake display showing the
 //! OCR fixture's three lines (`fixtures/golden/ocr/text-lines.png`):
 //!
-//! 1. An area capture shows a card; hovering it and clicking Copy Text recognizes the card's
+//! 1. A card for the picture (added as a capture adds it, before the app runs, so its overlay is
+//!    there when the script starts); hovering it and clicking Copy Text recognizes the card's
 //!    picture and copies its text; the card stays.
 //! 2. The Capture Text shortcut (⌃⌥⇧7 in the dev build) opens the area overlay; the drag's picture is recognized and
 //!    its text copied, and nothing else happens: no picture copied, nothing saved, no new card.
@@ -138,12 +139,11 @@ fn copy_text_on_a_card_and_capture_text_copy_the_pictures_text() {
         },
     );
     text_recognition::install(&mut app, &capturer, text);
+    cards.add(picture.clone(), 1.0);
 
     // The medium card (220 × 150, 40pt shadow margin) lays out Copy, Save, Annotate, Copy Text,
     // Pin, Close 44pt apart from (84, 105) in the overlay's points: Copy Text is at (216, 105).
     let events = r#"[
-        {"t": 0.1, "shortcut": "ctrl+alt+shift+2"},
-        {"t": 0.6, "window": "capture-1", "type": "drag", "x": 2, "y": 2, "dx": 696, "dy": 234, "dur": 0.2},
         {"t": 1.6, "window": "quick-access-0", "type": "move", "x": 150, "y": 160},
         {"t": 1.8, "window": "quick-access-0", "type": "click", "x": 216, "y": 105},
         {"t": 4.0, "shortcut": "ctrl+alt+shift+7"},
@@ -160,8 +160,7 @@ fn copy_text_on_a_card_and_capture_text_copy_the_pictures_text() {
     assert_eq!(*copied.lock().unwrap(), [LINES, LINES], "the card's and the area's text, lines in reading order");
     let pictures = recognizer.pictures.lock().unwrap().clone();
     assert_eq!(pictures.len(), 2);
-    let card_rect = Rect::new(2.0, h - 2.0 - 234.0, 696.0, 234.0);
-    assert_eq!(pictures[0], area::composite(&card_rect, &displays).unwrap().image, "Copy Text recognized the card's picture");
+    assert_eq!(pictures[0], picture, "Copy Text recognized the card's picture");
     let area_rect = Rect::new(4.0, h - 4.0 - 228.0, 690.0, 228.0);
     assert_eq!(pictures[1], area::composite(&area_rect, &displays).unwrap().image, "Capture Text recognized the dragged area");
     let hud = capturer.last_hud().unwrap();
