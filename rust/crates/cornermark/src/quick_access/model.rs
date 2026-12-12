@@ -327,11 +327,13 @@ pub struct Card {
     pub state: CardState,
     /// Seconds left before the card closes by itself; `None` keeps it until dismissed.
     pub remaining: Option<f64>,
+    /// A recording's card: its file, whose first frame is the picture (R2).
+    pub recording: Option<crate::capture::output::DeliveredRecording>,
 }
 
 impl Card {
     pub fn actions(&self) -> &'static [CardAction] {
-        CardAction::offered(None, false)
+        CardAction::offered(self.recording.as_ref().map(|r| r.format), false)
     }
 }
 
@@ -370,10 +372,26 @@ impl Stack {
             self.last_tick = now;
         }
         self.next_id += 1;
-        let card = Card { id: self.next_id, image, thumbnail, point_scale, created, state: CardState::Visible, remaining: auto_close };
+        let card = Card {
+            id: self.next_id,
+            image,
+            thumbnail,
+            point_scale,
+            created,
+            state: CardState::Visible,
+            remaining: auto_close,
+            recording: None,
+        };
         self.set_hidden(false, now);
         self.cards.insert(0, card);
         self.next_id
+    }
+
+    /// Makes card `id` a recording's card: it offers the recording's actions.
+    pub fn attach_recording(&mut self, id: u64, recording: crate::capture::output::DeliveredRecording) {
+        if let Some(card) = self.cards.iter_mut().find(|c| c.id == id) {
+            card.recording = Some(recording);
+        }
     }
 
     /// Closes card `id`; it can be restored. False when it was not open.

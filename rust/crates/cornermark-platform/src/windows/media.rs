@@ -38,7 +38,7 @@ fn failed(what: &str, e: windows::core::Error) -> MediaError {
 }
 
 /// COM on this thread (multithreaded) and Media Foundation for the process.
-fn start() -> Result<(), MediaError> {
+pub(super) fn start() -> Result<(), MediaError> {
     static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
     // SAFETY: CoInitializeEx may be called on any thread; a thread already in another apartment
     // answers RPC_E_CHANGED_MODE, which is fine for Media Foundation's free-threaded objects.
@@ -157,7 +157,7 @@ impl Writer {
     }
 }
 
-pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }
@@ -220,6 +220,9 @@ pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<
             let ns = time * 100;
             times.push(ns);
             each(ns, &BgraFrame::packed(w, h, out));
+            if limit.is_some_and(|n| times.len() >= n) {
+                break;
+            }
         }
         Ok(VideoInfo { width: w, height: h, frame_times_ns: times, duration_ns: duration })
     }

@@ -165,5 +165,12 @@ pub struct VideoInfo {
 
 /// Decodes the first video track of `path`, handing each picture and its time to `each`.
 pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
-    super::os::media::read_video(path, each)
+    super::os::media::read_video(path, None, each)
+}
+
+/// The first picture of `path`'s video track, decoding nothing after it (a recording's poster).
+pub fn first_frame(path: &Path) -> Result<BgraFrame, MediaError> {
+    let mut first = None;
+    super::os::media::read_video(path, Some(1), &mut |_, f| first = Some(f.clone()))?;
+    first.ok_or_else(|| MediaError::Failed("No picture".into()))
 }

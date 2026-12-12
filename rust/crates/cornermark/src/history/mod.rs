@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use cornermark_capture::Bitmap;
-use cornermark_core::capture_store::{CaptureFilter, CaptureRecord, CaptureStore, Moment, VideoFormat};
+use cornermark_core::capture_store::{CaptureFilter, CaptureRecord, CaptureStore, Moment, RecordedVideo, VideoFormat};
 use cornermark_core::document::Uuid;
 use cornermark_l10n::tr;
 use rune::Pixels;
@@ -310,6 +310,49 @@ impl History {
         }
     }
 
+    /// Lists a saved recording as a video, its first frame as the picture (Swift
+    /// `recordingFinished`'s `store.addRecording`). The video stays where the recorder saved it.
+    /// When it cannot be listed, the HUD names the file, as Swift does. Any thread.
+    pub fn add_recording(
+        &self,
+        poster: &Bitmap,
+        recording: &output::DeliveredRecording,
+        kind: cornermark_core::document::CaptureKind,
+        card: Option<u64>,
+    ) -> Option<CaptureRecord> {
+        use crate::quick_access::model::RecordingFormat;
+        let format = match recording.format {
+            RecordingFormat::Video => VideoFormat::Video,
+            RecordingFormat::Project => VideoFormat::Project,
+            RecordingFormat::Gif => VideoFormat::Gif,
+        };
+        let video = RecordedVideo::at(&recording.path, format, recording.duration.as_secs_f64());
+        let now = self.now();
+        let at = Moment { since_reference: model::since_reference(now), local: (self.0.services.local)(now.floor() as i64) };
+        match self.0.store.add_recording(video, &output::png(poster), kind, (poster.width(), poster.height()), at) {
+            Ok(record) => {
+                self.0.thumbnails.put(record.id, poster);
+                if let Some(card) = card {
+                    self.0.card_of.lock().unwrap_or_else(|e| e.into_inner()).insert(record.id, card);
+                }
+                eprintln!(
+                    "cornermark: recording listed record={} format={} seconds={:.3}",
+                    record.id,
+                    format.raw(),
+                    recording.duration.as_secs_f64()
+                );
+                self.changed();
+                Some(record)
+            }
+            Err(e) => {
+                eprintln!("cornermark: history write failed for a recording: {e}");
+                let name = recording.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                self.hud(Hud::done(&cornermark_l10n::tr_args("Saved {name}", &[("name", name.into())])));
+                None
+            }
+        }
+    }
+
     /// Newest first.
     pub fn list(&self, filter: &CaptureFilter) -> Vec<CaptureRecord> {
         self.0.store.list(filter)
@@ -500,7 +543,11 @@ pub fn install(
         // The card Quick Access just made for this capture shows the same picture.
         let card =
             done.show_card.then(|| cards.as_ref().and_then(|c| c.cards().into_iter().find(|card| card.image == shot.image))).flatten();
-        listed.add(&shot.image, shot.kind, shot.point_scale, card.map(|c| c.id));
+        match &done.recording {
+            // A saved recording is listed as a video, its first frame as the picture (R2).
+            Some(recording) => listed.add_recording(&shot.image, recording, shot.kind, card.map(|c| c.id)),
+            None => listed.add(&shot.image, shot.kind, shot.point_scale, card.map(|c| c.id)),
+        };
     });
     let shell = app.handle();
     let for_shell = history.clone();

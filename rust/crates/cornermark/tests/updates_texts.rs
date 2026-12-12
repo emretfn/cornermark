@@ -42,9 +42,9 @@ fn the_updater_s_words_match_swift() {
         assert_eq!(st.menu_title(), s(&row["menuTitle"]), "{at}");
         assert_eq!(st.menu_enabled(), row["menuEnabled"].as_bool().unwrap(), "{at}");
         assert_eq!(st.status_label().as_deref(), row["statusLabel"].as_str(), "{at}");
-        assert_eq!(tray::status_title(cornermark::identity::RELEASE, &st), row["statusLabel"].as_str().unwrap_or(""), "{at}");
+        assert_eq!(tray::status_title(cornermark::identity::RELEASE, &st, None), row["statusLabel"].as_str().unwrap_or(""), "{at}");
         if st.status_label().is_some() {
-            assert_eq!(tray::accessibility_label(cornermark::identity::RELEASE, &st), s(&row["updateAvailable"]), "{at}");
+            assert_eq!(tray::accessibility_label(cornermark::identity::RELEASE, &st, None), s(&row["updateAvailable"]), "{at}");
         }
     }
     cornermark_l10n::set_language_in(Language::En, "en_US");
