@@ -16,6 +16,8 @@ cornermark-render.workspace = true
 # (WARP on a GPU-less Windows runner) and Vulkan.
 wgpu.workspace = true
 pollster = "1"
+# The cleaned Microphone track's cache name, as the Swift app hashes it (`VoiceCleanupCache.file`).
+sha2 = "0.10"
 bytemuck = "1"
 
 [dev-dependencies]

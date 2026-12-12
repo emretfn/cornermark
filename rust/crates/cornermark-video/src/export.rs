@@ -139,7 +139,7 @@ fn run(
     // The sound, with the Microphone track cleaned when Voice cleanup is on, is made while the
     // frames are drawn (Swift makes it before them); the recorded files are only read.
     let sound = std::thread::scope(|scope| {
-        let mixing = scope.spawn(|| crate::sound::mix(project, folder, video, plan.duration(), &|| cancel.load(Ordering::Relaxed)));
+        let mixing = scope.spawn(|| crate::sound::export_mix(project, folder, video, plan.duration(), &|| cancel.load(Ordering::Relaxed)));
         let pictures = draw_and_encode(gpu, project, folder, video, plan, scratch, progress, cancel);
         let sound = mixing.join().map_err(|_| ExportError::Writer("the sound could not be mixed".into()));
         pictures.and(sound)

@@ -39,7 +39,13 @@ pub struct AudioServices {
     /// How a finished MP4's Microphone track is cleaned before the mix (Swift `cleanVoice`), so a
     /// test can make it fail.
     pub clean_voice: Arc<cornermark_record::mix::CleanVoice>,
+    /// Starts cleaning a Record Project's Microphone track as the recording ends (Swift
+    /// `VideoEditorWindowController.prepareVoiceCleanup`), so a test can watch it.
+    pub prepare_voice: PrepareVoice,
 }
+
+/// Starts cleaning the Microphone track of `project`, just saved into `folder`, in the background.
+pub type PrepareVoice = Arc<dyn Fn(&cornermark_core::project::RecordingProject, &Path) + Send + Sync>;
 
 /// A debug build run by the verify skill (`CORNERMARK_ISOLATED_ROOT`).
 pub fn isolated() -> bool {
@@ -56,6 +62,7 @@ impl AudioServices {
             system_audio: Arc::new(|source| source.system_audio()),
             request_microphone: Arc::new(cornermark_platform::audio::request_microphone_access),
             clean_voice: Arc::new(cornermark_record::mix::clean_recording_voice),
+            prepare_voice: Arc::new(cornermark_video::sound::prepare_voice_cleanup),
         }
     }
 
@@ -76,6 +83,7 @@ impl AudioServices {
                 done(false)
             }),
             clean_voice: Arc::new(cornermark_record::mix::clean_recording_voice),
+            prepare_voice: Arc::new(cornermark_video::sound::prepare_voice_cleanup),
         }
     }
 
