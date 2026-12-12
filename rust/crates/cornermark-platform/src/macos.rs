@@ -98,6 +98,57 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
     panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
 }
 
+pub fn open_image_file() -> Option<std::path::PathBuf> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSModalResponseOK, NSOpenPanel};
+    use objc2_foundation::{NSArray, NSString};
+    let mtm = MainThreadMarker::new()?;
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setCanChooseFiles(true);
+    panel.setCanChooseDirectories(false);
+    panel.setAllowsMultipleSelection(false);
+    let types: Vec<_> = ["png", "jpg", "jpeg"].iter().map(|t| NSString::from_str(t)).collect();
+    #[allow(deprecated)]
+    panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&types)));
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+    if panel.runModal() != NSModalResponseOK {
+        return None;
+    }
+    panel.URL().and_then(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string()))
+}
+
+/// The shared colour panel, run modally until the user closes it; the colour it shows then is
+/// the answer (an `NSColorWell` applies the panel's colour as it changes; the editor applies it
+/// once, when the panel closes).
+pub fn pick_color(rgba: [f64; 4]) -> Option<[f64; 4]> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSColor, NSColorPanel, NSColorSpace, NSWindowWillCloseNotification};
+    use objc2_foundation::NSNotificationCenter;
+    let mtm = MainThreadMarker::new()?;
+    let panel = NSColorPanel::sharedColorPanel(mtm);
+    panel.setShowsAlpha(false);
+    panel.setColor(&NSColor::colorWithSRGBRed_green_blue_alpha(rgba[0], rgba[1], rgba[2], rgba[3]));
+    let app = NSApplication::sharedApplication(mtm);
+    let center = NSNotificationCenter::defaultCenter();
+    let stop = block2::RcBlock::new(move |_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+        if let Some(mtm) = MainThreadMarker::new() {
+            NSApplication::sharedApplication(mtm).stopModal();
+        }
+    });
+    // SAFETY: the observer block only stops the modal session on the main thread; it is removed
+    // before this function returns.
+    let observer =
+        unsafe { center.addObserverForName_object_queue_usingBlock(Some(NSWindowWillCloseNotification), Some(&panel), None, &stop) };
+    #[allow(deprecated)]
+    app.activateIgnoringOtherApps(true);
+    app.runModalForWindow(&panel);
+    // SAFETY: `observer` is the token `addObserverForName` returned above.
+    unsafe { center.removeObserver(observer.as_ref()) };
+    let color = panel.color().colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())?;
+    Some([color.redComponent(), color.greenComponent(), color.blueComponent(), color.alphaComponent()])
+}
+
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     use objc2::AllocAnyThread;
     use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSLocale, NSString, NSTimeZone};

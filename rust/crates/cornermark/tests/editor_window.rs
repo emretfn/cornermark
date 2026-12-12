@@ -60,6 +60,7 @@ fn world() -> World {
         outputs: Arc::new(Clipboard(fakes.clone())),
         notify: Arc::new(move |hud| f1.huds.lock().unwrap().push(hud)),
         save_panel: Arc::new(move |_| f2.save_to.lock().unwrap().clone()),
+        ..Services::inert()
     };
     let app = window::app(picture(), 2.0, services);
     let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));
@@ -182,8 +183,8 @@ fn select_then_delete_removes_the_arrow() {
     w.find("editor.selection");
     w.key(Key::Backspace, Mods::default());
     assert_eq!(w.arrows(), 0);
-    w.key(Key::Text("x".into()), Mods::default());
-    assert_eq!(w.rt.state.model.tool(), Tool::Select, "tools E1 does not offer yet do not answer");
+    w.key(Key::Text("q".into()), Mods::default());
+    assert_eq!(w.rt.state.model.tool(), Tool::Select, "a key no tool has does not answer");
 }
 
 #[test]
