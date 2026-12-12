@@ -52,10 +52,12 @@ jobs:
       - name: Test (headless snapshots on Metal)
         run: cargo test --workspace --locked --no-fail-fast
       - name: Build for Intel
+        if: ${{ !cancelled() }}
         run: cargo build --locked -p cornermark --target x86_64-apple-darwin
       # No dev certificate on the runner: bundle signs ad-hoc and the check skips the
       # certificate part of the requirement (it runs on the maintainer's Mac).
       - name: Bundle Cornermark Dev.app and check its identity
+        if: ${{ !cancelled() }}
         run: |
           scripts/bundle.sh --ad-hoc
           scripts/check-bundle.sh "target/bundle/Cornermark Dev.app"
@@ -63,6 +65,7 @@ jobs:
       # with the public key (repository variable). This proves the two belong together, once the
       # maintainer has set them (port notes, "Maintainer setup"); until then it says so and passes.
       - name: Updater key (secret) matches the app's public key
+        if: ${{ !cancelled() }}
         env:
           CORNERMARK_UPDATER_KEY: ${{ secrets.CORNERMARK_UPDATER_KEY }}
           CORNERMARK_UPDATER_KEY_PASSWORD: ${{ secrets.CORNERMARK_UPDATER_KEY_PASSWORD }}
@@ -122,10 +125,12 @@ jobs:
       - name: Test (D3D12 WARP)
         run: cargo test --workspace --locked --no-fail-fast
       - name: Build (release)
+        if: ${{ !cancelled() }}
         run: cargo build --release --locked -p cornermark
       # W1: the NSIS installers (dev and release, side by side), their registrations, links through
       # cornermark-dev:// and cornermark://, Open With, then a clean uninstall.
       - name: Installers (build, install, links, uninstall)
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $dev = scripts/windows-installer.ps1 | Select-Object -Last 1
