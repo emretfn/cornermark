@@ -3,7 +3,7 @@
 //!
 //! Two ways in: Capture Text (the OCR shortcut, menu tile or `cornermark://ocr`) runs an area
 //! capture whose picture goes here instead of being copied, saved or shown on a card; a Quick
-//! Access card's Copy Text button sends the card's picture here ([`TextSeams`]).
+//! Access card's Copy Text button sends the card's picture here ([`TextSeam`]).
 //!
 //! The recognizer sits behind [`Recognizer`]. [`SystemRecognizer`] is Vision on macOS, through
 //! `cornermark_platform::text`; on Windows that answers `Unsupported` until W5 adds Windows' OCR
@@ -169,22 +169,13 @@ impl TextRecognition {
     }
 }
 
-/// The Quick Access card's Copy Text button: recognizes the card's picture, and the card stays.
-/// The card's other seams stay as `inner` answers them.
-pub struct TextSeams {
-    pub text: TextRecognition,
-    pub inner: Arc<dyn Seams>,
-}
+/// The Quick Access card's Copy Text button (`quick_access::CardSeams::recognize_text`):
+/// recognizes the card's picture; the card stays.
+pub struct TextSeam(pub TextRecognition);
 
-impl Seams for TextSeams {
-    fn annotate(&self, card: &Card) -> Outcome {
-        self.inner.annotate(card)
-    }
-    fn pin(&self, card: &Card) -> Outcome {
-        self.inner.pin(card)
-    }
+impl Seams for TextSeam {
     fn recognize_text(&self, card: &Card) -> Outcome {
-        self.text.run(&card.image)
+        self.0.run(&card.image)
     }
 }
 

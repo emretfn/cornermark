@@ -75,6 +75,27 @@ pub struct NotYet;
 
 impl Seams for NotYet {}
 
+/// The app's card seams in one place, each from its own ticket (Annotate E1, Pin C7, Copy Text
+/// C6). One left `None` reports not available yet.
+#[derive(Clone, Default)]
+pub struct CardSeams {
+    pub annotate: Option<Arc<dyn Seams>>,
+    pub pin: Option<Arc<dyn Seams>>,
+    pub recognize_text: Option<Arc<dyn Seams>>,
+}
+
+impl Seams for CardSeams {
+    fn annotate(&self, card: &Card) -> Outcome {
+        self.annotate.as_ref().map_or(NotYet.annotate(card), |s| s.annotate(card))
+    }
+    fn pin(&self, card: &Card) -> Outcome {
+        self.pin.as_ref().map_or(NotYet.pin(card), |s| s.pin(card))
+    }
+    fn recognize_text(&self, card: &Card) -> Outcome {
+        self.recognize_text.as_ref().map_or(NotYet.recognize_text(card), |s| s.recognize_text(card))
+    }
+}
+
 /// What the cards reach outside the app. [`Services::live`] is the real system.
 #[derive(Clone)]
 pub struct Services {

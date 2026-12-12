@@ -162,7 +162,11 @@ pub fn run() {
     let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let text = text_recognition::TextRecognition::new(text_recognition::Services::live(), capturer.huds());
-    card_services.seams = std::sync::Arc::new(text_recognition::TextSeams { text: text.clone(), inner: card_services.seams.clone() });
+    // Every card seam in one struct: add Pin (C7) and Annotate (E1) beside Copy Text.
+    card_services.seams = std::sync::Arc::new(quick_access::CardSeams {
+        recognize_text: Some(std::sync::Arc::new(text_recognition::TextSeam(text.clone()))),
+        ..quick_access::CardSeams::default()
+    });
     let cards = quick_access::install(&mut app, store_for_capture, &capturer, card_services);
     text_recognition::install(&mut app, &capturer, &cards, text);
     let handle = app.handle();
