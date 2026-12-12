@@ -7,6 +7,8 @@
 //! - [`open_microphone`], [`microphones`], [`request_microphone_access`]: the live microphone.
 //! - [`open_system_audio`]: what the computer plays, where it is not part of the screen stream
 //!   (Windows WASAPI loopback; on macOS the `SCStream` delivers it, see [`crate::stream`]).
+//! - [`Output`]: sound played on the default output device (CoreAudio's default output unit;
+//!   WASAPI shared-mode render), for the video editor's preview.
 //!
 //! Nothing here asks for a permission except [`request_microphone_access`], which only the live
 //! app calls when someone turns the microphone on. [`open_microphone`] reads the answer first and
@@ -172,4 +174,18 @@ pub fn request_microphone_access(done: Box<dyn FnOnce(bool) + Send>) {
 /// The host clock now, in nanoseconds (the clock of [`PcmPacket::time_ns`] and the stream's pictures).
 pub fn host_clock_ns() -> i64 {
     super::os::audio::host_clock_ns()
+}
+
+/// Fills interleaved stereo frames on the output device's thread, silence where it has none.
+pub type RenderSound = Box<dyn FnMut(&mut [f32]) + Send>;
+
+/// Sound playing on the system's default output device, pulled from a [`RenderSound`] as the
+/// device needs it. Playing needs no permission. Dropping it stops it.
+pub struct Output(#[allow(dead_code)] super::os::audio::Output);
+
+impl Output {
+    /// Starts the default output device at `rate` frames a second, stereo, 32-bit float.
+    pub fn open(rate: u32, render: RenderSound) -> Result<Output, MediaError> {
+        super::os::audio::Output::open(rate, render).map(Output)
+    }
 }

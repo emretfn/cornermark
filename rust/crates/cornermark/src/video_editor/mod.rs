@@ -15,6 +15,7 @@
 //! scrubber, V3 zooms and motion blur, V4 the pointer, clicks, camera, keystrokes and Export
 //! Frame, V5/V6 Track levels and Voice cleanup (sections beside Background in the settings column).
 
+pub mod audio;
 pub mod panel;
 pub mod window;
 
@@ -60,6 +61,8 @@ pub struct Services {
     pub save_folder: Arc<dyn Fn() -> PathBuf + Send + Sync>,
     /// Lists a project made from a video file in History (Swift `listProject`).
     pub listed_project: ListedProject,
+    /// Where the preview's sound plays: the system's output, or nothing (tests hand a fake sink).
+    pub sound_output: cornermark_video::sound::OpenOutput,
 }
 
 impl Services {
@@ -74,6 +77,7 @@ impl Services {
             gpu: shared_gpu(),
             save_folder: Arc::new(std::env::temp_dir),
             listed_project: Arc::new(|_, _| {}),
+            sound_output: cornermark_video::sound::no_output(),
         }
     }
 }
@@ -367,5 +371,6 @@ pub fn live_services(
                 list_project(h, folder, project, cornermark_core::document::CaptureKind::Imported);
             }
         }),
+        sound_output: cornermark_video::sound::system_output(),
     }
 }

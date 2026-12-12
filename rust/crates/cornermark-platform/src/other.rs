@@ -256,6 +256,14 @@ pub mod audio {
         }
     }
 
+    pub enum Output {}
+
+    impl Output {
+        pub fn open(_rate: u32, _render: crate::audio::RenderSound) -> Result<Output, MediaError> {
+            Err(MediaError::Unsupported)
+        }
+    }
+
     pub enum Capture {}
 
     impl Capture {

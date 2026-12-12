@@ -58,7 +58,7 @@ impl BarLook {
             Phase::Starting | Phase::CountingDown(_) => look("xmark.circle", false, true, true, true, false, false, false),
             Phase::Recording => look("stop.circle", true, false, false, true, false, true, true),
             Phase::Paused => look("stop.circle", false, true, false, true, true, true, true),
-            Phase::Idle | Phase::Stopping => look("stop.circle", false, true, false, false, false, false, false),
+            Phase::Idle | Phase::Stopping | Phase::CleaningVoice => look("stop.circle", false, true, false, false, false, false, false),
         }
     }
 
