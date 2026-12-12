@@ -49,6 +49,11 @@ pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+pub fn save_video_project_file(name: &str) -> Option<std::path::PathBuf> {
+    let _ = name;
+    None
+}
+
 pub fn decode_image(bytes: &[u8]) -> Option<super::DecodedImage> {
     let _ = bytes;
     None

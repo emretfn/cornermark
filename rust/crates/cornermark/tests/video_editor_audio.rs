@@ -252,3 +252,29 @@ fn a_recording_without_sound_says_how_to_record_it() {
     assert!(!rt.elements().iter().any(|e| e.key.as_deref() == Some("video.audio.voiceCleanup")));
     assert_eq!(audio::track_title(AudioTrack::SystemAudio), "System audio");
 }
+
+#[test]
+fn the_preview_sound_follows_the_volume_and_mute() {
+    let Some(mut w) = world(false, false) else { return };
+    w.rt.state.seek(0.05);
+    w.rt.state.toggle_playback();
+    w.frame();
+    let full = rms(&w.pull(4_800));
+    assert!(full > 0.01, "the microphone plays: {full}");
+    // Half the volume: half the amplitude, at the same stretch of sound.
+    w.rt.state.seek(0.05);
+    w.rt.state.set_volume(0.5);
+    w.frame();
+    let half = rms(&w.pull(4_800));
+    assert!((half - full * 0.5).abs() < full * 0.02, "{full} → {half}");
+    // Muted: silence, and unmuting gives the volume back.
+    w.click("video.mute");
+    assert!(w.rt.state.playback.muted);
+    assert!(w.pull(4_800).iter().all(|v| *v == 0.0), "muted");
+    w.click("video.unmute");
+    assert!(!w.rt.state.playback.muted);
+    w.rt.state.seek(0.05);
+    w.frame();
+    let back = rms(&w.pull(4_800));
+    assert!((back - half).abs() < full * 0.02, "unmuted at the volume it had: {back}");
+}

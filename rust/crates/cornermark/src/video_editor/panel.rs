@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use cornermark_core::document::Rgba;
 use cornermark_core::geometry::Rect;
 use cornermark_core::project::{VideoAspect, VideoBackground, VideoFill};
-use cornermark_core::video_export::VideoCanvas;
+use cornermark_core::video_export::{ExportPlan, ExportSettings, VideoCanvas};
 use cornermark_design::look::ButtonVariant;
 use cornermark_design::{Button, ComponentSize, Role, Select, SelectItem, Separator, Slider, Theme, radius, space, text as type_};
 use cornermark_l10n::{tr, tr_args};
@@ -190,6 +190,7 @@ pub fn panel(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El 
         .gap(space::S4)
         .child(text(tr("Frame")).font(type_::LABEL).color(t.c(Role::TextPrimary)))
         .child(aspect_row(s, cx, t))
+        .child(custom_aspect_row(s, t))
         .child(if note.is_empty() {
             el().key("video.background.note")
         } else {
@@ -286,7 +287,7 @@ fn none_tile(s: &VideoEditorWindow, t: Theme) -> El {
     b
 }
 
-/// The ratio presets (Swift `aspectRow`); a typed ratio shows as Custom.
+/// The ratio presets, then Custom (Swift `aspectRow`).
 fn aspect_row(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {
     let aspect = s.project.edits.background.aspect;
     let mut items: Vec<SelectItem> = VideoAspect::PRESETS
@@ -297,11 +298,8 @@ fn aspect_row(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El
             VideoAspect::Custom { .. } => SelectItem::new(tr("Custom")),
         })
         .collect();
-    let mut selected = VideoAspect::PRESETS.iter().position(|a| *a == aspect);
-    if selected.is_none() {
-        items.push(SelectItem::new(tr("Custom")));
-        selected = Some(items.len() - 1);
-    }
+    items.push(SelectItem::new(tr("Custom")));
+    let selected = VideoAspect::PRESETS.iter().position(|a| *a == aspect).or(Some(VideoAspect::PRESETS.len()));
     let state = s.menus.get("video.background.aspect").cloned().unwrap_or_default();
     let field = Select::new("video.background.aspect", tr("Ratio"), items, selected.unwrap_or(0))
         .width(INNER - LABEL_COLUMN)
@@ -312,9 +310,7 @@ fn aspect_row(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El
             t,
             |s: &mut VideoEditorWindow| s.menus.entry("video.background.aspect".to_owned()).or_default(),
             |s: &mut VideoEditorWindow, i, tx: &mut Tx| {
-                if let Some(&a) = VideoAspect::PRESETS.get(i) {
-                    s.edit(|e| e.background.aspect = a, None);
-                }
+                s.pick_aspect(i);
                 tx.instant();
             },
         )
@@ -324,6 +320,96 @@ fn aspect_row(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El
         .items_center()
         .child(label_column(t, &tr("Ratio")))
         .child(field.key("video.background.aspect"))
+}
+
+/// Width × height for a Custom ratio (Swift `customAspectRow`): only the shape counts, held to
+/// 1:4 … 4:1. Return or leaving a field takes the number.
+fn custom_aspect_row(s: &VideoEditorWindow, t: Theme) -> El {
+    if !matches!(s.project.edits.background.aspect, VideoAspect::Custom { .. }) {
+        return el().key("video.background.aspect.custom");
+    }
+    let tip = tr("Only the shape counts: Export sets the size. Shapes run from 1:4 to 4:1.");
+    let field = |side: usize, placeholder: String, key: &'static str, label: String| {
+        let input = rune::text_input(&s.ratio_edits[side], type_::READOUT)
+            .key(key)
+            .single_line()
+            .placeholder(placeholder, t.c(Role::TextSecondary))
+            .color(t.c(Role::TextPrimary))
+            .align(rune::Align::Center)
+            .w_full()
+            .label(label)
+            .help(tip.clone())
+            .on_edit(move |s: &mut VideoEditorWindow| &mut s.ratio_edits[side])
+            .on_submit(|s: &mut VideoEditorWindow, tx: &mut Tx| {
+                tx.instant();
+                s.custom_aspect_typed();
+            })
+            .on_focus_change(|s: &mut VideoEditorWindow, focused, tx: &mut Tx| {
+                if !focused {
+                    tx.instant();
+                    s.custom_aspect_typed();
+                }
+            });
+        row()
+            .grow(1.0)
+            .min_w(0.0)
+            .h(cornermark_design::size::CONTROL_SMALL)
+            .center_y()
+            .radius(radius::SM)
+            .continuous_corners()
+            .fill(t.c(Role::BgControl))
+            .child(input)
+    };
+    let fields = row()
+        .w(INNER - LABEL_COLUMN)
+        .items_center()
+        .child(field(0, tr("W"), "video.background.aspect.width", tr("Ratio width")))
+        .child(text("\u{00D7}").font(type_::CAPTION).color(t.c(Role::TextSecondary)).w(space::S16).align(rune::Align::Center).a11y_hidden())
+        .child(field(1, tr("H"), "video.background.aspect.height", tr("Ratio height")));
+    row().key("video.background.aspect.custom").h(cornermark_design::size::CONTROL).items_center().child(label_column(t, "")).child(fields)
+}
+
+impl VideoEditorWindow {
+    /// The Ratio menu's item `index`: a preset, or past them Custom (Swift `aspectPicked`).
+    pub fn pick_aspect(&mut self, index: usize) {
+        if let Some(&a) = VideoAspect::PRESETS.get(index) {
+            self.edit(|e| e.background.aspect = a, None);
+        } else if !matches!(self.project.edits.background.aspect, VideoAspect::Custom { .. }) {
+            // Custom starts from the video's size now, so picking it changes nothing until a
+            // number is typed.
+            let size = ExportPlan::new(&self.project, ExportSettings::default(), None);
+            self.edit(|e| e.background.aspect = VideoAspect::custom(size.width, size.height), None);
+        }
+    }
+
+    /// The ratio fields show the Custom ratio the video uses, unless one is being typed in.
+    pub(super) fn sync_ratio_fields(&mut self) {
+        let VideoAspect::Custom { width, height } = self.project.edits.background.aspect else { return };
+        for (edit, side) in self.ratio_edits.iter_mut().zip([width, height]) {
+            let shown = readout_number(side);
+            if !edit.focused && edit.text != shown {
+                *edit = rune::TextEdit::new(shown);
+            }
+        }
+    }
+
+    /// A ratio side was typed (Swift `customAspectTyped`). A number held to the limits, or one
+    /// that did not parse, shows what the video uses.
+    pub fn custom_aspect_typed(&mut self) {
+        let VideoAspect::Custom { width, height } = self.project.edits.background.aspect else { return };
+        let side = |edit: &rune::TextEdit, old: i64| {
+            crate::capture::toolbar::parse(&edit.text).filter(|v| v.fract() == 0.0 && v.abs() < 1e9).map_or(old, |v| v as i64)
+        };
+        let typed = VideoAspect::custom(side(&self.ratio_edits[0], width), side(&self.ratio_edits[1], height));
+        self.edit(|e| e.background.aspect = typed, None);
+        if let VideoAspect::Custom { width, height } = self.project.edits.background.aspect {
+            for (edit, side) in self.ratio_edits.iter_mut().zip([width, height]) {
+                let focused = edit.focused;
+                *edit = rune::TextEdit::new(readout_number(side));
+                edit.focused = focused;
+            }
+        }
+    }
 }
 
 fn label_column(t: Theme, label: &str) -> El {
