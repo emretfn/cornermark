@@ -94,7 +94,8 @@ fn aspect_fill_matches_swift() {
     for row in fixture()["aspectFill"].as_array().unwrap() {
         let (got, want) = (aspect_fill(size(&row["image"]), &rect(&row["rect"])), rect(&row["fill"]));
         // The fixture writes doubles with 17 digits, so the last bit may read back differently.
-        for (a, b) in [(got.min_x(), want.min_x()), (got.min_y(), want.min_y()), (got.width(), want.width()), (got.height(), want.height())] {
+        for (a, b) in [(got.min_x(), want.min_x()), (got.min_y(), want.min_y()), (got.width(), want.width()), (got.height(), want.height())]
+        {
             assert!((a - b).abs() < 1e-9, "{row}: {got:?}");
         }
     }
@@ -154,7 +155,10 @@ fn full_screen_grows_and_shrinks_over_the_transition() {
 
 #[test]
 fn spans_sort_and_drop_backwards_ones() {
-    let b = CameraBubble::default()
-        .with_spans(vec![CameraSpan { from: 2.0, to: 1.0 }, CameraSpan { from: 3.0, to: 4.0 }, CameraSpan { from: 0.0, to: 1.0 }]);
+    let b = CameraBubble::default().with_spans(vec![
+        CameraSpan { from: 2.0, to: 1.0 },
+        CameraSpan { from: 3.0, to: 4.0 },
+        CameraSpan { from: 0.0, to: 1.0 },
+    ]);
     assert_eq!(b.full_screen, [CameraSpan { from: 0.0, to: 1.0 }, CameraSpan { from: 3.0, to: 4.0 }]);
 }

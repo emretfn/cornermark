@@ -66,6 +66,10 @@ pub struct Frame<'a> {
 /// whose pixels cover the whole area (Swift `CameraCompositor.picture` + `CameraBubblePainter.draw`).
 /// Only the pixels around the bubble are touched.
 pub fn paint_camera(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, area: Size) {
+    paint(frame, camera, placed, area, true);
+}
+
+fn paint(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &CameraFrame, area: Size, shadow: bool) {
     let rect = placed.rect;
     if rect.width() < 1.0 || rect.height() < 1.0 || area.width <= 0.0 || area.height <= 0.0 || frame.width == 0 || frame.height == 0 {
         return;
@@ -75,7 +79,8 @@ pub fn paint_camera(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &Came
     // CoreGraphics' shadow counts in device pixels and ignores the context's scale and flip: a
     // positive height moves it up.
     let (shadow_dy, shadow_blur) = (-rect.height() * 0.02, rect.height() * 0.08);
-    let reach = if bubbleness > 0.0 { shadow_blur * 1.5 + shadow_dy.abs() + 2.0 } else { 2.0 };
+    let shadow = shadow && bubbleness > 0.0;
+    let reach = if shadow { shadow_blur * 1.5 + shadow_dy.abs() + 2.0 } else { 2.0 };
     let device = Rect::new(rect.min_x() * sx, rect.min_y() * sy, rect.width() * sx, rect.height() * sy).inflated(reach);
     let bounds = Rect::new(0.0, 0.0, f64::from(frame.width), f64::from(frame.height));
     let region = device.integral_clamped(&bounds);
@@ -91,7 +96,7 @@ pub fn paint_camera(frame: &mut Frame<'_>, camera: &CameraPicture, placed: &Came
     let Some(path) = rounded_rect_path(&rect, radius) else { return };
     {
         let mut t = Target { pix: &mut pix, transform, clip: None };
-        if bubbleness > 0.0 {
+        if shadow {
             shadowed(&mut t, 0.0, shadow_dy, shadow_blur, SHADOW_ALPHA * bubbleness, |layer| {
                 layer.fill(&path, Color::BLACK, FillRule::Winding);
             });
@@ -132,4 +137,18 @@ fn copy_rows(frame: &mut Frame<'_>, pix: &mut Pixmap, x: usize, y: usize, into_p
         let ours = &mut data[r * row..(r + 1) * row];
         if into_pix { ours.copy_from_slice(dst) } else { dst.copy_from_slice(ours) }
     }
+}
+
+/// The camera as the bubble on screen shows it (Swift `CameraBubbleView`): `camera` filling a
+/// `width` × `height` picture in the bubble's shape (`corner_radius` in its pixels), mirrored when
+/// asked, with the bubble's edge, transparent outside the shape. Straight alpha. The window's
+/// shadow is the system's, so none is painted.
+pub fn bubble_picture(camera: &CameraPicture, width: u32, height: u32, corner_radius: f64, is_mirrored: bool) -> crate::Image {
+    let (w, h) = (width.max(1), height.max(1));
+    let mut data = vec![0u8; w as usize * h as usize * 4];
+    let size = Size::new(f64::from(w), f64::from(h));
+    let placed = CameraFrame { rect: Rect::new(0.0, 0.0, size.width, size.height), corner_radius, is_mirrored, fill: 0.0 };
+    paint(&mut Frame { data: &mut data, width: w, height: h, stride: w as usize * 4 }, camera, &placed, size, false);
+    crate::image::demultiply_in_place(&mut data);
+    crate::Image::new(w, h, data)
 }

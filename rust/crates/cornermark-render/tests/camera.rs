@@ -69,8 +69,13 @@ fn every_swift_camera_frame_matches_within_the_shapes_tolerance() {
     for row in rows.as_array().unwrap() {
         let name = row["name"].as_str().unwrap();
         let area = Size::new(row["area"]["width"].as_f64().unwrap(), row["area"]["height"].as_f64().unwrap());
-        let actual =
-            draw(&png(row["screen"].as_str().unwrap()), &png(row["camera"].as_str().unwrap()), &bubble(&row["bubble"]), area, row["t"].as_f64().unwrap());
+        let actual = draw(
+            &png(row["screen"].as_str().unwrap()),
+            &png(row["camera"].as_str().unwrap()),
+            &bubble(&row["bubble"]),
+            area,
+            row["t"].as_f64().unwrap(),
+        );
         if let Some(out) = &out {
             std::fs::create_dir_all(out).unwrap();
             std::fs::write(out.join(format!("camera-{name}.png")), actual.encode_png(None)).unwrap();
@@ -91,7 +96,8 @@ fn every_swift_camera_frame_matches_within_the_shapes_tolerance() {
 #[test]
 fn the_painter_mirrors_and_clips_to_the_shape() {
     // CameraBubbleTests.testThePainterMirrorsAndClipsToTheShape: red on the left half, blue on the right.
-    let camera = Image::new(40, 20, (0..20 * 40).flat_map(|i| if i % 40 < 20 { [255, 0, 0, 255] } else { [0, 0, 255, 255] }).collect::<Vec<u8>>());
+    let camera =
+        Image::new(40, 20, (0..20 * 40).flat_map(|i| if i % 40 < 20 { [255, 0, 0, 255] } else { [0, 0, 255, 255] }).collect::<Vec<u8>>());
     let picture = CameraPicture::new(40, 20, 160, camera.rgba());
     let render = |mirrored: bool| {
         let mut px = vec![0u8; 100 * 100 * 4];
@@ -109,4 +115,22 @@ fn the_painter_mirrors_and_clips_to_the_shape() {
     assert!(plain.0[0] > 200 && plain.1[2] > 200);
     assert!(mirrored.0[2] > 200 && mirrored.1[0] > 200);
     assert!(u32::from(plain.2[0]) + u32::from(plain.2[2]) < 60, "outside the circle stays undrawn");
+}
+
+#[test]
+fn the_bubble_on_screen_is_the_camera_in_its_shape() {
+    let camera = png("frames/inputs/camera.png");
+    let picture = CameraPicture::new(camera.width(), camera.height(), camera.width() as usize * 4, camera.rgba());
+    let plain = cornermark_render::camera::bubble_picture(&picture, 120, 90, 10.0, false);
+    assert_eq!((plain.width(), plain.height()), (120, 90));
+    assert_eq!(plain.pixel(0, 0)[3], 0, "outside the shape stays see-through");
+    assert_eq!(plain.pixel(60, 45)[3], 255);
+    // camera.png is green with a black block in its top-left corner (22 × 7 here, as the 4:3
+    // picture fills the 4:3 bubble).
+    let dark = |p: [u8; 4]| p[3] == 255 && p[0] < 40 && p[1] < 40;
+    assert!(dark(plain.pixel(14, 4)), "{:?}", plain.pixel(14, 4));
+    assert!(!dark(plain.pixel(105, 4)));
+    let mirrored = cornermark_render::camera::bubble_picture(&picture, 120, 90, 10.0, true);
+    assert!(!dark(mirrored.pixel(14, 4)));
+    assert!(dark(mirrored.pixel(105, 4)), "{:?}", mirrored.pixel(105, 4));
 }

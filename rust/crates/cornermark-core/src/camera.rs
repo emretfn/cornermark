@@ -141,7 +141,8 @@ pub mod layout {
         let rest = bubble_rect(bubble, area);
         let k = full_screen_amount(&bubble.full_screen, t);
         let mix = |a: f64, b: f64| a + (b - a) * k;
-        let rect = Rect::new(mix(rest.min_x(), 0.0), mix(rest.min_y(), 0.0), mix(rest.width(), area.width), mix(rest.height(), area.height));
+        let rect =
+            Rect::new(mix(rest.min_x(), 0.0), mix(rest.min_y(), 0.0), mix(rest.width(), area.width), mix(rest.height(), area.height));
         Some(CameraFrame { rect, corner_radius: mix(corner_radius(bubble.shape, &rest), 0.0), is_mirrored: bubble.is_mirrored, fill: k })
     }
 }

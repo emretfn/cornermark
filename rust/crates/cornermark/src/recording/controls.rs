@@ -438,6 +438,17 @@ fn placement_for(area: &Rect) -> (DisplayTarget, Rect, Rect) {
     }
 }
 
+/// Where an overlay for `area` goes (the camera bubble's too): the display and its frame.
+pub(super) fn display_for(area: &Rect) -> (DisplayTarget, Rect) {
+    let (display, frame, _) = placement_for(area);
+    (display, frame)
+}
+
+/// A global rect (y up) in `display`'s points from its top-left.
+pub(super) fn local_rect(rect: &Rect, display: &Rect) -> [f32; 4] {
+    local(rect, display)
+}
+
 /// A global rect (y up) in `display`'s points from its top-left.
 fn local(rect: &Rect, display: &Rect) -> [f32; 4] {
     [(rect.min_x() - display.min_x()) as f32, (display.max_y() - rect.max_y()) as f32, rect.width() as f32, rect.height() as f32]
