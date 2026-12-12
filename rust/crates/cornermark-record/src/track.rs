@@ -142,16 +142,7 @@ impl Resampler {
                 (cutoff * sinc * w) as f32
             })
             .collect();
-        Some(Resampler {
-            step: from / to,
-            cutoff,
-            half,
-            table,
-            history: vec![Vec::new(); channels],
-            base: 0,
-            received: 0,
-            made: 0,
-        })
+        Some(Resampler { step: from / to, cutoff, half, table, history: vec![Vec::new(); channels], base: 0, received: 0, made: 0 })
     }
 
     fn kernel(&self, d: f64) -> f32 {
@@ -360,11 +351,8 @@ impl AudioTrackWriter {
             let start = chunk.time - origin;
             let (pieces, used) = place(start, chunk.frames(), chunk.rate, &map.pauses, until);
             // While paused, everything after the settled end lies inside the pause and is never written.
-            let pieces: Vec<Piece> = if map.paused {
-                pieces.into_iter().filter_map(|p| trimmed(p, map.settled - start, chunk.rate)).collect()
-            } else {
-                pieces
-            };
+            let pieces: Vec<Piece> =
+                if map.paused { pieces.into_iter().filter_map(|p| trimmed(p, map.settled - start, chunk.rate)).collect() } else { pieces };
             for piece in &pieces {
                 self.write(s, &chunk, piece, end);
             }

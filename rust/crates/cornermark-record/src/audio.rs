@@ -197,20 +197,20 @@ pub struct Clicks {
 impl Clicks {
     pub const LENGTH: f64 = 0.004;
 
-    fn into_period(&self, clock: f64) -> f64 {
+    fn phase_at(&self, clock: f64) -> f64 {
         let since = (clock - self.epoch) % self.period;
         if since < 0.0 { since + self.period } else { since }
     }
 
     /// True for the frame at `clock` when a click happened since the frame before it.
     pub fn is_first_frame(&self, clock: f64, fps: u32) -> bool {
-        let into = self.into_period(clock);
+        let into = self.phase_at(clock);
         into < 1.0 / f64::from(fps) - 1e-6 || self.period - into < 1e-6
     }
 
     /// The burst's sample at `clock`, or `None` outside a burst.
     pub fn value(&self, clock: f64) -> Option<f32> {
-        let into = self.into_period(clock);
+        let into = self.phase_at(clock);
         (into < Self::LENGTH).then(|| (0.9 * (2.0 * std::f64::consts::PI * 2000.0 * into + std::f64::consts::FRAC_PI_2).sin()) as f32)
     }
 }

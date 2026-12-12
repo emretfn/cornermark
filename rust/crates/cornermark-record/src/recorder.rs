@@ -11,9 +11,9 @@ use cornermark_core::geometry::Rect;
 use crate::RecordingError;
 use crate::audio::{AudioChunk, AudioSource, AudioUnavailable};
 use crate::encoder::Encoders;
-use crate::track::{AudioTrackReport, AudioTrackWriter, TrackKind};
 use crate::options::FrameFormat;
 use crate::source::{FailureSink, FrameSink, FrameSource, VideoFrame};
+use crate::track::{AudioTrackReport, AudioTrackWriter, TrackKind};
 use crate::writer::{RecordingWriter, WriterReport};
 
 /// A finished recording (Swift `RecordingReport`).
@@ -32,6 +32,9 @@ impl RecordingReport {
     }
 }
 
+/// Hears every chunk of a sound as it arrives, on the source's thread.
+pub type OnChunk = Arc<dyn Fn(&AudioChunk) + Send + Sync>;
+
 /// A sound recorded beside the video into its own file (Swift `AudioRecording`).
 pub struct AudioRecording {
     pub source: Box<dyn AudioSource>,
@@ -39,7 +42,7 @@ pub struct AudioRecording {
     /// Mixes every channel into one.
     pub mono: bool,
     /// Every chunk as it arrives, on the source's thread (the level meter, the log).
-    pub on_chunk: Option<Arc<dyn Fn(&AudioChunk) + Send + Sync>>,
+    pub on_chunk: Option<OnChunk>,
 }
 
 impl AudioRecording {
@@ -52,7 +55,7 @@ impl AudioRecording {
         self
     }
 
-    pub fn on_chunk(mut self, f: Arc<dyn Fn(&AudioChunk) + Send + Sync>) -> AudioRecording {
+    pub fn on_chunk(mut self, f: OnChunk) -> AudioRecording {
         self.on_chunk = Some(f);
         self
     }

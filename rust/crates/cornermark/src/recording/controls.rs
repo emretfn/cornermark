@@ -149,8 +149,11 @@ impl Bar {
         if let Some(m) = status.microphone
             && m.is_silent != was_silent
         {
-            let words =
-                if m.is_silent { tr("No sound from the microphone. Check that it is not muted.") } else { tr("The microphone has sound again.") };
+            let words = if m.is_silent {
+                tr("No sound from the microphone. Check that it is not muted.")
+            } else {
+                tr("The microphone has sound again.")
+            };
             tx.announce(words, rune::LiveRegion::Polite);
             eprintln!(
                 "cornermark: recording microphone {} seconds={:.3} quietFor={:.1}",
@@ -338,7 +341,8 @@ impl Controls {
                     let spec = OverlaySpec::new("recording-controls", (BAR_WIDTH, BAR_HEIGHT), bar_view)
                         .options(options(DisplayTarget::Primary, OverlayInput::Regions))
                         .srgb_blend(true);
-                    let status = Status { phase: Phase::Idle, seconds: 0.0, area: None, dims: false, hears_microphone: false, microphone: None };
+                    let status =
+                        Status { phase: Phase::Idle, seconds: 0.0, area: None, dims: false, hears_microphone: false, microphone: None };
                     (spec, Bar { status, meter: LevelMeter::default(), stop })
                 })
             })

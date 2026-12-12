@@ -96,15 +96,7 @@ pub struct ScreenFrameSource {
 
 impl ScreenFrameSource {
     pub fn new(target: RecordingTarget, options: RecordingOptions) -> ScreenFrameSource {
-        ScreenFrameSource {
-            target,
-            options,
-            prepared: None,
-            point_area: Rect::ZERO,
-            link: Arc::default(),
-            refresh: None,
-            audio: None,
-        }
+        ScreenFrameSource { target, options, prepared: None, point_area: Rect::ZERO, link: Arc::default(), refresh: None, audio: None }
     }
 }
 
@@ -169,7 +161,9 @@ impl FrameSource for ScreenFrameSource {
             }
         });
         let started = match self.audio.clone() {
-            Some(audio) => Stream::start_with_audio(p.target, p.config, &filter, on_frame, Box::new(move |packet| audio.receive(packet)), on_stop),
+            Some(audio) => {
+                Stream::start_with_audio(p.target, p.config, &filter, on_frame, Box::new(move |packet| audio.receive(packet)), on_stop)
+            }
             None => Stream::start(p.target, p.config, &filter, on_frame, on_stop),
         };
         let stream = match started {

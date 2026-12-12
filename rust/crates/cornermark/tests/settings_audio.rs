@@ -114,10 +114,12 @@ fn the_microphone_list_offers_the_system_default_then_every_microphone() {
     w.show(Pane::Audio);
     w.click("audio.device");
     w.frames(30);
-    let items: Vec<String> =
-        w.rt.elements().into_iter().filter(|e| e.role == "menuitemradio").filter_map(|e| e.label.or(e.text)).collect();
+    let items: Vec<String> = w.rt.elements().into_iter().filter(|e| e.role == "menuitemradio").filter_map(|e| e.label.or(e.text)).collect();
     assert_eq!(items, ["System default", "Test Microphone", "Test Interface, input 1 of 2"]);
-    let item = w.rt.elements().into_iter().find(|e| e.role == "menuitemradio" && (e.label.as_deref() == Some("Test Interface, input 1 of 2") || e.text.as_deref() == Some("Test Interface, input 1 of 2")));
+    let item = w.rt.elements().into_iter().find(|e| {
+        e.role == "menuitemradio"
+            && (e.label.as_deref() == Some("Test Interface, input 1 of 2") || e.text.as_deref() == Some("Test Interface, input 1 of 2"))
+    });
     let [x, y, iw, ih] = item.expect("the interface is offered").rect;
     w.rt.pointer_down(x + iw / 2.0, y + ih / 2.0);
     w.rt.pointer_up(x + iw / 2.0, y + ih / 2.0);

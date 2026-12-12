@@ -22,6 +22,9 @@ pub type MakeMicrophone = Arc<dyn Fn(Option<String>) -> Option<Box<dyn AudioSour
 /// The system audio that goes with a frame source.
 pub type MakeSystemAudio = Arc<dyn Fn(&mut dyn FrameSource) -> Option<Box<dyn AudioSource>> + Send + Sync>;
 
+/// Shows the system's microphone prompt and hands the answer to the callback.
+pub type RequestMicrophone = Arc<dyn Fn(Box<dyn FnOnce(bool) + Send>) + Send + Sync>;
+
 /// Where a recording's sound comes from (Swift `AppEnvironment`'s microphone and system audio parts).
 #[derive(Clone)]
 pub struct AudioServices {
@@ -32,7 +35,7 @@ pub struct AudioServices {
     pub system_audio: MakeSystemAudio,
     /// Shows the system's microphone prompt and hands back the answer. Only a person turning the
     /// microphone on, with the explanation on screen, leads here.
-    pub request_microphone: Arc<dyn Fn(Box<dyn FnOnce(bool) + Send>) + Send + Sync>,
+    pub request_microphone: RequestMicrophone,
 }
 
 /// A debug build run by the verify skill (`CORNERMARK_ISOLATED_ROOT`).
@@ -48,7 +51,7 @@ impl AudioServices {
             microphones: Arc::new(LiveMicrophone::devices),
             microphone: Arc::new(|id| Some(Box::new(LiveMicrophone::new(id)) as Box<dyn AudioSource>)),
             system_audio: Arc::new(|source| source.system_audio()),
-            request_microphone: Arc::new(|done| cornermark_platform::audio::request_microphone_access(done)),
+            request_microphone: Arc::new(cornermark_platform::audio::request_microphone_access),
         }
     }
 
@@ -117,7 +120,11 @@ pub struct MicrophoneHearing(Arc<Mutex<Hearing>>);
 
 impl MicrophoneHearing {
     pub fn new(start: f64) -> MicrophoneHearing {
-        MicrophoneHearing(Arc::new(Mutex::new(Hearing { silence: MicrophoneSilence::new(start), level: AudioLevel::SILENCE, paused: false })))
+        MicrophoneHearing(Arc::new(Mutex::new(Hearing {
+            silence: MicrophoneSilence::new(start),
+            level: AudioLevel::SILENCE,
+            paused: false,
+        })))
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Hearing> {

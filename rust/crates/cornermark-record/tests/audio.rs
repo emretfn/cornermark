@@ -132,11 +132,18 @@ fn offline_recording_writes_both_tracks_in_sync_to_the_frame() {
     let (sys, mic) = (report.track(TrackKind::System).unwrap(), report.track(TrackKind::Microphone).unwrap());
     assert_eq!(report.audio.len(), 2, "the microphone and the system sound are their own tracks");
     assert_eq!((sys.channels, mic.channels), (2, 2));
-    assert!((sys.duration() - video_seconds).abs() < 0.001 && (mic.duration() - video_seconds).abs() < 0.001, "each track is as long as the video");
+    assert!(
+        (sys.duration() - video_seconds).abs() < 0.001 && (mic.duration() - video_seconds).abs() < 0.001,
+        "each track is as long as the video"
+    );
 
     let facts = read_audio(&system_file).unwrap();
     assert!(facts.is_aac, "the file is AAC");
-    assert!((facts.duration() - video_seconds).abs() < LENGTH_TOLERANCE, "decodes to the video's length: {} vs {video_seconds}", facts.duration());
+    assert!(
+        (facts.duration() - video_seconds).abs() < LENGTH_TOLERANCE,
+        "decodes to the video's length: {} vs {video_seconds}",
+        facts.duration()
+    );
     let flashes = flash_times(&video);
     let offsets = sync_offsets(&flashes, &click_onsets(&facts.channels[0], facts.rate));
     eprintln!("SYNC offline flashes={flashes:?} offsetsMs={offsets:?}");
@@ -199,16 +206,25 @@ fn live_clock_with_a_pause_keeps_the_sound_on_the_video_timeline() {
     let track = report.audio.first().expect("the system track is written");
     let facts = read_audio(&system_file).unwrap();
     assert_eq!(report.video.pauses.len(), 1);
-    assert!((track.duration() - video_seconds).abs() < 0.001, "after a pause the sound is as long as the video: {} vs {video_seconds}", track.duration());
+    assert!(
+        (track.duration() - video_seconds).abs() < 0.001,
+        "after a pause the sound is as long as the video: {} vs {video_seconds}",
+        track.duration()
+    );
     let onsets = click_onsets(&facts.channels[0], facts.rate);
     let expected: Vec<f64> = (0..20)
-        .filter_map(|n| RecordingPause::video_time(clicks.epoch + f64::from(n) * clicks.period - report.video.first_frame_time, &report.video.pauses))
+        .filter_map(|n| {
+            RecordingPause::video_time(clicks.epoch + f64::from(n) * clicks.period - report.video.first_frame_time, &report.video.pauses)
+        })
         .filter(|t| *t > 0.05 && *t < video_seconds - 0.05)
         .collect();
     let residuals: Vec<f64> = expected.iter().filter_map(|e| nearest(&onsets, *e).map(|o| (o - e) * 1000.0)).collect();
     eprintln!("SYNC live residualMs={residuals:?} pauses={:?}", report.video.pauses);
     let tolerance = if cfg!(windows) { 25.0 } else { 0.1 };
-    assert!(!residuals.is_empty() && residuals.iter().all(|r| r.abs() < tolerance), "every click lands where the clock puts it: {residuals:?}");
+    assert!(
+        !residuals.is_empty() && residuals.iter().all(|r| r.abs() < tolerance),
+        "every click lands where the clock puts it: {residuals:?}"
+    );
     let flashes = flash_times(&video);
     let offsets = sync_offsets(&flashes, &onsets);
     let pause_at = report.video.pauses[0].from;
@@ -258,7 +274,8 @@ fn a_microphone_at_any_input_format_keeps_its_level_and_timing() {
     let voice: Arc<dyn Fn(f64) -> f32 + Send + Sync> =
         Arc::new(move |t| clicks.value(t).unwrap_or(amplitude * (2.0 * std::f64::consts::PI * 180.0 * t).sin() as f32));
     let expected_rms = amplitude / 2f32.sqrt();
-    let cases: Vec<(&str, Vec<(f64, usize, f64)>, f64, f64)> = vec![
+    type Case = (&'static str, Vec<(f64, usize, f64)>, f64, f64);
+    let cases: Vec<Case> = vec![
         ("16 kHz mono", vec![(16_000.0, 1, 5.2)], 0.0, 0.0),
         ("24 kHz mono, a Bluetooth headset", vec![(24_000.0, 1, 5.2)], 0.0, 0.0),
         ("44.1 kHz mono", vec![(44_100.0, 1, 5.2)], 0.0, 0.0),
@@ -279,7 +296,10 @@ fn a_microphone_at_any_input_format_keeps_its_level_and_timing() {
         assert!((facts.duration() - video_seconds).abs() < LENGTH_TOLERANCE, "{name}: decodes to the video's length");
         let voiced: Vec<f32> = [1.0, 1.8, 3.0, 4.0].iter().map(|t| level(&facts, 0, *t, t + 0.3).rms).collect();
         eprintln!("FORMAT {name} rms={voiced:?} expected={expected_rms} filled={}", track.filled);
-        assert!(voiced.iter().all(|v| (v - expected_rms).abs() / expected_rms < 0.1), "{name}: the voice keeps its level within 10%: {voiced:?}");
+        assert!(
+            voiced.iter().all(|v| (v - expected_rms).abs() / expected_rms < 0.1),
+            "{name}: the voice keeps its level within 10%: {voiced:?}"
+        );
         let peaks: Vec<f32> = [1.0, 1.8, 3.0, 4.0].iter().map(|t| level(&facts, 0, *t, t + 0.3).peak).collect();
         assert!(peaks.iter().all(|p| *p < amplitude * 1.1), "{name}: no click where buffers join: {peaks:?}");
         let onsets = click_onsets(&facts.channels[0], facts.rate);

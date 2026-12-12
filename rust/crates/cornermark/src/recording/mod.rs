@@ -27,12 +27,12 @@ use std::time::Duration;
 
 use cornermark_core::geometry::Rect;
 use cornermark_l10n::{tr, tr_args};
+use cornermark_record::audio::clock_now;
 use cornermark_record::synthetic::{DISPLAY_FRAME, Pacing, SyntheticFrameSource};
 use cornermark_record::writer::RecordingWriter;
-use cornermark_record::audio::clock_now;
 use cornermark_record::{
-    AudioRecording, Encoders, FrameSource, TrackKind, PixelDensity, Recorder, RecordingError, RecordingOptions, RecordingTarget as SourceTarget, ScreenFrameSource,
-    SystemEncoders, exclusion::ContentExclusion,
+    AudioRecording, Encoders, FrameSource, PixelDensity, Recorder, RecordingError, RecordingOptions, RecordingTarget as SourceTarget,
+    ScreenFrameSource, SystemEncoders, TrackKind, exclusion::ContentExclusion,
 };
 
 use crate::dispatch::{Feature, Outcome};
@@ -605,7 +605,11 @@ impl Inner {
     /// Also logs a recording that asked for sound and got none.
     fn log_audio_finished(&self, report: &cornermark_record::RecordingReport, recorder: &Recorder) {
         let failures = recorder.audio_failures();
-        if report.audio.is_empty() && failures.is_empty() && !recorder.records(TrackKind::Microphone) && !recorder.records(TrackKind::System) {
+        if report.audio.is_empty()
+            && failures.is_empty()
+            && !recorder.records(TrackKind::Microphone)
+            && !recorder.records(TrackKind::System)
+        {
             return;
         }
         let tracks = if report.audio.is_empty() {

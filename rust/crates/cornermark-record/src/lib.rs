@@ -32,9 +32,9 @@ pub use audio::{AudioChunk, AudioSource, AudioUnavailable};
 pub use encoder::{AudioEncoder, Encoders, SystemEncoders, VideoEncoder};
 pub use options::{FrameFormat, PixelDensity, RecordingOptions};
 pub use recorder::{AudioRecording, Recorder, RecordingReport};
-pub use track::{AudioTrackReport, TrackKind};
 pub use screen::{RecordingTarget, ScreenFrameSource};
 pub use source::{FrameSource, Pixels, VideoFrame};
+pub use track::{AudioTrackReport, TrackKind};
 
 /// Why a recording did not start or finish (Swift `RecordingError`; `Display` = its description).
 #[derive(Clone, Debug, PartialEq, Eq)]

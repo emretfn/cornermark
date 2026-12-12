@@ -223,7 +223,8 @@ pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError
         let writer = mp4_writer(output)?;
         let pictures = writer.AddStream(&native).map_err(|e| failed("AddStream video", e))?;
         writer.SetInputMediaType(pictures, &native, None).map_err(|e| failed("SetInputMediaType video", e))?;
-        let sound = writer.AddStream(&aac_type(RATE, 2, 160_000).map_err(|e| failed("aac", e))?).map_err(|e| failed("AddStream audio", e))?;
+        let sound =
+            writer.AddStream(&aac_type(RATE, 2, 160_000).map_err(|e| failed("aac", e))?).map_err(|e| failed("AddStream audio", e))?;
         writer
             .SetInputMediaType(sound, &pcm_type(RATE, 2).map_err(|e| failed("pcm", e))?, None)
             .map_err(|e| failed("SetInputMediaType audio", e))?;
@@ -232,7 +233,9 @@ pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError
         let mut at = 0usize;
         loop {
             let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
-            reader.ReadSample(stream, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample)).map_err(|e| failed("ReadSample", e))?;
+            reader
+                .ReadSample(stream, 0, None, Some(&mut flags), Some(&mut time), Some(&mut sample))
+                .map_err(|e| failed("ReadSample", e))?;
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                 break;
             }
@@ -418,7 +421,9 @@ fn open(device: IMMDevice, loopback: bool, on_packet: OnPacket) -> Result<Captur
     let alive = running.clone();
     let thread = std::thread::spawn(move || {
         com();
-        let client = moved.0;
+        // The whole wrapper moves in, not just its field (closures capture fields apart).
+        let whole = moved;
+        let client = whole.0;
         // SAFETY: WASAPI calls on this thread; each buffer is read before it is released.
         unsafe {
             let Ok(capture) = client.GetService::<IAudioCaptureClient>() else { return };

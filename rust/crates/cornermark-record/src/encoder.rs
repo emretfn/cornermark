@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-pub use cornermark_platform::media::VideoSettings;
 use cornermark_platform::audio::{AacWriter, AudioSettings};
+pub use cornermark_platform::media::VideoSettings;
 use cornermark_platform::media::{Mp4Writer, Pixels};
 
 use crate::RecordingError;

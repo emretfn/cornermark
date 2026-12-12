@@ -24,15 +24,15 @@ use objc2_av_foundation::{
     AVMediaTypeVideo, AVURLAsset,
 };
 use objc2_core_audio_types::{
-    AudioBuffer, AudioBufferList, AudioStreamBasicDescription, kAudioFormatFlagIsFloat, kAudioFormatFlagIsNonInterleaved,
-    kAudioFormatFlagIsPacked, kAudioFormatFlagIsSignedInteger, kAudioFormatLinearPCM, kAudioFormatMPEG4AAC,
+    AudioBufferList, AudioStreamBasicDescription, kAudioFormatFlagIsFloat, kAudioFormatFlagIsNonInterleaved, kAudioFormatFlagIsPacked,
+    kAudioFormatFlagIsSignedInteger, kAudioFormatLinearPCM, kAudioFormatMPEG4AAC,
 };
 use objc2_core_foundation::CFRetained;
 use objc2_core_media::{
-    CMAudioFormatDescriptionCreate, CMAudioFormatDescriptionGetStreamBasicDescription, CMAudioSampleBufferCreateReadyWithPacketDescriptions,
-    CMBlockBuffer, CMBlockBufferCreateWithMemoryBlock, CMBlockBufferReplaceDataBytes, CMClock, CMClockGetHostTimeClock, CMClockGetTime,
-    CMFormatDescription, CMSampleBuffer, CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer, CMSyncConvertTime, CMTime,
-    kCMBlockBufferAssureMemoryNowFlag,
+    CMAudioFormatDescriptionCreate, CMAudioFormatDescriptionGetStreamBasicDescription,
+    CMAudioSampleBufferCreateReadyWithPacketDescriptions, CMBlockBuffer, CMBlockBufferCreateWithMemoryBlock, CMBlockBufferReplaceDataBytes,
+    CMClock, CMClockGetHostTimeClock, CMClockGetTime, CMFormatDescription, CMSampleBuffer,
+    CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer, CMSyncConvertTime, CMTime, kCMBlockBufferAssureMemoryNowFlag,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSError, NSNumber, NSString, NSURL};
 
@@ -126,7 +126,13 @@ fn float_format(rate: f64, channels: u32) -> Result<CFRetained<CMFormatDescripti
 }
 
 /// A sample buffer of interleaved floats at `pts` (in samples at `rate`).
-fn float_sample(format: &CMFormatDescription, samples: &[f32], channels: u32, pts: i64, rate: i32) -> Result<CFRetained<CMSampleBuffer>, MediaError> {
+fn float_sample(
+    format: &CMFormatDescription,
+    samples: &[f32],
+    channels: u32,
+    pts: i64,
+    rate: i32,
+) -> Result<CFRetained<CMSampleBuffer>, MediaError> {
     let bytes = std::mem::size_of_val(samples);
     let frames = samples.len() / channels.max(1) as usize;
     let mut block: *mut CMBlockBuffer = std::ptr::null_mut();
@@ -158,7 +164,8 @@ fn float_sample(format: &CMFormatDescription, samples: &[f32], channels: u32, pt
             std::ptr::null(),
             NonNull::from(&mut sample),
         );
-        let sample = NonNull::new(sample).filter(|_| status == 0).ok_or_else(|| MediaError::Failed(format!("No sound buffer ({status})")))?;
+        let sample =
+            NonNull::new(sample).filter(|_| status == 0).ok_or_else(|| MediaError::Failed(format!("No sound buffer ({status})")))?;
         Ok(CFRetained::from_raw(sample))
     }
 }
@@ -188,8 +195,10 @@ impl Writer {
                 writer.setMovieFragmentInterval(CMTime::new((seconds * 600.0).round() as i64, 600));
             }
             let media = AVMediaTypeAudio.ok_or(MediaError::Unsupported)?;
-            let input =
-                AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings(media, Some(&aac_settings(s.rate, s.channels, s.bit_rate)));
+            let input = AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings(
+                media,
+                Some(&aac_settings(s.rate, s.channels, s.bit_rate)),
+            );
             input.setExpectsMediaDataInRealTime(s.real_time);
             if !writer.canAddInput(&input) {
                 return Err(MediaError::Failed("the sound encoder rejected these settings".into()));
@@ -297,13 +306,14 @@ pub(crate) unsafe fn planar_samples(sample: &CMSampleBuffer) -> Option<(f64, Vec
         let list = storage.as_mut_ptr() as *mut AudioBufferList;
         let mut block: *mut CMBlockBuffer = std::ptr::null_mut();
         // kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment
-        let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(sample, std::ptr::null_mut(), list, needed, None, None, 1, &mut block);
+        let status =
+            CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(sample, std::ptr::null_mut(), list, needed, None, None, 1, &mut block);
         if status != 0 || block.is_null() {
             return None;
         }
         let _block = CFRetained::from_raw(NonNull::new_unchecked(block));
         let count = (*list).mNumberBuffers as usize;
-        let buffers = std::slice::from_raw_parts((*list).mBuffers.as_ptr() as *const AudioBuffer, count);
+        let buffers = std::slice::from_raw_parts((*list).mBuffers.as_ptr(), count);
         let read = |data: *const u8, index: usize| -> f32 {
             match (float, bits) {
                 (true, 32) => *(data as *const f32).add(index),
@@ -445,11 +455,11 @@ pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError
             .map_err(|e| MediaError::Failed(describe(Some(e), "Could not create the writer")))?;
         let formats = track.formatDescriptions();
         let hint = formats.firstObject().map(|f| Retained::cast_unchecked::<CMFormatDescription>(f));
-        let video_input =
-            AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings_sourceFormatHint(media, None, hint.as_deref());
+        let video_input = AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings_sourceFormatHint(media, None, hint.as_deref());
         video_input.setExpectsMediaDataInRealTime(false);
         let audio_media = AVMediaTypeAudio.ok_or(MediaError::Unsupported)?;
-        let audio_input = AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings(audio_media, Some(&aac_settings(RATE, 2, 160_000)));
+        let audio_input =
+            AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings(audio_media, Some(&aac_settings(RATE, 2, 160_000)));
         audio_input.setExpectsMediaDataInRealTime(false);
         if !writer.canAddInput(&video_input) || !writer.canAddInput(&audio_input) {
             return Err(MediaError::Failed("the tracks could not be added".into()));
