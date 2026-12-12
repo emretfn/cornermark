@@ -1,0 +1,133 @@
+[
+  {
+    "area": {
+      "height": 180.0,
+      "width": 320.0,
+      "x": 0.0,
+      "y": 540.0
+    },
+    "camera": null,
+    "clicks": [],
+    "clicksShown": {
+      "animates": true,
+      "color": "lemon",
+      "isVisible": false,
+      "size": "medium",
+      "style": "outline"
+    },
+    "duration": 2.9833333333333334,
+    "file": "new-recordings/plain.project.json",
+    "fps": 60,
+    "height": 360,
+    "keys": [],
+    "keystrokes": {
+      "isVisible": false,
+      "keys": "shortcuts",
+      "position": "bottomCenter",
+      "size": "medium",
+      "theme": "dark"
+    },
+    "microphone": false,
+    "name": "plain",
+    "pointer": [
+      {"t": 0.0, "x": 48.0, "y": 36.0},
+      {"t": 0.5, "x": 48.0, "y": 36.0},
+      {"t": 1.25, "x": 272.0, "y": 36.5}
+    ],
+    "showCursor": true,
+    "system": false,
+    "width": 640
+  },
+  {
+    "area": {
+      "height": 360.0,
+      "width": 640.0,
+      "x": 100.5,
+      "y": 200.0
+    },
+    "camera": {
+      "fullScreen": [
+        {"from": 1.0, "to": 2.5},
+        {"from": 3.25, "to": 4.966666666666667}
+      ],
+      "isMirrored": false,
+      "position": "topRight",
+      "shape": "rectangle",
+      "size": "large"
+    },
+    "clicks": [
+      {"t": 0.8, "x": 150.0, "y": 100.0}
+    ],
+    "clicksShown": {
+      "animates": false,
+      "color": "orange",
+      "isVisible": true,
+      "size": "large",
+      "style": "filled"
+    },
+    "duration": 4.966666666666667,
+    "file": "new-recordings/every-track.project.json",
+    "fps": 30,
+    "height": 720,
+    "keys": [
+      {"isCommand": true, "label": "⌘C", "t": 1.2},
+      {"isCommand": false, "label": "/", "t": 1.5}
+    ],
+    "keystrokes": {
+      "isVisible": true,
+      "keys": "all",
+      "position": "topCenter",
+      "size": "small",
+      "theme": "light"
+    },
+    "microphone": true,
+    "name": "every-track",
+    "pointer": [
+      {"t": 0.016, "x": 96.0, "y": 72.0}
+    ],
+    "showCursor": false,
+    "system": true,
+    "width": 1280
+  },
+  {
+    "area": {
+      "height": 201.0,
+      "width": 333.0,
+      "x": 0.0,
+      "y": 0.0
+    },
+    "camera": {
+      "fullScreen": [],
+      "isMirrored": true,
+      "position": "bottomLeft",
+      "shape": "circle",
+      "size": "medium"
+    },
+    "clicks": [],
+    "clicksShown": {
+      "animates": true,
+      "color": "lemon",
+      "isVisible": false,
+      "size": "medium",
+      "style": "outline"
+    },
+    "duration": 0.0,
+    "file": "new-recordings/system-audio-only.project.json",
+    "fps": 24,
+    "height": 402,
+    "keys": [],
+    "keystrokes": {
+      "isVisible": false,
+      "keys": "shortcuts",
+      "position": "bottomCenter",
+      "size": "medium",
+      "theme": "dark"
+    },
+    "microphone": false,
+    "name": "system-audio-only",
+    "pointer": [],
+    "showCursor": true,
+    "system": true,
+    "width": 666
+  }
+]

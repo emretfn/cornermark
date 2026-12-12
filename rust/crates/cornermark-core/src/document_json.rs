@@ -402,12 +402,24 @@ fn write_number(out: &mut String, n: &Number) {
     } else if let Some(u) = n.as_u64() {
         out.push_str(&u.to_string());
     } else if let Some(f) = n.as_f64() {
-        // Shortest round-trip digits, as Swift prints a Double; an integral value has no fraction.
-        if f.fract() == 0.0 && f.abs() < 1e16 {
-            out.push_str(&format!("{}", f as i64));
-        } else {
-            out.push_str(&format!("{f}"));
-        }
+        out.push_str(&swift_double(f));
+    }
+}
+
+/// A finite Double as Swift's `description` prints it, which `JSONEncoder` writes: shortest
+/// round-trip digits, no fraction on an integral value, and an exponent (`1e-05`,
+/// `1.2345678901234568e+17`) below 1e-4 and from 1e16 on.
+pub fn swift_double(f: f64) -> String {
+    if f == 0.0 {
+        return if f.is_sign_negative() { "-0".into() } else { "0".into() };
+    }
+    let scientific = format!("{f:e}");
+    let (mantissa, exp) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let exp: i32 = exp.parse().unwrap_or(0);
+    if (-4..16).contains(&exp) {
+        format!("{f}")
+    } else {
+        format!("{mantissa}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
     }
 }
 
