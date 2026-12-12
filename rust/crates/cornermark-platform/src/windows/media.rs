@@ -140,6 +140,9 @@ pub(super) unsafe fn sample_bgra(sample: &IMFSample, w: u32, h: u32, default_str
 struct Setup {
     fragmented: bool,
     gpu: bool,
+    /// A hardware encoder may be picked. A hardware encoder can refuse a size or a setting the
+    /// software one takes (W4: an export larger than the GPU encodes), so the last try is software.
+    hardware: bool,
 }
 
 /// An open sink writer.
@@ -159,7 +162,9 @@ unsafe fn open(path: &Path, s: &VideoSettings, setup: Setup) -> Result<Sink, Med
         MFCreateAttributes(&mut attributes, 3).map_err(|e| failed("MFCreateAttributes", e))?;
         let attributes = attributes.ok_or(MediaError::Unsupported)?;
         // A hardware encoder when there is one; Media Foundation falls back to its software encoder.
-        attributes.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).map_err(|e| failed("attributes", e))?;
+        if setup.hardware {
+            attributes.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1).map_err(|e| failed("attributes", e))?;
+        }
         if setup.fragmented {
             attributes.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_FMPEG4).map_err(|e| failed("container", e))?;
         }
@@ -243,13 +248,15 @@ impl Writer {
         if self.sink.is_none() {
             let fragmented = self.settings.fragment_seconds.is_some();
             let gpu = gpu_frames && super::gpu::shared().is_some_and(|g| g.has_video());
-            let mut tries = vec![Setup { fragmented, gpu }];
+            let mut tries = vec![Setup { fragmented, gpu, hardware: true }];
             if gpu {
-                tries.push(Setup { fragmented, gpu: false });
+                tries.push(Setup { fragmented, gpu: false, hardware: true });
             }
             if fragmented {
-                tries.push(Setup { fragmented: false, gpu: false });
+                tries.push(Setup { fragmented, gpu: false, hardware: false });
+                tries.push(Setup { fragmented: false, gpu: false, hardware: true });
             }
+            tries.push(Setup { fragmented: false, gpu: false, hardware: false });
             let mut last = MediaError::Unsupported;
             for setup in tries {
                 // SAFETY: Media Foundation started in `create`.

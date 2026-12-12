@@ -23,16 +23,24 @@ pub fn recording_cleanup() -> VoiceCleanup {
 }
 
 /// The system's Noise removal unit where this build has one (Swift `NoiseRemoval.apple`): a
-/// [`NoiseRemoval`] over the platform's [`SoundIsolation`](platform::SoundIsolation). None where
-/// the system has no voice isolation (Windows until W4, a Mac without the unit); then the step
-/// is left out and every render that asks for it reports it unavailable.
+/// [`NoiseRemoval`] over the platform's [`SoundIsolation`](platform::SoundIsolation) on macOS (None
+/// on a Mac without the unit; then the step is left out and every render that asks for it reports
+/// it unavailable), over [`Rnnoise`](crate::rnnoise::Rnnoise) elsewhere (W4; Windows has no voice
+/// isolation of its own, docs/windows-deviations.md).
 pub fn system_noise_removal() -> Option<&'static NoiseRemovalUnit> {
+    #[cfg(target_os = "macos")]
     fn make(strength: f64, channels: usize, rate: f64) -> Option<Box<dyn CleanupStep>> {
         let isolation = platform::SoundIsolation::new(channels, rate, NoiseRemoval::SLICE).ok()?;
         Some(Box::new(NoiseRemoval::new(Box::new(isolation), strength, channels)))
     }
+    #[cfg(not(target_os = "macos"))]
+    fn make(strength: f64, channels: usize, rate: f64) -> Option<Box<dyn CleanupStep>> {
+        let isolation = crate::rnnoise::Rnnoise::new(channels, rate);
+        Some(Box::new(NoiseRemoval::new(Box::new(isolation), strength, channels)))
+    }
     static UNIT: fn(f64, usize, f64) -> Option<Box<dyn CleanupStep>> = make;
-    platform::SoundIsolation::available().then_some(&UNIT as &NoiseRemovalUnit)
+    let available = cfg!(not(target_os = "macos")) || platform::SoundIsolation::available();
+    available.then_some(&UNIT as &NoiseRemovalUnit)
 }
 
 impl VoiceIsolation for platform::SoundIsolation {
@@ -160,7 +168,7 @@ fn chain(settings: &VoiceCleanup, channels: usize, rate: f64, noise_removal: Opt
 }
 
 /// A system's voice isolation, the engine behind Noise removal: Apple's sound isolation unit on
-/// macOS (`cornermark_platform::audio::SoundIsolation`), RNNoise on Windows (W4). It is fed the
+/// macOS (`cornermark_platform::audio::SoundIsolation`), RNNoise elsewhere ([`crate::rnnoise`], W4). It is fed the
 /// sound as it came in and answers only the voice, [`latency`](Self::latency) frames late. One
 /// instance cleans one track.
 pub trait VoiceIsolation: Send {

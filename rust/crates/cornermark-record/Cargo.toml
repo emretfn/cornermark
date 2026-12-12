@@ -13,6 +13,8 @@ cornermark-platform.workspace = true
 cornermark-render.workspace = true
 gif.workspace = true
 weezl.workspace = true
+# Noise removal off macOS (W4): RNNoise in pure Rust (BSD-3-Clause, model weights built in).
+nnnoiseless = { version = "0.5", default-features = false }
 
 [dev-dependencies]
 tempfile.workspace = true
