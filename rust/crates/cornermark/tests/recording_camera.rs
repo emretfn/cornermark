@@ -54,6 +54,7 @@ fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
         countdown_tick: Duration::from_millis(100),
         notice: Arc::new(move |h| huds.lock().unwrap().push(h)),
         audio: recording::audio::AudioServices::scripted(),
+        input: recording::input::InputServices::scripted(),
     }
 }
 

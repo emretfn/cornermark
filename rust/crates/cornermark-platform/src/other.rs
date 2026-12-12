@@ -329,3 +329,17 @@ pub mod camera {
         START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
     }
 }
+
+pub mod input {
+    use crate::input::{InputHandler, WatchError};
+
+    pub struct Watch;
+
+    pub fn watch(_clicks: bool, _keys: bool, _deliver: InputHandler) -> Result<Watch, WatchError> {
+        Err(WatchError::Failed("unsupported".into()))
+    }
+
+    pub fn request_access() -> bool {
+        false
+    }
+}

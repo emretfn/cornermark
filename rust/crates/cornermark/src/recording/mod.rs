@@ -28,6 +28,7 @@ pub mod audio;
 pub mod camera;
 pub mod controls;
 pub mod gif;
+pub mod input;
 pub mod self_test;
 pub mod sources;
 
@@ -200,6 +201,8 @@ pub struct Services {
     pub notice: Arc<dyn Fn(Hud) + Send + Sync>,
     /// Where the Microphone track and the System audio track come from.
     pub audio: audio::AudioServices,
+    /// Where clicks and keys come from (R5).
+    pub input: input::InputServices,
 }
 
 /// The synthetic display an isolated instance films (Swift `isolatedFrameSource`): display 1 only,
@@ -241,6 +244,7 @@ impl Services {
             countdown_tick: Duration::from_secs(1),
             notice,
             audio: audio::AudioServices::for_this_instance(),
+            input: input::InputServices::for_this_instance(),
         }
     }
 }
@@ -374,6 +378,8 @@ struct State {
     hearing: Option<audio::MicrophoneHearing>,
     /// For the log: the microphone's name and where the sound comes from.
     sound: Sound,
+    /// For the log: what the take watches.
+    input: cornermark_core::input::InputCapture,
     /// Counts takes, so a source that ends after a restart never ends the next take.
     take: u64,
     /// A stop before the first frame with no countdown still records (Swift `stopRequested`).
@@ -739,6 +745,7 @@ impl Inner {
             }
             None => (recorder, None),
         };
+        let recorder = self.input(&request, recorder);
         let countdown = request.preferences.countdown;
         let take = {
             let mut s = self.lock();
@@ -749,6 +756,7 @@ impl Inner {
                 recorder: Some(Arc::new(Mutex::new(recorder))),
                 hearing,
                 sound,
+                input: input::capture(&request.preferences, request.style),
                 request: Some(request),
                 take,
                 last_saved: s.last_saved.take(),
@@ -869,6 +877,7 @@ impl Inner {
             h.restart(clock_now());
         }
         self.log_audio(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
+        self.log_input(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
         let (writer, camera_failed) = {
             let r = recorder.lock().unwrap_or_else(|e| e.into_inner());
             let wanted = self.lock().request.as_ref().is_some_and(|q| q.preferences.camera.is_visible);
@@ -1024,6 +1033,41 @@ impl Inner {
         }
     }
 
+    /// Clicks and keys (Swift `launch`): watched only with Input Monitoring, which is read and never
+    /// asked for; without it the recording goes on with a notice. A video draws the marks.
+    fn input(&self, request: &Request, mut recorder: Recorder) -> Recorder {
+        let services = &self.services.input;
+        let capture = input::capture(&request.preferences, request.style);
+        let allowed = (services.has_permission)();
+        if request.preferences.shows_input() && !allowed {
+            eprintln!("cornermark: recording input unavailable: Input Monitoring is not allowed, recording without clicks and keystrokes");
+            (self.services.notice)(Hud::warning(&tr("Turn on Input Monitoring to show clicks and keys")));
+        }
+        if !capture.is_empty()
+            && allowed
+            && let Some(source) = (services.source)(capture)
+        {
+            recorder = recorder.with_input(source);
+        }
+        if let Some(marks) = input::marks(&request.preferences, request.style) {
+            recorder = recorder.with_marks(marks);
+        }
+        recorder
+    }
+
+    fn log_input(&self, recorder: &Recorder) {
+        let capture = self.lock().input;
+        eprintln!(
+            "cornermark: recording input source={} clicks={} keys={} marksInPicture={} failure={} taps={}",
+            recorder.input_kind(),
+            capture.clicks,
+            capture.keys.map_or("off", |k| k.raw()),
+            recorder.marks_in_picture(),
+            recorder.input_failure().map_or_else(|| "none".to_string(), |f| f.to_string()),
+            cornermark_platform::input::watches_started()
+        );
+    }
+
     /// The sound sources a recording asked for and may have (Swift `audio(for:destination:source:)`).
     /// A microphone without access is left out with a notice, and never asked for.
     #[allow(clippy::type_complexity)]
@@ -1172,6 +1216,18 @@ pub fn install(
     toggles
         .set_access(crate::capture::record_panel::RecordingSource::Microphone, Arc::new(audio::MicrophoneAccess(services.audio.clone())));
     toggles.set_access(crate::capture::record_panel::RecordingSource::SystemAudio, Arc::new(audio::SystemAudioAccess));
+    // Clicks and keystrokes read Input Monitoring; turned on while macOS has not asked, the overlay
+    // closes before the prompt (Swift `onInputRequest`).
+    let close: Arc<dyn Fn() + Send + Sync> = match &capturer {
+        Some(c) => {
+            let c = c.clone();
+            Arc::new(move || c.cancel())
+        }
+        None => Arc::new(|| {}),
+    };
+    for source in [crate::capture::record_panel::RecordingSource::Clicks, crate::capture::record_panel::RecordingSource::Keystrokes] {
+        toggles.set_access(source, Arc::new(input::InputAccess { services: services.input.clone(), before_request: close.clone() }));
+    }
     let recordings = Recordings::new(settings, services);
     recordings.0.sources.set(toggles.clone()).ok();
     recordings.0.bar.set(controls::install(app, &recordings)).ok();

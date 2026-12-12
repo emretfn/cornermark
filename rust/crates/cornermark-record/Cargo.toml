@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 cornermark-core.workspace = true
 cornermark-platform.workspace = true
+# Click rings and the keystroke badge drawn into the frames (R5), the camera (R4).
 cornermark-render.workspace = true
 gif.workspace = true
 weezl.workspace = true

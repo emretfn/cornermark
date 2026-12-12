@@ -1,6 +1,7 @@
 //! One recording, from the first frame to the finished file (Swift `Recorder`): the video, and the
 //! Microphone track and System audio track beside it, each in its own file on the video's
-//! timeline, and the camera drawn into the pictures (R4). The pointer and input join here in R5–R7.
+//! timeline, and the camera drawn into the pictures (R4). Clicks and keys (R5) are kept beside
+//! it and, for a video, drawn into its frames after the camera (Swift's order). The pointer joins in R7.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -12,6 +13,7 @@ use crate::RecordingError;
 use crate::audio::{AudioChunk, AudioSource, AudioUnavailable};
 use crate::camera::{CameraDesk, CameraRecording, CameraTrackReport, CameraUnavailable, Downstream};
 use crate::encoder::Encoders;
+use crate::input::{InputCompositor, InputLog, InputMarks, InputSource, InputUnavailable};
 use crate::options::FrameFormat;
 use crate::source::{FailureSink, FrameSink, FrameSource, VideoFrame};
 use crate::track::{AudioTrackReport, AudioTrackWriter, TrackKind};
@@ -25,6 +27,10 @@ pub struct RecordingReport {
     pub area: Rect,
     /// The sound tracks written beside the video, each as long as it.
     pub audio: Vec<AudioTrackReport>,
+    /// The clicks and keys seen while filming, on the video's timeline (Swift `report.clicks`,
+    /// `report.keys`).
+    pub clicks: Vec<cornermark_core::input::ClickEvent>,
+    pub keys: Vec<cornermark_core::input::KeyEvent>,
     /// The camera, when one was recorded.
     pub camera: Option<CameraTrackReport>,
 }
@@ -79,6 +85,12 @@ pub struct Recorder {
     audio: Vec<(TrackKind, AudioRecording)>,
     tracks: Vec<(TrackKind, Arc<AudioTrackWriter>)>,
     audio_failures: BTreeMap<TrackKind, AudioUnavailable>,
+    input: Option<Box<dyn InputSource>>,
+    input_started: bool,
+    input_failure: Option<InputUnavailable>,
+    marks: Option<InputMarks>,
+    input_log: InputLog,
+    compositor: Option<Arc<Mutex<InputCompositor>>>,
     camera: Option<CameraRecording>,
     desk: Option<Arc<CameraDesk>>,
     camera_failure: Option<CameraUnavailable>,
@@ -97,6 +109,12 @@ impl Recorder {
             audio: Vec::new(),
             tracks: Vec::new(),
             audio_failures: BTreeMap::new(),
+            input: None,
+            input_started: false,
+            input_failure: None,
+            marks: None,
+            input_log: InputLog::default(),
+            compositor: None,
             camera: None,
             desk: None,
             camera_failure: None,
@@ -119,6 +137,39 @@ impl Recorder {
     pub fn with_system_audio(mut self, recording: AudioRecording) -> Recorder {
         self.audio.push((TrackKind::System, recording));
         self
+    }
+
+    /// Watches clicks and keys while filming, kept as tracks in the report (Swift `Recorder(input:)`).
+    pub fn with_input(mut self, source: Box<dyn InputSource>) -> Recorder {
+        self.input = Some(source);
+        self
+    }
+
+    /// Draws click rings and the keystroke badge into the frames (Swift `Recorder(marks:)`);
+    /// marks that show nothing draw nothing.
+    pub fn with_marks(mut self, marks: InputMarks) -> Recorder {
+        self.marks = marks.is_visible().then_some(marks);
+        self
+    }
+
+    /// `"live"`, `"scripted"` or `"none"`, for the log.
+    pub fn input_kind(&self) -> &'static str {
+        self.input.as_ref().map_or("none", |i| i.kind())
+    }
+
+    /// Why clicks and keys are not watched, when an input source was given and could not start.
+    pub fn input_failure(&self) -> Option<&InputUnavailable> {
+        self.input_failure.as_ref()
+    }
+
+    /// Whether marks are drawn into the frames.
+    pub fn marks_in_picture(&self) -> bool {
+        self.marks.is_some()
+    }
+
+    /// Pictures that carry marks, and how many of them filled a gap in the stream.
+    pub fn marked_frames(&self) -> (u32, u32) {
+        self.compositor.as_ref().map_or((0, 0), |c| c.lock().unwrap_or_else(|e| e.into_inner()).counts())
     }
 
     /// Whether a sound of `kind` was asked for.
@@ -199,10 +250,22 @@ impl Recorder {
         self.format = Some(format);
         *self.writer.lock().unwrap_or_else(|e| e.into_inner()) = Some(writer.clone());
         self.start_audio(&writer);
+        self.start_input(format.fps);
         let stage = self.stage.clone();
-        let downstream: Downstream = Arc::new(move |frame: VideoFrame| match &stage {
-            Some(stage) => stage(frame).iter().for_each(|f| writer.append(f)),
+        // Swift's order: the camera into the screen's picture (R4), then the stage, then the click
+        // and key marks (R5), then the file.
+        let (compositor, log) = (self.compositor.clone(), self.input_log.clone());
+        let write = move |frame: VideoFrame| match &compositor {
+            Some(c) => {
+                let (clicks, keys) = log.recent();
+                let pictures = c.lock().unwrap_or_else(|e| e.into_inner()).pictures(frame, &clicks, &keys);
+                pictures.iter().for_each(|f| writer.append(f));
+            }
             None => writer.append(&frame),
+        };
+        let downstream: Downstream = Arc::new(move |frame: VideoFrame| match &stage {
+            Some(stage) => stage(frame).into_iter().for_each(&write),
+            None => write(frame),
         });
         let sink: FrameSink = match self.start_camera(format, downstream.clone()) {
             Some(desk) => Arc::new(move |frame: VideoFrame| desk.screen(frame)),
@@ -210,6 +273,7 @@ impl Recorder {
         };
         if let Err(e) = self.source.start(sink, failed) {
             self.stop_camera();
+            self.stop_input();
             self.stop_audio();
             for (_, track) in self.tracks.drain(..) {
                 track.cancel();
@@ -277,6 +341,29 @@ impl Recorder {
         }
     }
 
+    /// Clicks and keys are watched before the pictures start, so the first frame can show them.
+    fn start_input(&mut self, fps: u32) {
+        let area = self.source.point_area();
+        if let Some(marks) = self.marks {
+            self.compositor = Some(Arc::new(Mutex::new(InputCompositor::new(marks, fps, area.size))));
+        }
+        let Some(input) = self.input.as_mut() else { return };
+        let log = self.input_log.clone();
+        match input.start(area, Arc::new(move |r| log.add(r))) {
+            Ok(()) => self.input_started = true,
+            Err(e) => self.input_failure = Some(e),
+        }
+    }
+
+    fn stop_input(&mut self) {
+        if self.input_started
+            && let Some(input) = self.input.as_mut()
+        {
+            input.stop();
+        }
+        self.input_started = false;
+    }
+
     fn stop_audio(&mut self) {
         for (kind, recording) in &mut self.audio {
             if self.tracks.iter().any(|(k, _)| k == kind) {
@@ -288,6 +375,9 @@ impl Recorder {
     pub fn pause(&self) {
         if let Some(w) = self.writer() {
             w.pause();
+        }
+        if let Some(c) = &self.compositor {
+            c.lock().unwrap_or_else(|e| e.into_inner()).forget();
         }
     }
 
@@ -306,6 +396,7 @@ impl Recorder {
     pub fn stop(&mut self) -> Result<RecordingReport, RecordingError> {
         self.source.stop();
         self.stop_camera();
+        self.stop_input();
         self.stop_audio();
         let tracks = std::mem::take(&mut self.tracks);
         let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() else {
@@ -333,13 +424,37 @@ impl Recorder {
         }
         let paused: f64 = video.pauses.iter().map(|p| p.to - p.from).sum();
         let camera = self.desk.as_ref().map(|d| d.report(video.first_frame_time, video.duration + paused, &video.pauses));
-        Ok(RecordingReport { video, area: self.source.point_area(), audio, camera })
+        let (clicks, keys) = self.input_events(&video);
+        Ok(RecordingReport { video, area: self.source.point_area(), audio, camera, clicks, keys })
+    }
+
+    /// The clicks and keys on the video's timeline: measured from the first frame, a pause's time
+    /// left out, anything before the first frame, after the last or inside a pause dropped.
+    fn input_events(
+        &self,
+        video: &crate::writer::WriterReport,
+    ) -> (Vec<cornermark_core::input::ClickEvent>, Vec<cornermark_core::input::KeyEvent>) {
+        use crate::writer::RecordingPause;
+        let paused: f64 = video.pauses.iter().map(|p| p.to - p.from).sum();
+        let end = video.duration + paused;
+        let video_time = |t: f64| {
+            let since = t - video.first_frame_time;
+            if !(0.0..=end).contains(&since) {
+                return None;
+            }
+            RecordingPause::video_time(since, &video.pauses)
+        };
+        let (clicks, keys) = self.input_log.all();
+        let clicks = clicks.into_iter().filter_map(|c| video_time(c.t).map(|t| cornermark_core::input::ClickEvent { t, ..c })).collect();
+        let keys = keys.into_iter().filter_map(|k| video_time(k.t).map(|t| cornermark_core::input::KeyEvent { t, ..k })).collect();
+        (clicks, keys)
     }
 
     /// Ends the recording and deletes its file.
     pub fn cancel(&mut self) {
         self.source.stop();
         self.stop_camera();
+        self.stop_input();
         self.stop_audio();
         for (_, track) in self.tracks.drain(..) {
             track.cancel();

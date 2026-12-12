@@ -61,6 +61,7 @@ fn run(name: &str, access: DeviceAccess, events: &str) -> Run {
         countdown_tick: Duration::from_millis(150),
         notice: Arc::new(move |h| heard.lock().unwrap().push(h)),
         audio,
+        input: recording::input::InputServices::scripted(),
     };
     let recordings = recording::install(&mut app, store, services, None);
     let script = dir.join("script.json");

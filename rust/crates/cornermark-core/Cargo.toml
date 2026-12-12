@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 serde_json.workspace = true
 regex.workspace = true
+# Badge text is cut by characters as read (Swift `String.count`).
+unicode-segmentation = "1.14"
 
 [lints]
 workspace = true

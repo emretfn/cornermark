@@ -53,6 +53,7 @@ fn controller(dir: &Path) -> (Recordings, Log<Hud>, Log<Saved>) {
         countdown_tick: Duration::from_millis(100),
         notice: Arc::new(move |h| notices.lock().unwrap().push(h)),
         audio: recording::audio::AudioServices::scripted(),
+        input: recording::input::InputServices::scripted(),
     };
     let recordings = Recordings::new(store(), services);
     let saved: Log<Saved> = Arc::default();

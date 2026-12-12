@@ -3,6 +3,7 @@
 //! ```text
 //!   FrameSource ──VideoFrame──▶ [camera, FrameStage] ──▶ RecordingWriter ──▶ VideoEncoder ──▶ file.mp4
 //!   (screen, synthetic)          (R4/R5/V1)      (timing, pauses)    (native H.264)
+//!                                    ▲ click and key marks ([`input`], R5)
 //! ```
 //!
 //! - [`FrameSource`] is the Recording sources boundary for pictures: [`ScreenFrameSource`] films the
@@ -21,6 +22,7 @@ pub mod camera;
 pub mod encoder;
 pub mod exclusion;
 pub mod gif;
+pub mod input;
 pub mod mix;
 pub mod options;
 pub mod recorder;

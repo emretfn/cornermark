@@ -22,6 +22,7 @@ mod auto_balance;
 pub mod camera;
 mod effects;
 mod image;
+pub mod input;
 mod paint;
 mod plan;
 mod text;
