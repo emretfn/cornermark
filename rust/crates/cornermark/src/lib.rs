@@ -216,7 +216,8 @@ pub fn run() {
         }),
         std::sync::Arc::new(move |h| huds.show(h)),
     );
-    recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    let recordings = recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    recordings.set_camera(recording::camera::CameraServices::live());
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),
