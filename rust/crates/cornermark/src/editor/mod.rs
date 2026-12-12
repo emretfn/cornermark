@@ -2,25 +2,28 @@
 //! in editor" after a capture, or Edit in History opens the picture in a window of its own. The
 //! user draws arrows, lines, shapes, text, numbered steps, pencil and highlighter strokes, selects,
 //! moves, resizes by handles, restyles and deletes them, undoes and redoes, and saves or copies the
-//! result.
+//! result. Blur, pixelate, spotlight, crop and backgrounds are E3's.
 //!
-//! Layers, each its own seam (learnings/E1.md, E2.md):
+//! Layers, each its own seam (learnings/E1.md, E2.md, E3.md):
 //! - [`tools`]: Swift's tool table (input model, property-bar controls, builders).
 //! - [`model`]: the window-free editor (history, tool, selection, styles, the gesture in flight,
 //!   the inline text session). Undo and redo are Core's `EditHistory` over `EditCommand`s.
-//! - [`handles`]: selection handles, resizing, and how a style reads from and writes to an
-//!   annotation.
-//! - [`property_bar`]: the controls under the toolbar.
+//! - [`handles`]: selection handles and resizing.
+//! - [`bars`]: the property bar under the toolbar; [`panel`]: the background panel; [`crop`];
+//!   [`prefs`]: presets kept between runs.
 //! - [`project`]: a capture's saved edit (`project.json` + `assets/`).
 //! - [`display`]: the canvas pixels, rendered by `cornermark-render` (the export's renderer) and
 //!   shown through a Rune `Pixels` buffer that the GPU scales; only dirty rectangles upload.
 //! - [`window`]: the Rune window, its toolbar and keys.
 
+pub mod bars;
+pub mod crop;
 pub mod display;
 pub mod handles;
 pub mod model;
+pub mod panel;
+pub mod prefs;
 pub mod project;
-pub mod property_bar;
 pub mod tools;
 pub mod window;
 
@@ -89,7 +92,7 @@ impl Editors {
         let opened_doc = doc.clone();
         let on_close: window::OnClose = std::sync::Arc::new(move |doc, assets| {
             if *doc != opened_doc
-                && let Err(e) = project::write(&folder, doc, assets)
+                && let Err(e) = project::write(doc, assets, &folder)
             {
                 eprintln!("cornermark: project save failed: {e}");
             }
@@ -154,7 +157,11 @@ pub fn install(
     outputs: std::sync::Arc<dyn crate::capture::output::Outputs>,
 ) -> Editors {
     let huds = capturer.huds();
-    let services = Services::live(outputs, std::sync::Arc::new(move |hud| huds.show(hud)));
+    let mut services = Services::live(outputs, std::sync::Arc::new(move |hud| huds.show(hud)));
+    // Beside settings.json (the History folder's parent, which follows an isolated root).
+    if let Some(dir) = crate::history::location(crate::identity::current()).and_then(|h| h.parent().map(std::path::Path::to_path_buf)) {
+        services.prefs = prefs::Prefs::open(dir.join("editor.json"));
+    }
     let editors = Editors::new(app.handle(), services);
     let opener = editors.clone();
     capturer.on_delivered(move |shot, done| {

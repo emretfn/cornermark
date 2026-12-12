@@ -43,7 +43,7 @@ fn an_edit_is_written_in_swift_format_and_reopens_equal() {
     });
     std::fs::create_dir_all(dir.join("assets")).unwrap();
     std::fs::write(dir.join("assets/stale.png"), b"x").unwrap();
-    project::write(&dir, &doc, &assets).unwrap();
+    project::write(&doc, &assets, &dir).unwrap();
 
     let json = std::fs::read_to_string(dir.join("project.json")).unwrap();
     assert!(json.starts_with("{\n  \"document\" : {"), "{json}");

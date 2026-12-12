@@ -60,6 +60,7 @@ fn world() -> World {
         outputs: Arc::new(Clipboard(fakes.clone())),
         notify: Arc::new(move |hud| f1.huds.lock().unwrap().push(hud)),
         save_panel: Arc::new(move |_| f2.save_to.lock().unwrap().clone()),
+        ..Services::inert()
     };
     let app = window::app(picture(), 2.0, services);
     let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));
@@ -182,8 +183,8 @@ fn select_then_delete_removes_the_arrow() {
     w.find("editor.selection");
     w.key(Key::Backspace, Mods::default());
     assert_eq!(w.arrows(), 0);
-    w.key(Key::Text("x".into()), Mods::default());
-    assert_eq!(w.rt.state.model.tool(), Tool::Select, "tools not offered yet (pixelate is E3's) do not answer");
+    w.key(Key::Text("q".into()), Mods::default());
+    assert_eq!(w.rt.state.model.tool(), Tool::Select, "a key no tool has does not answer");
 }
 
 #[test]
@@ -342,4 +343,44 @@ fn an_arrow_pencil_or_highlighter_in_flight_shows_as_the_export_would_draw_it() 
         w.rt.pointer_up(cx + 310.0, cy + 100.0);
         w.frame();
     }
+}
+
+#[test]
+fn the_palette_takes_a_custom_colour_and_keeps_favourites() {
+    use cornermark::editor::prefs::Prefs;
+    use cornermark_core::document::Rgba;
+    let picked = Rgba::new(0.2, 0.6, 0.4, 1.0);
+    let services = Services { pick_color: Arc::new(move |_| Some(picked)), prefs: Prefs::memory(), ..Services::inert() };
+    let mut rt = window::app(picture(), 2.0, services).headless_runtime(SIZE, Env::new(false, 1.0));
+    rt.frame(0.0);
+    rt.frame(1.0 / 60.0);
+    let mut w = World { rt, fakes: Arc::new(Fakes::default()) };
+    w.key(Key::Text("p".into()), Mods::default());
+    w.click("prop.colorWell");
+    assert_eq!(w.rt.state.model.style(Tool::Pencil).color, picked, "the custom colour comes from the colour panel");
+    w.click("prop.favorite");
+    assert_eq!(w.rt.state.services.prefs.favorite_colors(), vec![picked], "the star saves it to the palette");
+    w.click("prop.chip.0");
+    w.click("prop.favoriteChip.0");
+    assert_eq!(w.rt.state.model.style(Tool::Pencil).color, picked, "a favourite chip picks it again");
+}
+
+#[test]
+fn a_style_preset_is_saved_for_its_tool() {
+    let mut w = world();
+    w.key(Key::Text("p".into()), Mods::default());
+    w.rt.state.edit_style(|s| s.width = 17.0, "width");
+    w.rt.state.style_preset_name = Some(rune::TextEdit::default());
+    w.rt.state.style_preset_name.as_mut().unwrap().text = "Thick".into();
+    w.rt.invalidate();
+    w.frame();
+    w.find("prop.presetName");
+    w.click("prop.presetSave");
+    let saved = w.rt.state.services.prefs.style_presets();
+    assert_eq!((saved.len(), saved[0].name.as_str(), saved[0].tool.as_str(), saved[0].style.width), (1, "Thick", "pencil", 17.0));
+    w.rt.state.edit_style(|s| s.width = 3.0, "width");
+    w.key(Key::Text("a".into()), Mods::default());
+    w.key(Key::Text("p".into()), Mods::default());
+    w.find("prop.presets");
+    assert!(w.rt.state.services.prefs.style_presets().iter().all(|p| p.tool == "pencil"));
 }

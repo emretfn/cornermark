@@ -1,11 +1,8 @@
-//! Selection handles and the style a selected annotation shows (Swift `Handles.swift`): where a
-//! selected annotation's handles sit, what dragging one does, and how the property bar's style
-//! reads from and writes back to an annotation. Source pixels throughout.
+//! Selection handles (Swift `Handles.swift`): where a selected annotation's handles sit and what
+//! dragging one does. Source pixels throughout. (`restyled`/`style_of` live in `tools`.)
 
 use cornermark_core::document::{Annotation, AnnotationKind, ArrowStyle};
 use cornermark_core::geometry::{Point, Rect};
-
-use super::tools::ToolStyle;
 
 /// What a handle moves (Swift `Handle.Kind`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,41 +161,4 @@ pub fn dragging(a: &Annotation, handle: HandleKind, p: Point, constrain: bool) -
         _ => {}
     }
     copy
-}
-
-/// The annotation with the style controls its tool exposes applied (Swift `restyled`).
-pub fn restyled(a: &Annotation, s: &ToolStyle) -> Annotation {
-    let mut copy = a.clone();
-    copy.stroke = s.stroke();
-    match &mut copy.kind {
-        AnnotationKind::Arrow { style, .. } => *style = s.arrow_style,
-        AnnotationKind::Text { font_size, style, .. } => {
-            *font_size = s.font_size;
-            *style = s.text_style;
-        }
-        AnnotationKind::Counter { radius, .. } => *radius = (s.width * 2.5).max(8.0),
-        AnnotationKind::Blur { mode, .. } => *mode = s.blur_mode,
-        AnnotationKind::Pixelate { block_size, .. } => *block_size = s.pixel_block,
-        _ => {}
-    }
-    copy
-}
-
-/// The style a selected annotation reports to the property bar (Swift `style(base:)`).
-pub fn style_of(a: &Annotation, base: &ToolStyle) -> ToolStyle {
-    let mut s = base.clone();
-    s.color = a.stroke.color;
-    s.width = a.stroke.width;
-    match &a.kind {
-        AnnotationKind::Arrow { style, .. } => s.arrow_style = *style,
-        AnnotationKind::Text { font_size, style, .. } => {
-            s.font_size = *font_size;
-            s.text_style = *style;
-        }
-        AnnotationKind::Counter { radius, .. } => s.width = radius / 2.5,
-        AnnotationKind::Blur { mode, .. } => s.blur_mode = *mode,
-        AnnotationKind::Pixelate { block_size, .. } => s.pixel_block = *block_size,
-        _ => {}
-    }
-    s
 }

@@ -182,5 +182,5 @@ fn tool_keys_follow_swift_and_only_ported_tools_answer() {
     assert_eq!(Tool::for_key('q', false), None);
     assert!(Tool::Arrow.available() && Tool::Select.available());
     assert!(Tool::Text.available() && Tool::Highlighter.available(), "E2 brings shapes, text, counter, pencil, highlighter");
-    assert!(!Tool::Blur.available() && !Tool::Crop.available(), "E3 brings redactions, crop and backgrounds");
+    assert!(Tool::ALL.iter().all(|t| t.available()), "E3 brought the rest: every Swift tool is offered");
 }

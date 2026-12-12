@@ -8,27 +8,47 @@
 
 use std::collections::HashMap;
 
-use cornermark_core::document::{Annotation, AnnotationKind, Document, EditCommand, Uuid};
+use cornermark_core::document::{Annotation, AnnotationKind, BackgroundStyle, Document, EditCommand, Uuid};
 use cornermark_core::edit::{CoalescingKey, EditHistory};
 use cornermark_core::geometry::Point;
-use cornermark_render::FontText;
+use cornermark_render::{FontText, RenderPlan, plan};
+
 use rune::TextEdit;
 
+use super::crop::{self, CropAspect, CropDraft, CropDrag};
 use super::handles::{self, HandleKind};
-use super::tools::{DragInput, InputModel, Tool, ToolStyle};
+use super::tools::{DragInput, InputModel, Tool, ToolStyle, restyled, style_of};
 
 /// Pointer travel, in screen points, before a press turns into a drag (Swift `dragThreshold`).
 pub const DRAG_THRESHOLD: f64 = 3.0;
 /// How far from a handle's centre, in screen points, a press still takes it (Swift `handle(of:at:)`).
 pub const HANDLE_REACH: f64 = 9.0;
 
-/// The pointer interaction in flight (Swift `Gesture`; the crop drag is E3's).
+/// The pointer interaction in flight (Swift `Gesture`, the parts E1 ports).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Gesture {
     Idle,
-    Drawing { tool: Tool, input: DragInput, engaged: bool, provisional: Option<Annotation> },
-    Moving { original: Annotation, grab: Point, current: Annotation, engaged: bool },
-    Resizing { original: Annotation, handle: HandleKind, current: Annotation },
+    Drawing {
+        tool: Tool,
+        input: DragInput,
+        engaged: bool,
+        provisional: Option<Annotation>,
+    },
+    Moving {
+        original: Annotation,
+        grab: Point,
+        current: Annotation,
+        engaged: bool,
+    },
+    /// The crop tool's frame being shaped (canvas pixels of the whole picture).
+    Cropping(CropDrag),
+    /// A selected annotation's handle being dragged.
+    Resizing {
+        original: Annotation,
+        handle: HandleKind,
+        current: Annotation,
+    },
+    /// The inline text editor is open.
     EditingText(Box<TextSession>),
 }
 
@@ -67,6 +87,7 @@ pub struct EditorModel {
     selection: Option<Uuid>,
     styles: HashMap<Tool, ToolStyle>,
     gesture: Gesture,
+    crop_draft: Option<CropDraft>,
     /// What the text field edits while no session is open.
     scratch: TextEdit,
     /// The screen scale of the last press, for the release.
@@ -95,6 +116,7 @@ impl EditorModel {
             selection: None,
             styles,
             gesture: Gesture::Idle,
+            crop_draft: None,
             scratch: TextEdit::default(),
             screen_scale: 1.0,
         }
@@ -172,6 +194,9 @@ impl EditorModel {
         {
             self.selection = None;
         }
+        if self.crop_draft.is_some() && self.document().pixel_size != before.pixel_size {
+            self.crop_draft = None;
+        }
     }
 
     pub fn select(&mut self, id: Option<Uuid>) {
@@ -189,6 +214,10 @@ impl EditorModel {
             self.tool = tool;
             self.selection = None;
             self.gesture = Gesture::Idle;
+            self.crop_draft = (tool == Tool::Crop).then(|| CropDraft {
+                rect: self.document().crop.unwrap_or_else(|| self.document().source_bounds()),
+                aspect: CropAspect::Free,
+            });
         }
     }
 
@@ -198,15 +227,24 @@ impl EditorModel {
         self.gesture = Gesture::Idle;
     }
 
-    /// Esc: commits an open text editor, else drops the gesture in flight, else the selection
-    /// (Swift `escape()`, without crop).
+    /// Esc: commits an open text editor, else drops the gesture in flight, else leaves the crop
+    /// unapplied, else drops the selection (Swift `escape()`).
     pub fn escape(&mut self) {
         if self.text_session().is_some() {
             self.commit_text();
         } else if self.gesture != Gesture::Idle {
             self.gesture = Gesture::Idle;
+        } else if self.tool == Tool::Crop {
+            self.cancel_crop();
         } else {
             self.select(None);
+        }
+    }
+
+    /// Return: applies the crop (Swift `returnKey()`).
+    pub fn return_key(&mut self) {
+        if self.tool == Tool::Crop {
+            self.apply_crop();
         }
     }
 
@@ -214,23 +252,76 @@ impl EditorModel {
         self.history.end_coalescing();
     }
 
-    /// The tool whose style the property bar edits: the selected annotation's, else the active
-    /// tool (Swift `styleTool`).
+    // MARK: Crop
+
+    /// What the canvas shows (Swift `displayDocument`): while the crop tool is open, the whole
+    /// picture, without its crop, background or output scale, so the crop can be widened again.
+    pub fn display_document(&self) -> Document {
+        let mut doc = self.document().clone();
+        if self.tool == Tool::Crop {
+            doc.crop = None;
+            doc.background = None;
+            doc.output_scale = 1.0;
+        }
+        doc
+    }
+
+    /// The crop tool's plan: the whole picture, no background, so no assets are needed.
+    pub fn crop_plan(&self) -> RenderPlan {
+        plan(&self.display_document(), None)
+    }
+
+    pub fn crop_draft(&self) -> Option<&CropDraft> {
+        self.crop_draft.as_ref()
+    }
+
+    /// Writes the draft as the document's crop and goes back to Select (Swift `applyCrop`).
+    pub fn apply_crop(&mut self) {
+        let Some(draft) = self.crop_draft else { return };
+        self.perform(&EditCommand::SetCrop(Some(draft.rect)), None);
+        self.set_tool(Tool::Select);
+    }
+
+    /// Leaves the crop as it was (Swift `cancelCrop`).
+    pub fn cancel_crop(&mut self) {
+        self.gesture = Gesture::Idle;
+        self.set_tool(Tool::Select);
+    }
+
+    /// The whole picture again, keeping the aspect (Swift's Reset).
+    pub fn reset_crop(&mut self) {
+        if let Some(d) = &mut self.crop_draft {
+            d.rect = self.history.present().source_bounds();
+        }
+    }
+
+    pub fn set_crop_aspect(&mut self, aspect: CropAspect) {
+        let p = self.crop_plan();
+        if let Some(d) = &mut self.crop_draft {
+            *d = crop::with_aspect(d, aspect, &p);
+        }
+    }
+
+    // MARK: Styles and background
+
+    /// The tool whose style the property bar edits: the selected annotation's, else the
+    /// current one (Swift `styleTool`).
     pub fn style_tool(&self) -> Tool {
         self.selected_annotation().and_then(|a| Tool::for_kind(&a.kind)).unwrap_or(self.tool)
     }
 
     /// The style the property bar shows (Swift `activeStyle`).
     pub fn active_style(&self) -> ToolStyle {
+        let base = self.style(self.style_tool());
         match self.selected_annotation() {
-            Some(a) => handles::style_of(a, &self.style(self.style_tool())),
-            None => self.style(self.tool),
+            Some(a) => style_of(a, &base),
+            None => base,
         }
     }
 
-    /// A property-bar edit (Swift `editStyle`): remembered for the tool, and applied to the
-    /// selected annotation as one undo step per run of edits of the same control (`key`). While
-    /// the text editor is open it only restyles the editor; the annotation is written on commit.
+    /// Changes the style the property bar shows: the tool remembers it, and a selected
+    /// annotation takes it, one undo step per run of `key` (Swift `editStyle`). While the text
+    /// editor is open it only restyles the editor; the annotation is written on commit.
     pub fn edit_style(&mut self, edit: impl FnOnce(&mut ToolStyle), key: &str) {
         let target = self.style_tool();
         let mut s = self.active_style();
@@ -239,10 +330,20 @@ impl EditorModel {
         if self.text_session().is_none()
             && let Some(a) = self.selected_annotation().cloned()
         {
-            let coalescing = CoalescingKey(format!("style.{key}.{}", a.id));
-            self.perform(&EditCommand::Update(handles::restyled(&a, &s)), Some(coalescing));
+            let k = CoalescingKey(format!("style.{key}.{}", a.id));
+            self.perform(&EditCommand::Update(restyled(&a, &s)), Some(k));
         }
     }
+
+    /// Changes the background, starting from Swift's defaults when there is none; a run of the
+    /// same `key` (a slider drag) is one undo step (Swift `BackgroundPanel.edit`).
+    pub fn edit_background(&mut self, edit: impl FnOnce(&mut BackgroundStyle), key: Option<&str>) {
+        let mut s = self.document().background.clone().unwrap_or_default();
+        edit(&mut s);
+        self.perform(&EditCommand::SetBackground(Some(s)), key.map(|k| CoalescingKey(format!("bg.{k}"))));
+    }
+
+    // MARK: Text
 
     /// The open inline text editor.
     pub fn text_session(&self) -> Option<&TextSession> {
@@ -284,7 +385,7 @@ impl EditorModel {
         {
             origin = *o;
             string = s.clone();
-            let style = handles::style_of(e, &self.style(Tool::Text));
+            let style = style_of(e, &self.style(Tool::Text));
             self.styles.insert(Tool::Text, style);
             self.select(Some(e.id));
         }
@@ -396,8 +497,21 @@ impl EditorModel {
                 self.refresh_provisional(&mut g);
                 self.gesture = g;
             }
-            InputModel::Crop | InputModel::Inert => {}
+            InputModel::Crop => {
+                if let Some(draft) = self.crop_draft {
+                    let (p, m) = self.crop_space(screen_scale);
+                    self.gesture = Gesture::Cropping(crop::press(&draft, &p, p.source_to_canvas.apply(at), m));
+                }
+            }
+            InputModel::Inert => {}
         }
+    }
+
+    /// The crop plan and screen points per canvas pixel.
+    fn crop_space(&self, screen_scale: f64) -> (RenderPlan, f64) {
+        let p = self.crop_plan();
+        let m = screen_scale / p.scale().max(0.0001);
+        (p, m)
     }
 
     /// The handle of the selected annotation within reach of `at` (Swift `handle(of:at:)`).
@@ -449,6 +563,12 @@ impl EditorModel {
                 if *engaged {
                     let d = at - *grab;
                     *current = original.translated(d.x, d.y);
+                }
+            }
+            Gesture::Cropping(d) => {
+                if let Some(draft) = self.crop_draft {
+                    let (p, m) = self.crop_space(screen_scale);
+                    self.crop_draft = Some(crop::drag(&draft, d, &p, p.source_to_canvas.apply(at), m, shift));
                 }
             }
             Gesture::Resizing { original, handle, current } => *current = handles::dragging(original, *handle, at, shift),

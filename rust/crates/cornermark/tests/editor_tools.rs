@@ -347,9 +347,9 @@ fn a_counter_reports_and_takes_its_size_through_width() {
 #[test]
 fn tools_list_swift_property_controls() {
     use PropertyKind::*;
-    assert_eq!(Tool::Arrow.spec().properties, &[Color, Width, ArrowStyle]);
-    assert_eq!(Tool::Text.spec().properties, &[Color, TextStyle, FontSize]);
-    assert_eq!(Tool::FilledRect.spec().properties, &[Color]);
-    assert_eq!(Tool::Counter.spec().properties, &[Color, Width]);
-    assert!(Tool::Select.spec().properties.is_empty());
+    assert_eq!(Tool::Arrow.properties(), &[Color, Width, ArrowStyle]);
+    assert_eq!(Tool::Text.properties(), &[Color, TextStyle, FontSize]);
+    assert_eq!(Tool::FilledRect.properties(), &[Color]);
+    assert_eq!(Tool::Counter.properties(), &[Color, Width]);
+    assert!(Tool::Select.properties().is_empty());
 }

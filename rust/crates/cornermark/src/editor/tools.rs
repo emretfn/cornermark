@@ -93,6 +93,60 @@ impl ToolStyle {
     }
 }
 
+/// A style control of the property bar (Swift `PropertyKind`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PropertyKind {
+    Color,
+    Width,
+    FontSize,
+    PixelBlock,
+    ArrowStyle,
+    TextStyle,
+    BlurMode,
+}
+
+/// The annotation with the style controls its tool exposes re-applied (Swift
+/// `Annotation.restyled`).
+pub fn restyled(a: &cornermark_core::document::Annotation, s: &ToolStyle) -> cornermark_core::document::Annotation {
+    let mut copy = a.clone();
+    copy.stroke = s.stroke();
+    copy.kind = match &a.kind {
+        AnnotationKind::Arrow { from, to, control, .. } => {
+            AnnotationKind::Arrow { from: *from, to: *to, control: *control, style: s.arrow_style }
+        }
+        AnnotationKind::Text { origin, string, .. } => {
+            AnnotationKind::Text { origin: *origin, string: string.clone(), font_size: s.font_size, style: s.text_style }
+        }
+        AnnotationKind::Counter { center, number, .. } => {
+            AnnotationKind::Counter { center: *center, number: *number, radius: (s.width * 2.5).max(8.0) }
+        }
+        AnnotationKind::Blur { rect, .. } => AnnotationKind::Blur { rect: *rect, mode: s.blur_mode },
+        AnnotationKind::Pixelate { rect, seed, .. } => AnnotationKind::Pixelate { rect: *rect, block_size: s.pixel_block, seed: *seed },
+        other => other.clone(),
+    };
+    copy
+}
+
+/// The style a selected annotation reports back to the property bar (Swift
+/// `Annotation.style(base:)`).
+pub fn style_of(a: &cornermark_core::document::Annotation, base: &ToolStyle) -> ToolStyle {
+    let mut s = base.clone();
+    s.color = a.stroke.color;
+    s.width = a.stroke.width;
+    match &a.kind {
+        AnnotationKind::Arrow { style, .. } => s.arrow_style = *style,
+        AnnotationKind::Text { font_size, style, .. } => {
+            s.font_size = *font_size;
+            s.text_style = *style;
+        }
+        AnnotationKind::Counter { radius, .. } => s.width = radius / 2.5,
+        AnnotationKind::Blur { mode, .. } => s.blur_mode = *mode,
+        AnnotationKind::Pixelate { block_size, .. } => s.pixel_block = *block_size,
+        _ => {}
+    }
+    s
+}
+
 /// Swift `Palette.swatches`.
 pub const SWATCHES: [u32; 8] = [0xE5303A, 0xF28C28, 0xF7D117, 0x2FBF5B, 0x1E88F0, 0x8E4EC6, 0x111111, 0xFFFFFF];
 
@@ -113,24 +167,8 @@ pub struct ToolSpec {
     pub symbol: &'static str,
     pub key: char,
     pub input: InputModel,
-    /// The property bar's controls for the tool, in order (Swift `ToolSpec.properties`).
-    pub properties: &'static [PropertyKind],
     pub base_style: ToolStyle,
-    /// What the property bar says when the tool has no controls.
-    pub hint: Option<LocalizedText>,
     pub build: Build,
-}
-
-/// One property-bar control (Swift `PropertyKind`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PropertyKind {
-    Color,
-    Width,
-    ArrowStyle,
-    TextStyle,
-    FontSize,
-    BlurMode,
-    PixelBlock,
 }
 
 fn snapped45(a: Point, b: Point) -> Point {
@@ -186,23 +224,32 @@ impl Tool {
         Tool::Background,
     ];
 
-    /// Whether this port offers the tool yet (E1: Select and Arrow; E2: shapes, text, counter,
-    /// pencil and highlighter).
+    /// Whether this port offers the tool yet: all of Swift's (E1 select and arrow, E2 shapes,
+    /// text, counter, pencil and highlighter, E3 the pixel effects, crop and background).
     pub fn available(self) -> bool {
-        matches!(
-            self,
-            Tool::Select
-                | Tool::Arrow
-                | Tool::Line
-                | Tool::Rect
-                | Tool::FilledRect
-                | Tool::Ellipse
-                | Tool::FilledEllipse
-                | Tool::Text
-                | Tool::Counter
-                | Tool::Pencil
-                | Tool::Highlighter
-        )
+        Tool::ALL.contains(&self)
+    }
+
+    /// The style controls the property bar shows for the tool (Swift `ToolSpec.properties`).
+    pub fn properties(self) -> &'static [PropertyKind] {
+        use PropertyKind::*;
+        match self {
+            Tool::Arrow => &[Color, Width, ArrowStyle],
+            Tool::Line | Tool::Rect | Tool::Ellipse | Tool::Counter | Tool::Pencil | Tool::Highlighter => &[Color, Width],
+            Tool::FilledRect | Tool::FilledEllipse => &[Color],
+            Tool::Text => &[Color, TextStyle, FontSize],
+            Tool::Blur => &[BlurMode],
+            Tool::Pixelate => &[PixelBlock],
+            Tool::Select | Tool::Spotlight | Tool::Crop | Tool::Background => &[],
+        }
+    }
+
+    /// What the property bar says for a tool without controls (Swift `ToolSpec.hint`).
+    pub fn hint(self) -> Option<String> {
+        match self {
+            Tool::Spotlight => Some(cornermark_l10n::tr("Drag to light up an area and dim the rest")),
+            _ => None,
+        }
     }
 
     /// Swift's name for the tool (`String(describing:)`), for logs and automation keys.
@@ -229,18 +276,8 @@ impl Tool {
 
     pub fn spec(self) -> ToolSpec {
         let style = |c: Rgba, w: f64, f: f64| ToolStyle::base(c, w, f);
-        let s = |title, symbol, key, input, base_style, build: Build| ToolSpec {
-            title,
-            symbol,
-            key,
-            input,
-            properties: &[],
-            base_style,
-            hint: None,
-            build,
-        };
-        use PropertyKind as P;
-        let mut spec = match self {
+        let s = |title, symbol, key, input, base_style, build: Build| ToolSpec { title, symbol, key, input, base_style, build };
+        match self {
             Tool::Select => s(tr_key("Select"), "cursorarrow", 'v', InputModel::Select, style(red(), 5.0, 32.0), none),
             Tool::Arrow => s(tr_key("Arrow"), "arrow.up.right", 'a', InputModel::Drag, style(red(), 6.0, 32.0), |i, st, _| {
                 Some(AnnotationKind::Arrow { from: i.start, to: endpoint(i, true), control: None, style: st.arrow_style })
@@ -287,20 +324,7 @@ impl Tool {
             }),
             Tool::Crop => s(tr_key("Crop"), "crop", 'c', InputModel::Crop, style(red(), 5.0, 32.0), none),
             Tool::Background => s(tr_key("Background"), "photo.artframe", 'g', InputModel::Inert, style(red(), 5.0, 32.0), none),
-        };
-        spec.properties = match self {
-            Tool::Arrow => &[P::Color, P::Width, P::ArrowStyle],
-            Tool::Line | Tool::Rect | Tool::Ellipse | Tool::Counter | Tool::Pencil | Tool::Highlighter => &[P::Color, P::Width],
-            Tool::FilledRect | Tool::FilledEllipse => &[P::Color],
-            Tool::Text => &[P::Color, P::TextStyle, P::FontSize],
-            Tool::Blur => &[P::BlurMode],
-            Tool::Pixelate => &[P::PixelBlock],
-            Tool::Select | Tool::Spotlight | Tool::Crop | Tool::Background => &[],
-        };
-        if self == Tool::Spotlight {
-            spec.hint = Some(tr_key("Drag to light up an area and dim the rest"));
         }
-        spec
     }
 
     /// The tool a key picks (Swift `ToolRegistry.tool(forKey:shift:)`): keys shared by two tools
