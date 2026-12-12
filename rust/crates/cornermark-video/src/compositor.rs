@@ -10,7 +10,13 @@
 //!    rings and the keystroke badge, then the pointer, in recording points through
 //!    [`Placement::mapping`]. They are painted on the CPU by `cornermark-render`'s painters (the
 //!    ones the recorder uses) into a transparent layer over just the box they touch, which the
-//!    GPU lays over the recording. Motion blur (V3) averages several whole draws.
+//!    GPU lays over the recording.
+//!
+//! Motion blur ([`Compositor::draw_samples`], Swift `SampleAccumulator`) draws one frame whose
+//! recording is the mean of the recording at every sample's crop, in one GPU pass (the fragment
+//! shader filters each placement and averages), and whose overlay layer is the mean of every
+//! sample's overlays, painted on the CPU over the box they touch. The samples of a blurred frame
+//! differ only in the crop and the pointer (`cornermark_core::motion_blur::frame_samples`).
 //!
 //! Output is 8-bit, read back in the order the caller asked for ([`PixelOrder`]): BGRA for the
 //! encoders, RGBA for PNGs and Rune's `Pixels`.
@@ -122,7 +128,7 @@ impl Placement {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 struct Draw {
     target: [f32; 2],
     mode: u32,
@@ -133,7 +139,20 @@ struct Draw {
     pad: f32,
     texels: [f32; 2],
     picture: [f32; 4],
+    /// Mode 3: how many `placements` the recording averages.
+    count: u32,
+    pad1: [u32; 3],
+    placements: [[f32; 4]; MAX_PLACEMENTS],
 }
+
+impl Default for Draw {
+    fn default() -> Draw {
+        bytemuck::Zeroable::zeroed()
+    }
+}
+
+/// The most drawings a blurred frame averages (`MotionBlur::MAX_SAMPLES`).
+const MAX_PLACEMENTS: usize = 64;
 
 struct Layer {
     uniform: wgpu::Buffer,
@@ -445,28 +464,53 @@ impl Compositor {
         (!all.is_null() && !all.is_empty()).then_some(all)
     }
 
-    /// Paints the overlays of `state` into a transparent layer over their box and uploads it.
-    fn paint_overlays(&mut self, state: &FrameState) {
-        self.overlay_box = self.overlay_box(state);
-        let Some(b) = self.overlay_box else { return };
-        let (bx, by, bw, bh) = (b.min_x() as u32, b.min_y() as u32, b.width() as u32, b.height() as u32);
-        let mut data = std::mem::take(&mut self.scratch);
-        data.clear();
-        data.resize(bw as usize * bh as usize * 4, 0);
+    /// One sample's overlays into `data`, a transparent premultiplied box at `b` (x, y, w, h).
+    fn paint_overlay(&self, state: &FrameState, data: &mut [u8], b: (u32, u32, u32, u32)) {
+        let (bx, by, bw, bh) = b;
         let p = self.placement;
         let shift = |m: Mapping| m.shifted(f64::from(bx), f64::from(by));
         if let (Some(placed), Some(camera)) = (&state.camera, &self.camera) {
-            let mut target = CameraTarget { data: &mut data, width: bw, height: bh, stride: bw as usize * 4 };
+            let mut target = CameraTarget { data, width: bw, height: bh, stride: bw as usize * 4 };
             paint_camera_mapped(&mut target, camera, placed, shift(p.mapping(&ZoomRect::FULL)));
         }
         let map = shift(p.mapping(&state.crop));
-        let mut frame = InputFrame { data: &mut data, width: bw, height: bh, stride: bw as usize * 4, bgra: false };
+        let mut frame = InputFrame { data, width: bw, height: bh, stride: bw as usize * 4, bgra: false };
         if !state.input.is_empty() {
             paint_input_mapped(&mut frame, &state.input, p.area(), map, &self.highlight, &self.keystrokes, &self.ink);
         }
         if let Some(cursor) = &state.cursor {
             paint_pointer(&mut frame, cursor, map);
         }
+    }
+
+    /// Paints the overlays of `samples` into a transparent layer over the box they touch and
+    /// uploads it: one painting when they all draw the same overlays, else the mean of each
+    /// sample's painting (a blurred frame's moving pointer, or rings carried by a moving crop).
+    fn paint_overlays(&mut self, samples: &[FrameState]) {
+        let Some(first) = samples.first() else { return };
+        let same = samples.iter().all(|s| s.crop == first.crop && s.cursor == first.cursor);
+        let samples = if same { std::slice::from_ref(first) } else { samples };
+        self.overlay_box = samples.iter().filter_map(|s| self.overlay_box(s)).reduce(|a, b| a.union(&b));
+        let Some(b) = self.overlay_box else { return };
+        let (bx, by, bw, bh) = (b.min_x() as u32, b.min_y() as u32, b.width() as u32, b.height() as u32);
+        let mut data = std::mem::take(&mut self.scratch);
+        let size = bw as usize * bh as usize * 4;
+        let mut sum: Vec<u32> = if samples.len() > 1 { vec![0; size] } else { Vec::new() };
+        for state in samples {
+            data.clear();
+            data.resize(size, 0);
+            self.paint_overlay(state, &mut data, (bx, by, bw, bh));
+            for (acc, v) in sum.iter_mut().zip(&data) {
+                *acc += u32::from(*v);
+            }
+        }
+        if samples.len() > 1 {
+            let n = samples.len() as u32;
+            for (out, acc) in data.iter_mut().zip(&sum) {
+                *out = ((acc + n / 2) / n) as u8;
+            }
+        }
+        let p = self.placement;
         let (w, h) = (p.width, p.height);
         if self.overlay.is_none() {
             self.overlay = Some(self.layer(w, h, wgpu::TextureFormat::Rgba8Unorm, "overlay"));
@@ -490,7 +534,21 @@ impl Compositor {
     /// and the camera last given to [`Compositor::set_camera`], and leaves it in
     /// [`Compositor::target`].
     pub fn draw(&mut self, state: &FrameState) {
-        self.paint_overlays(state);
+        self.draw_samples(std::slice::from_ref(state));
+    }
+
+    /// Draws the motion-blurred frame `samples` average (`frame_samples`): every sample's crop
+    /// placement of the recording, averaged. One sample is the sharp frame. They share the
+    /// picture and the overlays of the frame's own moment, as Swift's do; beyond
+    /// [`MotionBlur::MAX_SAMPLES`](cornermark_core::project::MotionBlur) the rest are left out.
+    pub fn draw_samples(&mut self, samples: &[FrameState]) {
+        let Some(state) = samples.first() else { return };
+        let samples = &samples[..samples.len().min(MAX_PLACEMENTS)];
+        self.paint_overlays(samples);
+        // Drawings that differ only in the pointer share one placement of the recording, as
+        // Swift's `drawPointerMoving` does.
+        let samples = if samples.iter().all(|s| s.crop == state.crop) { std::slice::from_ref(state) } else { samples };
+        let samples = &samples[..samples.len().min(MAX_PLACEMENTS)];
         let p = self.placement;
         let (w, h) = (p.width as f32, p.height as f32);
         let frame = p.frame();
@@ -502,13 +560,21 @@ impl Compositor {
         }
         if let Some(source) = &self.source {
             let picture = p.picture(&state.crop);
+            let blurred = samples.len() > 1;
+            let mut placements = [[0.0f32; 4]; MAX_PLACEMENTS];
+            let mut covered = picture;
+            for (slot, sample) in placements.iter_mut().zip(samples) {
+                let r = p.picture(&sample.crop);
+                covered = covered.union(&r);
+                *slot = rect(&r);
+            }
             // The frame's clip cuts what the crop pushes outside it; without a fill nothing clips
             // and the picture fills the video (or spills into a ratio's black bars), as Swift's.
-            let bounds = if framed { frame.inset_by(-1.0, -1.0).intersection(&picture) } else { picture };
+            let bounds = if framed { frame.inset_by(-1.0, -1.0).intersection(&covered) } else { covered };
             let bounds = bounds.intersection(&Rect::new(0.0, 0.0, f64::from(p.width), f64::from(p.height)));
             let draw = Draw {
                 target: [w, h],
-                mode: 1,
+                mode: if blurred { 3 } else { 1 },
                 clip_on: u32::from(framed),
                 quad: rect(&bounds),
                 frame: rect(&frame),
@@ -516,6 +582,9 @@ impl Compositor {
                 pad: 0.0,
                 texels: [source.size.0 as f32, source.size.1 as f32],
                 picture: rect(&picture),
+                count: samples.len() as u32,
+                pad1: [0; 3],
+                placements,
             };
             self.gpu.queue.write_buffer(&source.uniform, 0, bytemuck::bytes_of(&draw));
         }

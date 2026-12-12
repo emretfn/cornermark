@@ -20,7 +20,7 @@ use super::panel::WIDTH;
 use super::window::{MENU_LAYER, VideoEditorWindow};
 
 /// One section of the settings rail, in rail order (Swift `EditorSection`). Later tickets add
-/// their panels (Motion Blur: V3) to [`Section::RAIL`].
+/// their panels to [`Section::RAIL`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Section {
     Cursor,
@@ -34,8 +34,8 @@ pub enum Section {
 
 impl Section {
     /// The sections the rail shows, in its order.
-    pub const RAIL: [Section; 6] =
-        [Section::Cursor, Section::Clicks, Section::Keystrokes, Section::Audio, Section::Camera, Section::Background];
+    pub const RAIL: [Section; 7] =
+        [Section::Cursor, Section::Clicks, Section::Keystrokes, Section::Audio, Section::Camera, Section::Background, Section::MotionBlur];
 
     pub fn raw(self) -> &'static str {
         match self {
@@ -106,6 +106,7 @@ const RAIL_WIDTH: f32 = 48.0;
 const INNER: f32 = WIDTH - 2.0 * space::S16;
 const LABEL_COLUMN: f32 = 64.0;
 const CONTROL: f32 = INNER - LABEL_COLUMN - space::S8;
+const READOUT_WIDTH: f32 = 36.0;
 
 /// The settings column: the rail, then the chosen section.
 pub fn column(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {
@@ -113,34 +114,42 @@ pub fn column(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El
     for section in Section::RAIL {
         rail = rail.child(
             IconButton::new(section.symbol(), section.title())
-                .selected(s.section == section)
+                // A picked zoom takes the panel over, and the rail then marks none.
+                .selected(s.section == section && s.picked_zoom().is_none())
                 .build(t)
                 .key(format!("video.rail.{}", section.raw()))
                 .on_press(move |s: &mut VideoEditorWindow, tx: &mut Tx| {
                     s.section = section;
+                    s.select_zoom(None);
                     tx.instant();
                 }),
         );
     }
-    let body = if s.section == Section::Background { super::panel::panel(s, cx, t) } else { settings(s, cx, t) };
+    let body =
+        if s.picked_zoom().is_some() || s.section != Section::Background { settings(s, cx, t) } else { super::panel::panel(s, cx, t) };
     row().h_full().child(rail).child(el().w(1.0).h_full().fill(t.c(Role::Separator))).child(body)
 }
 
 fn settings(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {
     let section = s.section;
+    let zoom = s.picked_zoom();
+    let title = if zoom.is_some() { tr("Zoom") } else { section.title() };
     let mut body = col()
         .w(WIDTH)
         .padding(space::S16)
         .gap(space::S8)
-        .child(text(section.title()).font(type_::HEADING).color(t.c(Role::TextPrimary)).key("video.panel.title"));
+        .child(text(title).font(type_::HEADING).color(t.c(Role::TextPrimary)).key("video.panel.title"));
     let note = note(s, section);
-    if note.is_empty() {
+    if let Some(zoom) = zoom {
+        body = body.child(super::zooms::panel(s, zoom, t, INNER, LABEL_COLUMN, READOUT_WIDTH));
+    } else if note.is_empty() {
         body = match section {
             Section::Cursor => cursor(s, t, body),
             Section::Clicks => clicks(s, cx, t, body),
             Section::Keystrokes => keystrokes(s, t, body),
             Section::Camera => camera(s, t, body),
             Section::Audio => body.child(super::audio::section(s, t)),
+            Section::MotionBlur => body.child(super::motion_blur::section(s, t, INNER, LABEL_COLUMN, READOUT_WIDTH)),
             _ => body,
         };
     } else {

@@ -30,7 +30,7 @@ impl ZoomRect {
 pub struct FrameState {
     /// Seconds into the recording whose picture the frame shows.
     pub source_time: f64,
-    /// The zoom. Always [`ZoomRect::FULL`] until V3's `ZoomCamera`.
+    /// The part of the recorded area the picture shows ([`crate::zoom::camera_rect`]).
     pub crop: ZoomRect,
     /// `None` when the viewer hid the pointer or the recording has none.
     pub cursor: Option<CursorFrame>,
@@ -60,7 +60,9 @@ pub fn frame_state(project: &RecordingProject, output_time: f64) -> FrameState {
     let camera = project.source.camera.as_ref().and_then(|_| layout::frame(&project.edits.camera, area, source_time));
     FrameState {
         source_time,
-        crop: ZoomRect::FULL,
+        // Zooms sit on the finished video's timeline, so the crop follows output time after
+        // clips have mapped it to the source.
+        crop: crate::zoom::camera_rect(project, output_time),
         cursor: CursorTrack::frame(project, source_time),
         camera,
         input: input_overlay(project, source_time),
