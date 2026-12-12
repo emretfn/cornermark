@@ -34,6 +34,10 @@ cargo-packager-updater = "0.2.3"
 # Signs the update assets in CI. 0.7 writes the Ed25519 signatures cargo-packager-updater checks.
 minisign = "0.7.9"
 base64 = "0.22"
+# GIF output (R6): weezl compresses the frames Cornermark writes itself (with its own palette);
+# gif reads a GIF back (its poster frame, tests).
+gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }
+weezl = "0.1"
 tempfile = "3"
 
 # Unsafe code is forbidden everywhere except the platform modules (crates/cornermark-platform
