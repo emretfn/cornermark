@@ -32,10 +32,10 @@ fn main() {
         cornermark::capture::countdown::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--capture-countdown")).run();
     } else if headless && args.iter().any(|a| a == "--quick-access") {
         cornermark::quick_access::card::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--quick-access")).run();
-    } else if headless && args.iter().any(|a| a == "--pin") {
-        cornermark::pins::view::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--pin")).run();
     } else if headless && args.iter().any(|a| a == "--recording-bar") {
         cornermark::recording::controls::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--recording-bar")).run();
+    } else if headless && args.iter().any(|a| a == "--pin") {
+        cornermark::pins::view::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--pin")).run();
     } else if headless && args.iter().any(|a| a == "--permission-window") {
         cornermark::permission::app().args(args.into_iter().skip(1).filter(|a| a != "--permission-window")).run();
     } else if headless {

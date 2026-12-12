@@ -1,16 +1,20 @@
-//! One recording, from the first frame to the finished file (Swift `Recorder`): the video with the
-//! camera drawn in (R4). The pointer, input and sound tracks join here in R3, R5 and R7.
+//! One recording, from the first frame to the finished file (Swift `Recorder`): the video, and the
+//! Microphone track and System audio track beside it, each in its own file on the video's
+//! timeline, and the camera drawn into the pictures (R4). The pointer and input join here in R5–R7.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use cornermark_core::geometry::Rect;
 
 use crate::RecordingError;
+use crate::audio::{AudioChunk, AudioSource, AudioUnavailable};
 use crate::camera::{CameraDesk, CameraRecording, CameraTrackReport, CameraUnavailable, Downstream};
 use crate::encoder::Encoders;
 use crate::options::FrameFormat;
 use crate::source::{FailureSink, FrameSink, FrameSource, VideoFrame};
+use crate::track::{AudioTrackReport, AudioTrackWriter, TrackKind};
 use crate::writer::{RecordingWriter, WriterReport};
 
 /// A finished recording (Swift `RecordingReport`).
@@ -19,8 +23,45 @@ pub struct RecordingReport {
     pub video: WriterReport,
     /// What the pictures show, in global points.
     pub area: Rect,
+    /// The sound tracks written beside the video, each as long as it.
+    pub audio: Vec<AudioTrackReport>,
     /// The camera, when one was recorded.
     pub camera: Option<CameraTrackReport>,
+}
+
+impl RecordingReport {
+    pub fn track(&self, kind: TrackKind) -> Option<&AudioTrackReport> {
+        self.audio.iter().find(|t| t.kind == kind)
+    }
+}
+
+/// Hears every chunk of a sound as it arrives, on the source's thread.
+pub type OnChunk = Arc<dyn Fn(&AudioChunk) + Send + Sync>;
+
+/// A sound recorded beside the video into its own file (Swift `AudioRecording`).
+pub struct AudioRecording {
+    pub source: Box<dyn AudioSource>,
+    pub output: PathBuf,
+    /// Mixes every channel into one.
+    pub mono: bool,
+    /// Every chunk as it arrives, on the source's thread (the level meter, the log).
+    pub on_chunk: Option<OnChunk>,
+}
+
+impl AudioRecording {
+    pub fn new(source: Box<dyn AudioSource>, output: &Path) -> AudioRecording {
+        AudioRecording { source, output: output.to_path_buf(), mono: false, on_chunk: None }
+    }
+
+    pub fn mono(mut self, mono: bool) -> AudioRecording {
+        self.mono = mono;
+        self
+    }
+
+    pub fn on_chunk(mut self, f: OnChunk) -> AudioRecording {
+        self.on_chunk = Some(f);
+        self
+    }
 }
 
 /// Something to do with every frame before it is written (the compositor, click marks, the
@@ -35,6 +76,9 @@ pub struct Recorder {
     stage: Option<FrameStage>,
     writer: Mutex<Option<Arc<RecordingWriter>>>,
     format: Option<FrameFormat>,
+    audio: Vec<(TrackKind, AudioRecording)>,
+    tracks: Vec<(TrackKind, Arc<AudioTrackWriter>)>,
+    audio_failures: BTreeMap<TrackKind, AudioUnavailable>,
     camera: Option<CameraRecording>,
     desk: Option<Arc<CameraDesk>>,
     camera_failure: Option<CameraUnavailable>,
@@ -50,6 +94,9 @@ impl Recorder {
             stage: None,
             writer: Mutex::new(None),
             format: None,
+            audio: Vec::new(),
+            tracks: Vec::new(),
+            audio_failures: BTreeMap::new(),
             camera: None,
             desk: None,
             camera_failure: None,
@@ -60,6 +107,28 @@ impl Recorder {
     pub fn with_stage(mut self, stage: FrameStage) -> Recorder {
         self.stage = Some(stage);
         self
+    }
+
+    /// Records the Microphone track beside the video.
+    pub fn with_microphone(mut self, recording: AudioRecording) -> Recorder {
+        self.audio.push((TrackKind::Microphone, recording));
+        self
+    }
+
+    /// Records the System audio track beside the video.
+    pub fn with_system_audio(mut self, recording: AudioRecording) -> Recorder {
+        self.audio.push((TrackKind::System, recording));
+        self
+    }
+
+    /// Whether a sound of `kind` was asked for.
+    pub fn records(&self, kind: TrackKind) -> bool {
+        self.audio.iter().any(|(k, _)| *k == kind)
+    }
+
+    /// Why a sound source is not recorded, when it could not start (or its file failed).
+    pub fn audio_failures(&self) -> &BTreeMap<TrackKind, AudioUnavailable> {
+        &self.audio_failures
     }
 
     /// Draws `camera` into every frame (Swift `Recorder(camera:)` without an output file).
@@ -129,6 +198,7 @@ impl Recorder {
         )?);
         self.format = Some(format);
         *self.writer.lock().unwrap_or_else(|e| e.into_inner()) = Some(writer.clone());
+        self.start_audio(&writer);
         let stage = self.stage.clone();
         let downstream: Downstream = Arc::new(move |frame: VideoFrame| match &stage {
             Some(stage) => stage(frame).iter().for_each(|f| writer.append(f)),
@@ -140,6 +210,10 @@ impl Recorder {
         };
         if let Err(e) = self.source.start(sink, failed) {
             self.stop_camera();
+            self.stop_audio();
+            for (_, track) in self.tracks.drain(..) {
+                track.cancel();
+            }
             if let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 writer.cancel();
             }
@@ -174,6 +248,43 @@ impl Recorder {
         }
     }
 
+    /// Sound starts before the pictures, so the first frame already has sound under it.
+    fn start_audio(&mut self, writer: &Arc<RecordingWriter>) {
+        let real_time = self.source.delivers_in_real_time();
+        for (kind, recording) in &mut self.audio {
+            let w = writer.clone();
+            let track = Arc::new(AudioTrackWriter::new(
+                *kind,
+                &recording.output,
+                recording.mono,
+                real_time,
+                self.encoders.clone(),
+                Arc::new(move || w.mapping()),
+            ));
+            let (t, on_chunk) = (track.clone(), recording.on_chunk.clone());
+            let sink = Arc::new(move |chunk: AudioChunk| {
+                if let Some(f) = &on_chunk {
+                    f(&chunk);
+                }
+                t.append(chunk);
+            });
+            match recording.source.start(sink) {
+                Ok(()) => self.tracks.push((*kind, track)),
+                Err(e) => {
+                    self.audio_failures.insert(*kind, e);
+                }
+            }
+        }
+    }
+
+    fn stop_audio(&mut self) {
+        for (kind, recording) in &mut self.audio {
+            if self.tracks.iter().any(|(k, _)| k == kind) {
+                recording.source.stop();
+            }
+        }
+    }
+
     pub fn pause(&self) {
         if let Some(w) = self.writer() {
             w.pause();
@@ -195,17 +306,44 @@ impl Recorder {
     pub fn stop(&mut self) -> Result<RecordingReport, RecordingError> {
         self.source.stop();
         self.stop_camera();
-        let writer = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or(RecordingError::NoFrames)?;
-        let video = writer.finish()?;
+        self.stop_audio();
+        let tracks = std::mem::take(&mut self.tracks);
+        let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+            tracks.iter().for_each(|(_, t)| t.cancel());
+            return Err(RecordingError::NoFrames);
+        };
+        let video = match writer.finish() {
+            Ok(v) => v,
+            Err(e) => {
+                tracks.iter().for_each(|(_, t)| t.cancel());
+                return Err(e);
+            }
+        };
+        let video_end = video.duration + 1.0 / f64::from(video.format.fps);
+        let mut audio = Vec::new();
+        for (kind, track) in tracks {
+            match track.finish(video_end) {
+                Ok(Some(made)) => audio.push(made),
+                Ok(None) => {}
+                Err(e) => {
+                    self.audio_failures.insert(kind, AudioUnavailable::Failed(e.to_string()));
+                    track.cancel();
+                }
+            }
+        }
         let paused: f64 = video.pauses.iter().map(|p| p.to - p.from).sum();
         let camera = self.desk.as_ref().map(|d| d.report(video.first_frame_time, video.duration + paused, &video.pauses));
-        Ok(RecordingReport { video, area: self.source.point_area(), camera })
+        Ok(RecordingReport { video, area: self.source.point_area(), audio, camera })
     }
 
     /// Ends the recording and deletes its file.
     pub fn cancel(&mut self) {
         self.source.stop();
         self.stop_camera();
+        self.stop_audio();
+        for (_, track) in self.tracks.drain(..) {
+            track.cancel();
+        }
         if let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() {
             writer.cancel();
         }

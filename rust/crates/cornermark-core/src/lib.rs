@@ -5,6 +5,7 @@
 
 pub mod annotation_geometry;
 pub mod arrow_shape;
+pub mod audio_level;
 pub mod camera;
 pub mod capture_store;
 pub mod crop_geometry;

@@ -67,9 +67,9 @@ impl Shell {
         PanelInputs {
             shortcuts: settings::lock(&self.settings).value().shortcuts(),
             update: self.updates.state.panel(),
+            recording: self.features.recording_phase(),
             pins: self.pins.as_ref().map(pins::Pins::summaries).unwrap_or_default(),
             recent: self.history.as_ref().map(history::History::recent).unwrap_or_default(),
-            recording: self.features.recording_phase(),
             ..PanelInputs::default()
         }
     }

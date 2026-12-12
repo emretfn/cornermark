@@ -38,7 +38,7 @@ fn failed(what: &str, e: windows::core::Error) -> MediaError {
 }
 
 /// COM on this thread (multithreaded) and Media Foundation for the process.
-fn start() -> Result<(), MediaError> {
+pub(super) fn start() -> Result<(), MediaError> {
     static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
     // SAFETY: CoInitializeEx may be called on any thread; a thread already in another apartment
     // answers RPC_E_CHANGED_MODE, which is fine for Media Foundation's free-threaded objects.

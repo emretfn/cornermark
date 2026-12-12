@@ -53,6 +53,7 @@ fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
         default_folder: Arc::new(move || folder.clone()),
         countdown_tick: Duration::from_millis(100),
         notice: Arc::new(move |h| huds.lock().unwrap().push(h)),
+        audio: recording::audio::AudioServices::scripted(),
     }
 }
 

@@ -49,6 +49,7 @@ fn services(dir: &Path, huds: Arc<Mutex<Vec<Hud>>>) -> Services {
         default_folder: Arc::new(move || folder.clone()),
         countdown_tick: Duration::from_millis(100),
         notice: Arc::new(move |h| huds.lock().unwrap().push(h)),
+        audio: recording::audio::AudioServices::scripted(),
     }
 }
 
@@ -221,7 +222,7 @@ fn the_menu_bar_shows_the_time_while_a_recording_runs() {
     use cornermark::menu::model::UpdateState;
     use cornermark::tray::{StatusIcon, accessibility_label, status_icon, status_title};
     let available = UpdateState::Available { version: "9.9.9".into() };
-    let running = Status { phase: Phase::Recording, seconds: 65.4, area: None, dims: false };
+    let running = Status { phase: Phase::Recording, seconds: 65.4, area: None, dims: false, hears_microphone: false, microphone: None };
     let paused = Status { phase: Phase::Paused, ..running };
     let counting = Status { phase: Phase::CountingDown(2), ..running };
     assert_eq!(status_title(RELEASE, &UpdateState::Idle, Some(&running)), "1:05");
@@ -255,6 +256,7 @@ struct App {
     recordings: Recordings,
     phases: Arc<Mutex<Vec<Phase>>>,
     cards: Option<quick_access::QuickAccess>,
+    history: Option<cornermark::history::History>,
     result: Result<(), String>,
 }
 
@@ -324,6 +326,14 @@ fn app(name: &str, events: &str, with_cards: Option<Arc<Seen>>, setup: impl FnOn
         };
         quick_access::install(&mut app, store.clone(), &capturer, services)
     });
+    let history_services = cornermark::history::Services {
+        clock: Arc::new(cornermark::history::unix_now),
+        local: Arc::new(|t| cornermark_platform::local_time(t).0),
+        copy_png: Arc::new(|_| true),
+        copy_file: Arc::new(|_| true),
+        seams: Arc::new(cornermark::history::NotYet),
+    };
+    let history = cornermark::history::install(&mut app, store.clone(), &capturer, cards.clone(), dir.join("History"), history_services);
     let huds = Arc::new(Mutex::new(Vec::new()));
     let recordings = recording::install(&mut app, store.clone(), services(&dir, huds), Some(capturer));
     let phases = Arc::new(Mutex::new(Vec::new()));
@@ -339,7 +349,7 @@ fn app(name: &str, events: &str, with_cards: Option<Arc<Seen>>, setup: impl FnOn
     let tree = dir.join("tree.json");
     let args = ["--script", script.to_str().unwrap(), "--size", "600x400", "--realtime", "--tree", tree.to_str().unwrap()];
     let result = app.args(args.map(String::from)).try_run().map(|_| ());
-    App { dir, store, recordings, phases, cards, result }
+    App { dir, store, recordings, phases, cards, history, result }
 }
 
 fn link(query: &str) -> String {
@@ -473,8 +483,8 @@ fn the_recording_overlay_shows_its_panel_and_records_from_its_buttons() {
     }
     let link = format!("{}://record-screen", cornermark::identity::current().url_scheme);
     // An area big enough to hold the panel; Record MP4 on the panel records it. The options menu
-    // picks 30 fps (the settings start at 60 here), and the microphone toggle, whose ticket (R3)
-    // has not come, changes nothing.
+    // picks 30 fps (the settings start at 60 here), and the microphone toggle turns the microphone
+    // on (R3; the scripted microphone is allowed, so nothing is asked).
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{link}"}},
             {{"t": 0.5, "window": "capture-1", "type": "drag", "x": 40, "y": 40, "dx": 520, "dy": 340, "dur": 0.2}},
@@ -500,7 +510,8 @@ fn the_recording_overlay_shows_its_panel_and_records_from_its_buttons() {
     assert_eq!((info.width, info.height), (520, 340), "the dragged area");
     let settings = lock(&run.store).value().recording.clone();
     assert_eq!(settings.fps, 30, "the options menu wrote the Recording settings");
-    assert!(!settings.audio.microphone, "a source whose ticket has not come stays off");
+    assert!(settings.audio.microphone, "the toggle wrote the Audio settings");
+    assert!(cornermark_platform::audio::read_audio(&path).is_ok(), "the video carries the microphone's sound");
     std::fs::remove_dir_all(&run.dir).unwrap();
 }
 
@@ -560,4 +571,45 @@ fn a_source_shows_on_only_when_wanted_and_allowed() {
         state.note,
         Some(SourceNote::Blocked("Turn on Cornermark in System Settings > Privacy & Security > Input Monitoring, then reopen it.".into()))
     );
+}
+
+#[test]
+fn a_saved_recording_is_listed_in_history_as_a_video_with_its_first_frame() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    use cornermark_core::capture_store::{CaptureFilter, VideoFormat};
+    let url = link("display=1&x=0&y=0&width=320&height=180&style=video");
+    let events = format!(
+        r#"[{{"t": 0.1, "open_url": "{url}"}},
+            {{"t": 0.2, "window": "recording-controls"}},
+            {{"t": 0.2, "key": "recording.time", "wait_s": 10, "type": "move"}},
+            {{"t": 0.6, "key": "recording.stop", "type": "click"}},
+            {{"t": 1.6, "type": "move", "x": 10, "y": 10}}]"#
+    );
+    let run = app("history", &events, Some(Arc::new(Seen::default())), |s| {
+        lock(s).update(|v| v.recording.show_quick_access = true);
+    });
+    run.result.as_ref().unwrap();
+    let history = run.history.as_ref().expect("history installed");
+    let start = Instant::now();
+    while history.list(&CaptureFilter::default()).is_empty() && start.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let records = history.list(&CaptureFilter::default());
+    assert_eq!(records.len(), 1, "the recording is listed once");
+    let record = &records[0];
+    let file = run.dir.join("Desktop").join("Cornermark Recording 2026-12-12 at 09.30.00.mp4");
+    let video = record.video.as_ref().expect("listed as a recording, not a picture");
+    assert_eq!(video.format, VideoFormat::Video);
+    assert_eq!(video.path(), file, "the video stays where the recorder saved it");
+    assert!(video.duration > 0.0);
+    assert_eq!(record.kind, cornermark_core::document::CaptureKind::Area);
+    assert_eq!((record.pixel_size.width, record.pixel_size.height), (320.0, 180.0));
+    let poster = history.store().paths(record).image;
+    let png = cornermark_capture::Bitmap::decode_png(&std::fs::read(&poster).unwrap()).expect("the poster is a PNG");
+    assert_eq!((png.width(), png.height()), (320, 180), "the first frame at the video's size");
+    assert!((90..=102).contains(&png.pixel(160, 20)[2]), "a synthetic frame (blue 96 after H.264)");
+    assert!(file.exists(), "listing does not move the video");
+    std::fs::remove_dir_all(&run.dir).unwrap();
 }
