@@ -552,6 +552,17 @@ pub fn process_cpu_time() -> Option<std::time::Duration> {
 pub mod audio;
 pub mod media;
 
+pub mod text {
+    use crate::text::{RecognizeError, Recognized};
+
+    /// Windows' OCR arrives with W5.
+    pub const AVAILABLE: bool = false;
+
+    pub fn recognize(_width: u32, _height: u32, _rgba: &[u8]) -> Result<Recognized, RecognizeError> {
+        Err(RecognizeError::Unsupported)
+    }
+}
+
 /// No live camera on this system yet (W3 brings Windows' capture).
 pub mod camera {
     use crate::camera::{CameraError, OnPicture};

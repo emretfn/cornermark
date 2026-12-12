@@ -95,6 +95,51 @@ pub struct NotYet;
 
 impl Seams for NotYet {}
 
+/// The app's card seams in one place, each from its own ticket (Annotate E1, Pin C7, Copy Text
+/// C6, Convert to GIF R6). A seam without its own field goes to `rest` (the recording card's
+/// Play, Reveal, Copy: [`Live`]); with no `rest` either, it reports not available yet.
+#[derive(Clone, Default)]
+pub struct CardSeams {
+    pub annotate: Option<Arc<dyn Seams>>,
+    pub pin: Option<Arc<dyn Seams>>,
+    pub recognize_text: Option<Arc<dyn Seams>>,
+    pub make_gif: Option<Arc<dyn Seams>>,
+    pub rest: Option<Arc<dyn Seams>>,
+}
+
+impl CardSeams {
+    fn or_rest<'a>(&'a self, own: &'a Option<Arc<dyn Seams>>) -> &'a dyn Seams {
+        own.as_deref().or(self.rest.as_deref()).unwrap_or(&NotYet)
+    }
+}
+
+impl Seams for CardSeams {
+    fn annotate(&self, card: &Card) -> Outcome {
+        self.or_rest(&self.annotate).annotate(card)
+    }
+    fn pin(&self, card: &Card) -> Outcome {
+        self.or_rest(&self.pin).pin(card)
+    }
+    fn recognize_text(&self, card: &Card) -> Outcome {
+        self.or_rest(&self.recognize_text).recognize_text(card)
+    }
+    fn play(&self, file: &Path) -> Outcome {
+        self.or_rest(&None).play(file)
+    }
+    fn reveal(&self, file: &Path) -> Outcome {
+        self.or_rest(&None).reveal(file)
+    }
+    fn copy_file(&self, file: &Path) -> Outcome {
+        self.or_rest(&None).copy_file(file)
+    }
+    fn make_gif(&self, recording: &crate::capture::output::DeliveredRecording) -> Outcome {
+        self.or_rest(&self.make_gif).make_gif(recording)
+    }
+    fn edit_recording(&self, folder: &Path) -> Outcome {
+        self.or_rest(&None).edit_recording(folder)
+    }
+}
+
 /// The live app: a recording's card plays, reveals and copies its file; the rest is not available yet.
 pub struct Live;
 
@@ -835,6 +880,56 @@ pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, capturer: &Cap
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Answers every seam with Done, to see which seams reach it.
+    struct Yes;
+    impl Seams for Yes {
+        fn pin(&self, _: &Card) -> Outcome {
+            Outcome::Done
+        }
+        fn play(&self, _: &std::path::Path) -> Outcome {
+            Outcome::Done
+        }
+        fn make_gif(&self, _: &crate::capture::output::DeliveredRecording) -> Outcome {
+            Outcome::Done
+        }
+    }
+
+    #[test]
+    fn card_seams_use_their_own_field_then_the_rest() {
+        let picture = Bitmap::filled(2, 2, [255; 4]);
+        let card = Card {
+            id: 1,
+            image: picture.clone(),
+            thumbnail: picture,
+            point_scale: 1.0,
+            created: [2026, 12, 12, 9, 30, 0],
+            state: model::CardState::Visible,
+            remaining: None,
+            recording: None,
+        };
+        let file = std::path::Path::new("a.mov");
+        let none = CardSeams::default();
+        assert_eq!(none.pin(&card), Outcome::NotAvailableYet(Feature::Pins));
+        assert_eq!(none.play(file), Outcome::NotAvailableYet(Feature::Recording));
+        let rest = CardSeams { rest: Some(Arc::new(Yes)), ..CardSeams::default() };
+        assert_eq!(rest.pin(&card), Outcome::Done);
+        assert_eq!(rest.play(file), Outcome::Done);
+        let own = CardSeams { pin: Some(Arc::new(NotYet)), rest: Some(Arc::new(Yes)), ..CardSeams::default() };
+        assert_eq!(own.pin(&card), Outcome::NotAvailableYet(Feature::Pins), "its own field wins");
+        assert_eq!(own.play(file), Outcome::Done);
+        let video = crate::capture::output::DeliveredRecording {
+            path: file.into(),
+            format: model::RecordingFormat::Video,
+            duration: std::time::Duration::from_secs(2),
+            kind: cornermark_core::document::CaptureKind::Area,
+        };
+        assert_eq!(none.make_gif(&video), Outcome::NotAvailableYet(Feature::Recording));
+        assert_eq!(rest.make_gif(&video), Outcome::Done, "no field of its own: the rest");
+        let gif = CardSeams { make_gif: Some(Arc::new(Yes)), rest: Some(Arc::new(NotYet)), ..CardSeams::default() };
+        assert_eq!(gif.make_gif(&video), Outcome::Done, "its own field");
+        assert_eq!(gif.play(file), Outcome::NotAvailableYet(Feature::Recording), "play still goes to the rest");
+    }
 
     #[test]
     fn slot_names_are_stable() {

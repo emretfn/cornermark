@@ -156,6 +156,8 @@ struct Inner {
     last_selection: Mutex<Option<Rect>>,
     scrolling: scrolling::Scrolling,
     delivered: Mutex<Vec<Delivered>>,
+    /// What the capture under way does with its picture instead of delivering it ([`Capturer::begin_with`]).
+    completion: Mutex<Option<Completion>>,
     me: OnceLock<Weak<Inner>>,
     /// The timer's countdown overlay, made the first time a timer runs.
     countdown: Mutex<Option<OverlayHandle<Countdown>>>,
@@ -188,6 +190,9 @@ impl Default for Timing {
     }
 }
 
+/// Takes a capture's picture instead of [`output::deliver`]. Runs on the capture's worker thread.
+type Completion = Box<dyn FnOnce(session::CaptureOutput) + Send>;
+
 /// Hears a capture after [`output::deliver`] handled it: the picture and what was done. Runs on
 /// the capture's worker thread.
 pub type Delivered = Arc<dyn Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync>;
@@ -219,6 +224,7 @@ impl Capturer {
             last_selection: Mutex::default(),
             scrolling: scrolling::Scrolling::default(),
             delivered: Mutex::default(),
+            completion: Mutex::default(),
             me: OnceLock::new(),
             on_record: Mutex::default(),
             panel,
@@ -237,6 +243,16 @@ impl Capturer {
     /// display under the pointer; a full-display capture takes that display at once; Capture
     /// Previous Area takes the last area again without an overlay. Recording arrives with R1.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
+        self.start(mode, None)
+    }
+
+    /// Starts a capture in `mode` whose picture goes to `then` instead of being delivered: no
+    /// sound, copy, save, card or listener (Swift `beginCapture(_:then:)`, as Capture Text uses it).
+    pub fn begin_with(&self, mode: CaptureMode, then: impl FnOnce(session::CaptureOutput) + Send + 'static) -> Dispatched {
+        self.start(mode, Some(Box::new(then)))
+    }
+
+    fn start(&self, mode: CaptureMode, completion: Option<Completion>) -> Dispatched {
         // The recording overlay needs a recording controller to hand its choice to (R1).
         if mode == CaptureMode::Recording && self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
             return Dispatched::NotAvailableYet(Feature::Capture);
@@ -247,6 +263,7 @@ impl Capturer {
             return Dispatched::Done;
         }
         inner.end_session();
+        *inner.completion.lock().unwrap_or_else(|e| e.into_inner()) = completion;
         let serial = inner.serial.fetch_add(1, Ordering::SeqCst) + 1;
         let previous = if mode == CaptureMode::PreviousArea { self.last_selection() } else { None };
         let timer_seconds = lock(&inner.settings).value().timer_seconds.clamp(1, 60) as i32;
@@ -702,6 +719,10 @@ impl Inner {
     fn deliver(&self, serial: u64, outcome: Outcome) {
         match outcome {
             Outcome::Captured(shot) => {
+                if let Some(then) = self.completion.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    then(shot);
+                    return;
+                }
                 let settings = lock(&self.settings).value().clone();
                 let done = output::deliver(&shot.image, &settings, self.services.outputs.as_ref());
                 if let Some(hud) = done.hud.clone() {
