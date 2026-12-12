@@ -122,8 +122,7 @@ fn typed_keys_join_one_badge_and_a_shortcut_starts_a_new_one() {
 
 #[test]
 fn long_typing_keeps_the_newest_characters() {
-    let keys: Vec<KeyEvent> =
-        (0..30).map(|i| key(f64::from(i) * 0.1, &char::from(b'a' + (i % 26) as u8).to_string(), false)).collect();
+    let keys: Vec<KeyEvent> = (0..30).map(|i| key(f64::from(i) * 0.1, &char::from(b'a' + (i % 26) as u8).to_string(), false)).collect();
     let text = state(&[], &keys, None, None, 3.0).badge.unwrap().text;
     assert_eq!(text.chars().count(), KeystrokeDisplay::MAX_CHARACTERS);
     assert!(text.ends_with("abcd"));
@@ -148,7 +147,10 @@ fn hidden_marks_draw_nothing() {
 #[test]
 fn defaults_match_swift() {
     let h = ClickHighlight::default();
-    assert_eq!((h.is_visible, h.color, h.style, h.size, h.animates), (false, ClickColor::Lemon, ClickStyle::Outline, ClickSize::Medium, true));
+    assert_eq!(
+        (h.is_visible, h.color, h.style, h.size, h.animates),
+        (false, ClickColor::Lemon, ClickStyle::Outline, ClickSize::Medium, true)
+    );
     let k = KeystrokeDisplay::default();
     assert_eq!(
         (k.is_visible, k.keys, k.position, k.size, k.theme),
@@ -161,7 +163,8 @@ fn defaults_match_swift() {
 /// The project's marks as the golden track's input states, sampled where Swift sampled them.
 fn check_track(name: &str) -> usize {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/golden/video");
-    let project: Value = serde_json::from_str(&std::fs::read_to_string(root.join(format!("projects/{name}.project.json"))).unwrap()).unwrap();
+    let project: Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join(format!("projects/{name}.project.json"))).unwrap()).unwrap();
     let track: Value = serde_json::from_str(&std::fs::read_to_string(root.join(format!("tracks/{name}.json"))).unwrap()).unwrap();
     let f = |v: &Value| v.as_f64().unwrap();
     let clicks: Vec<ClickEvent> = project["events"]["clicks"]

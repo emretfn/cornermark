@@ -359,7 +359,10 @@ impl Recorder {
 
     /// The clicks and keys on the video's timeline: measured from the first frame, a pause's time
     /// left out, anything before the first frame, after the last or inside a pause dropped.
-    fn input_events(&self, video: &crate::writer::WriterReport) -> (Vec<cornermark_core::input::ClickEvent>, Vec<cornermark_core::input::KeyEvent>) {
+    fn input_events(
+        &self,
+        video: &crate::writer::WriterReport,
+    ) -> (Vec<cornermark_core::input::ClickEvent>, Vec<cornermark_core::input::KeyEvent>) {
         use crate::writer::RecordingPause;
         let paused: f64 = video.pauses.iter().map(|p| p.to - p.from).sum();
         let end = video.duration + paused;

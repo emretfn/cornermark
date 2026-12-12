@@ -430,8 +430,11 @@ impl InputOverlay {
         let since = t - keys[start].t;
         let enter = (since / KeystrokeDisplay::ENTER).clamp(0.0, 1.0);
         let eased = 1.0 - (1.0 - enter).powi(3);
-        let opacity =
-            if age <= KeystrokeDisplay::HOLD { (since / 0.06).min(1.0) } else { 1.0 - (age - KeystrokeDisplay::HOLD) / KeystrokeDisplay::FADE };
+        let opacity = if age <= KeystrokeDisplay::HOLD {
+            (since / 0.06).min(1.0)
+        } else {
+            1.0 - (age - KeystrokeDisplay::HOLD) / KeystrokeDisplay::FADE
+        };
         Some(KeyBadge { text, scale: 0.9 + 0.1 * eased, opacity: opacity.clamp(0.0, 1.0) })
     }
 }

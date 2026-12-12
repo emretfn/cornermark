@@ -56,9 +56,18 @@ struct Take {
 }
 
 /// Frames from `origin` seconds on the source clock; the script's zero at `origin - lead`.
-fn record(path: &Path, capture: InputCapture, marks: Option<InputMarks>, frames: u32, skipping: BTreeSet<u32>, origin: f64, lead: f64) -> Result<Take, RecordingError> {
+fn record(
+    path: &Path,
+    capture: InputCapture,
+    marks: Option<InputMarks>,
+    frames: u32,
+    skipping: BTreeSet<u32>,
+    origin: f64,
+    lead: f64,
+) -> Result<Take, RecordingError> {
     let pacing = Pacing::Scripted { frames, skipping, origin_ns: (origin * 1e9) as i64 };
-    let source = SyntheticFrameSource::new(DISPLAY_FRAME, 1.0, Some(AREA), RecordingOptions { fps: FPS, ..RecordingOptions::default() }, pacing);
+    let source =
+        SyntheticFrameSource::new(DISPLAY_FRAME, 1.0, Some(AREA), RecordingOptions { fps: FPS, ..RecordingOptions::default() }, pacing);
     let input = ScriptedInputSource::new(script(), capture, InputPacing::Fixed { origin: origin - lead, seconds: 4.0 });
     let mut recorder = Recorder::new(Box::new(source), Arc::new(SystemEncoders), path, 0.2).with_input(Box::new(input));
     if let Some(m) = marks {
@@ -105,7 +114,11 @@ fn clicks_and_keys_land_on_the_video_timeline() {
     let shortcuts = InputCapture { clicks: false, keys: Some(KeystrokeKeys::Shortcuts) };
     let s = record(&dir.path().join("shortcuts.mp4"), shortcuts, None, 75, BTreeSet::new(), 0.0, 0.0).expect("recorded");
     assert!(s.report.clicks.is_empty(), "clicks off stores no click");
-    assert_eq!(s.report.keys.iter().map(|k| k.label.as_str()).collect::<Vec<_>>(), ["\u{2318}K"], "Shortcuts only never stores a typed key");
+    assert_eq!(
+        s.report.keys.iter().map(|k| k.label.as_str()).collect::<Vec<_>>(),
+        ["\u{2318}K"],
+        "Shortcuts only never stores a typed key"
+    );
 }
 
 #[test]
@@ -145,7 +158,8 @@ fn a_still_screen_still_shows_its_marks_grow_and_fade() {
     assert_eq!(f.len(), 45 + filled);
     // 0.6 s: the ring (0.45 s) still shows in a filled picture.
     let times = media::read_video(&path, &mut |_, _| {}).unwrap().frame_times_ns;
-    let index = |s: f64| times.iter().position(|t| (*t as f64 / 1e9 - s).abs() < 0.5 / f64::from(FPS)).unwrap();
+    // The picture showing at `s`: the last one at or before it.
+    let index = |s: f64| times.iter().rposition(|t| (*t as f64 / 1e9) <= s + 1e-3).unwrap();
     assert!(lemon(&f[index(0.6)], 72.0, 328.0, 342.0), "the ring still grows and fades while the screen is still");
     assert!(!lemon(&f[index(1.0)], 72.0, 328.0, 342.0), "and a clean picture follows once it is gone");
 }
@@ -164,7 +178,11 @@ fn the_live_boundary_keeps_what_swift_keeps() {
     }
     assert_eq!(read(&key(1, true, false, true), ALL), None, "no key is kept while secure input is on");
     assert_eq!(read(&key(1, true, true, false), ALL), None, "a held key's repeats are left out");
-    assert_eq!(read(&key(1, false, false, false), InputCapture { clicks: true, keys: Some(KeystrokeKeys::Shortcuts) }), None, "Shortcuts only leaves out typing");
+    assert_eq!(
+        read(&key(1, false, false, false), InputCapture { clicks: true, keys: Some(KeystrokeKeys::Shortcuts) }),
+        None,
+        "Shortcuts only leaves out typing"
+    );
     assert_eq!(read(&key(1, true, false, false), InputCapture { clicks: true, keys: None }), None, "keys off keeps no key");
     // Global points, y up: 500 up from the bottom of a 600-point area is 100 down from its top.
     match read(&RawInput::Press { x: 100.0, y: 500.0 }, ALL) {

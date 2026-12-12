@@ -14,7 +14,13 @@ const LEMON: Rgba = Rgba::new(0.9, 0.9, 0.2, 1.0);
 
 fn ink() -> InputInk {
     InputInk {
-        clicks: [LEMON, Rgba::new(1.0, 1.0, 1.0, 1.0), Rgba::new(0.95, 0.55, 0.16, 1.0), Rgba::new(0.9, 0.19, 0.23, 1.0), Rgba::new(0.18, 0.75, 0.36, 1.0)],
+        clicks: [
+            LEMON,
+            Rgba::new(1.0, 1.0, 1.0, 1.0),
+            Rgba::new(0.95, 0.55, 0.16, 1.0),
+            Rgba::new(0.9, 0.19, 0.23, 1.0),
+            Rgba::new(0.18, 0.75, 0.36, 1.0),
+        ],
         halo: Rgba::new(0.0, 0.0, 0.0, 0.45),
         badge_fill: [Rgba::new(0.1, 0.1, 0.1, 0.88), Rgba::new(1.0, 1.0, 1.0, 1.0)],
         badge_text: [Rgba::new(0.95, 0.95, 0.95, 1.0), Rgba::new(0.1, 0.1, 0.1, 1.0)],

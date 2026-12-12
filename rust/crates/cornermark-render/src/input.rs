@@ -8,7 +8,9 @@
 
 use cornermark_core::document::{Rgba, TextStylePreset};
 use cornermark_core::geometry::{Point, Rect, Size};
-use cornermark_core::input::{ClickColor, ClickHighlight, ClickRing, ClickStyle, InputOverlayState, KeyBadge, KeystrokeDisplay, KeystrokeTheme};
+use cornermark_core::input::{
+    ClickColor, ClickHighlight, ClickRing, ClickStyle, InputOverlayState, KeyBadge, KeystrokeDisplay, KeystrokeTheme,
+};
 use tiny_skia::{BlendMode, Color, FillRule, LineCap, Mask, Pixmap, PixmapPaint, Transform};
 
 use crate::paint::{Target, ellipse_path, rounded_rect_path, shadowed};

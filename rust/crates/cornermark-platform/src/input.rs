@@ -36,7 +36,10 @@ pub struct RawKey {
 #[derive(Clone, Debug, PartialEq)]
 pub enum RawInput {
     /// A left or right mouse press, in global points (y up, as [`crate::pointer_location`]).
-    Press { x: f64, y: f64 },
+    Press {
+        x: f64,
+        y: f64,
+    },
     Key(RawKey),
 }
 

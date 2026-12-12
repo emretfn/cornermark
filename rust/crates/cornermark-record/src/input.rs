@@ -12,7 +12,8 @@ use std::time::Duration;
 
 use cornermark_core::geometry::{Rect, Size};
 use cornermark_core::input::{
-    ClickEvent, ClickHighlight, InputCapture, InputOverlay, InputOverlayState, KeyEvent, KeyLabel, KeyLabelStyle, KeyModifiers, KeystrokeDisplay,
+    ClickEvent, ClickHighlight, InputCapture, InputOverlay, InputOverlayState, KeyEvent, KeyLabel, KeyLabelStyle, KeyModifiers,
+    KeystrokeDisplay,
 };
 use cornermark_platform::input::{InputWatch, RawInput, RawKey, WatchError};
 use cornermark_render::input::{InputFrame, InputInk, paint_input};
@@ -120,7 +121,12 @@ impl LiveInputSource {
 
 fn modifiers(k: &RawKey) -> KeyModifiers {
     let mut m = KeyModifiers::empty();
-    for (on, flag) in [(k.control, KeyModifiers::CONTROL), (k.option, KeyModifiers::OPTION), (k.shift, KeyModifiers::SHIFT), (k.command, KeyModifiers::COMMAND)] {
+    for (on, flag) in [
+        (k.control, KeyModifiers::CONTROL),
+        (k.option, KeyModifiers::OPTION),
+        (k.shift, KeyModifiers::SHIFT),
+        (k.command, KeyModifiers::COMMAND),
+    ] {
         if on {
             m = m | flag;
         }
