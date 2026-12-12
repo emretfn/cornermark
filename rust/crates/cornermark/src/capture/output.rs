@@ -64,6 +64,8 @@ pub struct DeliveredRecording {
     pub path: PathBuf,
     pub format: crate::quick_access::model::RecordingFormat,
     pub duration: std::time::Duration,
+    /// What was filmed (a GIF made from it is listed the same way).
+    pub kind: cornermark_core::document::CaptureKind,
 }
 
 /// Plays the sound, copies, saves, as `settings` ask, in Swift's order.

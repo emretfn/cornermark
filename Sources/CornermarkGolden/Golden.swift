@@ -19,6 +19,7 @@ public enum Golden {
         case pins
         case history
         case migration
+        case gif
     }
 
     /// Files by path relative to the fixture root, such as `url-actions/parses.json`.
@@ -40,6 +41,7 @@ public enum Golden {
         case .pins: files = PinFixtures.files()
         case .history: files = HistoryFixtures.files()
         case .migration: files = MigrationFixtures.files()
+        case .gif: files = try GifFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
     }
