@@ -11,7 +11,8 @@
 //!
 //! Tests and isolated instances use [`SyntheticCameraSource`]: it never opens a camera and never
 //! asks for access. A live source must not ask either; Settings asks (Swift `CameraAccess`).
-//! Writing the camera to its own file beside a project (Swift `camera.mp4`) is R7's.
+//! A project writes the camera to its own file instead ([`CameraRecording::output`], Swift
+//! `camera.mp4`), on the video's timeline, with a blank picture before the camera's first.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -306,17 +307,26 @@ impl CameraLook {
     }
 }
 
-/// The camera recorded beside the screen (Swift `CameraRecording`, drawn into the picture).
+/// The camera recorded beside the screen (Swift `CameraRecording`): drawn into the picture, or
+/// with an `output` written to its own file on the video's timeline (a project's `camera.mp4`).
 pub struct CameraRecording {
     pub source: Box<dyn CameraSource>,
     pub look: CameraLook,
+    /// Record Project writes the camera to this file. `None` draws the camera into the picture.
+    pub output: Option<std::path::PathBuf>,
     /// Every camera picture as it arrives, on the camera's thread, for the bubble on screen.
     pub preview: Option<Preview>,
 }
 
 impl CameraRecording {
     pub fn new(source: Box<dyn CameraSource>, look: CameraLook) -> CameraRecording {
-        CameraRecording { source, look, preview: None }
+        CameraRecording { source, look, output: None, preview: None }
+    }
+
+    /// Writes the camera to `path` instead of drawing it into the picture.
+    pub fn output(mut self, path: &std::path::Path) -> CameraRecording {
+        self.output = Some(path.to_path_buf());
+        self
     }
 
     pub fn preview(mut self, f: Preview) -> CameraRecording {
@@ -325,9 +335,11 @@ impl CameraRecording {
     }
 }
 
-/// The camera half of a finished recording (Swift `CameraTrackReport`, without the file: R7).
+/// The camera half of a finished recording (Swift `CameraTrackReport`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CameraTrackReport {
+    /// The camera's own file, on the video's timeline. `None` when the camera was drawn into the picture.
+    pub file: Option<std::path::PathBuf>,
     /// Pictures the camera delivered.
     pub pictures: u32,
     /// Frames made from the camera's clock because the screen sent none, so a still screen still
@@ -343,6 +355,8 @@ pub(crate) type Downstream = Arc<dyn Fn(VideoFrame) + Send + Sync>;
 #[derive(Default)]
 struct DeskState {
     latest: Option<Painted>,
+    /// The latest picture as it came, for the camera's own file.
+    latest_pixels: Option<BgraFrame>,
     last_screen: Option<VideoFrame>,
     last_screen_ns: Option<i64>,
     last_emitted_ns: Option<i64>,
@@ -353,8 +367,16 @@ struct DeskState {
 
 /// The camera's meeting point with the screen pictures (the camera half of Swift `Recorder` plus
 /// `CameraCompositor`). Its lock keeps the frames reaching the writer in time order.
+/// The camera's own file (Swift `cameraWriter`): every frame of the screen gets the camera's latest
+/// picture at the same moment, a blank one before the first.
+pub(crate) struct CameraFile {
+    pub(crate) writer: Arc<crate::writer::RecordingWriter>,
+    pub(crate) blank: BgraFrame,
+}
+
 pub(crate) struct CameraDesk {
     look: CameraLook,
+    file: Option<CameraFile>,
     area: Size,
     quiet_ns: i64,
     downstream: Downstream,
@@ -364,11 +386,24 @@ pub(crate) struct CameraDesk {
 
 impl CameraDesk {
     /// `area` is the recorded area in points; `fps` the frame rate.
-    pub(crate) fn new(look: CameraLook, area: Size, fps: u32, downstream: Downstream, preview: Option<Preview>) -> CameraDesk {
+    /// With `file`, the camera goes to its own file and the screen's pictures pass unchanged.
+    pub(crate) fn new(
+        look: CameraLook,
+        area: Size,
+        fps: u32,
+        downstream: Downstream,
+        preview: Option<Preview>,
+        file: Option<CameraFile>,
+    ) -> CameraDesk {
         // A live stream sends nothing while the screen is still, which would freeze the camera
         // with it. A camera picture after this much quiet makes a frame of its own.
         let quiet = (3.0 / f64::from(fps.max(1))).max(0.05);
-        CameraDesk { look, area, quiet_ns: (quiet * 1e9) as i64, downstream, preview, state: Mutex::default() }
+        CameraDesk { look, file, area, quiet_ns: (quiet * 1e9) as i64, downstream, preview, state: Mutex::default() }
+    }
+
+    /// The camera's own file, when it has one.
+    pub(crate) fn file(&self) -> Option<&Arc<crate::writer::RecordingWriter>> {
+        self.file.as_ref().map(|f| &f.writer)
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, DeskState> {
@@ -389,10 +424,13 @@ impl CameraDesk {
             preview(&picture.pixels);
         }
         let p = &picture.pixels;
-        let painted = Painted::new(p.width, p.height, p.stride, &p.data);
+        let painted = self.file.is_none().then(|| Painted::new(p.width, p.height, p.stride, &p.data));
         let mut s = self.lock();
         s.pictures += 1;
-        s.latest = Some(painted);
+        match painted {
+            Some(painted) => s.latest = Some(painted),
+            None => s.latest_pixels = Some(picture.pixels.clone()),
+        }
         let (Some(last), Some(last_ns)) = (s.last_screen.clone(), s.last_screen_ns) else { return };
         if picture.time_ns - last_ns <= self.quiet_ns || s.last_emitted_ns.is_some_and(|e| picture.time_ns <= e) {
             return;
@@ -406,6 +444,11 @@ impl CameraDesk {
             return;
         }
         s.last_emitted_ns = Some(frame.time_ns);
+        if let Some(file) = &self.file {
+            let pixels = s.latest_pixels.clone().unwrap_or_else(|| file.blank.clone());
+            file.writer.append(&VideoFrame { pixels: Pixels::Bgra(pixels), time_ns: frame.time_ns });
+            return (self.downstream)(frame);
+        }
         let out = match (&s.latest, layout::frame(&self.look.current(), self.area, frame.time_ns as f64 / 1e9)) {
             (Some(camera), Some(placed)) => {
                 let bgra = frame.pixels.to_bgra();
@@ -429,11 +472,17 @@ impl CameraDesk {
         self.lock().drawn
     }
 
-    pub(crate) fn report(&self, first_frame_s: f64, end_s: f64, pauses: &[RecordingPause]) -> CameraTrackReport {
+    pub(crate) fn report(
+        &self,
+        first_frame_s: f64,
+        end_s: f64,
+        pauses: &[RecordingPause],
+        file: Option<std::path::PathBuf>,
+    ) -> CameraTrackReport {
         let s = self.lock();
         let mut bubble = self.look.current();
         bubble.full_screen = spans_on_video(&bubble.full_screen, first_frame_s, end_s, pauses);
-        CameraTrackReport { pictures: s.pictures, filled: s.fills, bubble }
+        CameraTrackReport { file, pictures: s.pictures, filled: s.fills, bubble }
     }
 }
 
@@ -461,9 +510,9 @@ impl LiveCameraSource {
     /// Swift's fixed size, steady whichever camera is used.
     pub const SIZE: (u32, u32) = (1280, 720);
 
-    /// `None` on a system with no live camera yet (Windows until W3).
+    /// `None` on a system with no live camera (macOS and Windows have one).
     pub fn new() -> Option<LiveCameraSource> {
-        cfg!(target_os = "macos").then_some(LiveCameraSource { stream: None })
+        cfg!(any(target_os = "macos", windows)).then_some(LiveCameraSource { stream: None })
     }
 }
 

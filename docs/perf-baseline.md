@@ -29,3 +29,22 @@ The other five metrics need the agent to capture the display, post or tap real i
 the user's installed app, which the agent permission rules in #64 forbid. They have to be measured by the
 maintainer on this Mac before milestone 3 compares the overlay and capture paths, for example with Instruments'
 App Launch and Activity Monitor templates on the release `Cornermark.app`.
+
+## Rust measurements
+
+### One-minute export (V1, 2026-12-12, same Mac)
+
+`cargo run --release --locked -p cornermark-video --example export_bench -- <movie> <out dir>` over the same
+synthetic movie (`scripts/perf/make-movie.swift`, 60 s, 2560 × 1440, 60 fps), with the `heavy` project's look:
+gradient background, padding 64, shadow 50, corner radius 14. Output 2816 × 1696 at 60 fps (3600 frames), hardware
+H.264 through AVFoundation, frames drawn by the wgpu compositor on Metal.
+
+| Runs | Wall | CPU | Peak RSS |
+| --- | --- | --- | --- |
+| 3, idle Mac | 40.11 s, 40.15 s, 40.13 s | 24.9 s | 0.69 GB |
+
+Median **40.1 s** against Swift's 41.0 s (Swift: 71 s CPU, 1.3 GB). Not yet the same work: the `heavy` project's three
+follow-cursor zooms, its pointer and its motion blur come with V3 and V4, so each frame here is one drawing where
+Swift's averages about ten (35 745 drawings for 3600 frames). In both apps the hardware encoder is the limit at this size: the Rust export spends about
+30 s of its 40 waiting for the encoder to take the next frame, so the drawing V3 adds stays under it as long as it
+runs on the GPU. Re-measure when V3 and V4 land. (The movie is 180 MB; the exported file 408 MB, as Swift's.)

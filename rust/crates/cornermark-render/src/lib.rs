@@ -26,6 +26,7 @@ pub mod input;
 mod paint;
 mod plan;
 mod text;
+pub mod video;
 
 use std::sync::Arc;
 

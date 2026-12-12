@@ -26,6 +26,7 @@ pub mod text_recognition;
 pub mod tray;
 pub mod updates;
 pub mod url_action;
+pub mod video_editor;
 mod view;
 pub mod whats_new;
 
@@ -203,8 +204,19 @@ pub fn run() {
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
     let editors = editor::install(&mut app, &capturer, editor_outputs, Some(pinned.clone()));
     let text = text_recognition::TextRecognition::new(text_recognition::Services::live(), capturer.huds());
-    // History's Edit opens the editor; R6's seams wrap it.
-    history_services.seams = std::sync::Arc::new(editor::EditPicture { editors: editors.clone() });
+    // The video editor (V1): History and the cards exist only later, so they arrive through these.
+    let late_history: std::sync::Arc<std::sync::OnceLock<history::History>> = std::sync::Arc::default();
+    let late_cards: std::sync::Arc<std::sync::OnceLock<quick_access::QuickAccess>> = std::sync::Arc::default();
+    let recording_folder = recording::Services::default_folder_for_this_instance();
+    let video_editors = video_editor::VideoEditors::new(
+        app.handle(),
+        video_editor::live_services(capturer.huds(), store_for_capture.clone(), recording_folder, late_history.clone(), late_cards.clone()),
+    );
+    // History's Edit opens the editor, a project the video editor; R6's seams wrap them.
+    history_services.seams = std::sync::Arc::new(video_editor::HistorySeams {
+        editors: video_editors.clone(),
+        others: std::sync::Arc::new(editor::EditPicture { editors: editors.clone() }),
+    });
     // Convert to GIF on a card or in History; the GIF is delivered as its own recording (R6).
     let gifs = recording::gif::Gifs::live(&capturer);
     let none: std::sync::Arc<dyn quick_access::Seams> = std::sync::Arc::new(quick_access::NotYet);
@@ -215,11 +227,13 @@ pub fn run() {
         pin: Some(std::sync::Arc::new(pins::PinSeam(pinned))),
         recognize_text: Some(std::sync::Arc::new(text_recognition::TextSeam(text.clone()))),
         make_gif: Some(std::sync::Arc::new(recording::gif::CardSeams { gifs: gifs.clone(), others: none })),
+        edit_recording: Some(std::sync::Arc::new(video_editor::CardSeam(video_editors.clone()))),
         rest: Some(card_services.seams.clone()),
     });
     history_services.seams = std::sync::Arc::new(recording::gif::HistorySeams { gifs, others: history_services.seams });
     let store_for_recording = store_for_capture.clone();
     let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
+    let _ = late_cards.set(cards.clone());
     text_recognition::install(&mut app, &capturer, text);
     let history = history::location(id)
         .and_then(|root| history::install(&mut app, store_for_capture, &capturer, Some(cards), root, history_services));
@@ -231,7 +245,32 @@ pub fn run() {
         std::sync::Arc::new(move |h| huds.show(h)),
     );
     let recordings = recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    if let Some(h) = &history {
+        let _ = late_history.set(h.clone());
+    }
+    // After every install that rebuilds the dispatch features (quick_access).
+    app.handle().update(move |s, _| {
+        if let Some(features) = s.features.shell_features() {
+            features.video_editors = Some(video_editors);
+        }
+    });
     recordings.set_camera(recording::camera::CameraServices::live());
+    // A project records the pointer as a track (R7); every recording is noted in the journal while
+    // it runs, and what a crash cut off is finished at launch (Swift `recoverRecordings`).
+    recordings.set_pointer(recording::pointer_for_this_instance());
+    recordings.set_journal(recording::journal::Journal::live(id));
+    {
+        let (recordings, history) = (recordings.clone(), history.clone());
+        std::thread::spawn(move || {
+            recordings.recover(&|location| {
+                history.as_ref().is_some_and(|h| {
+                    h.list(&cornermark_core::capture_store::CaptureFilter::default())
+                        .iter()
+                        .any(|r| r.video.as_ref().is_some_and(|v| v.path() == location))
+                })
+            })
+        });
+    }
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),

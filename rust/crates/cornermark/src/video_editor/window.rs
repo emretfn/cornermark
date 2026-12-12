@@ -1,0 +1,892 @@
+//! The video editor's window (Swift `VideoEditorWindowController`, `HeaderBar`, `TransportBar`,
+//! `ExportPanel`): a header with the project's name, its save state and Export; the settings
+//! column; the preview the GPU draws; the transport under it; the export panel over the corner.
+//!
+//! The window owns the project's edits and the playhead. The preview (`cornermark_video::preview`)
+//! draws on its own thread and hands frames back through the window's [`AppHandle`]; an export
+//! runs on a thread of its own and reports the same way.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+
+use cornermark_core::project::{ProjectEdits, ProjectFile, RecordingProject};
+use cornermark_core::video_export::{ExportPlan, ExportQuality, ExportResolution, ExportSettings, VideoCanvas};
+use cornermark_design::look::ButtonVariant;
+use cornermark_design::{
+    Button, ComponentSize, IconButton, Role, Select, SelectItem, SelectState, Separator, Slider, Theme, space, text as type_,
+};
+use cornermark_l10n::{tr, tr_args};
+use cornermark_render::Image;
+use cornermark_video::export::{ExportError, ExportReport};
+use cornermark_video::preview::Preview;
+use cornermark_video::transport::{Transport, timecode};
+use rune::{App, AppHandle, AppSpec, Cx, El, ImageFilter, Key, KeyEvent, Pixels, Tx, col, el, row, text};
+
+use super::Services;
+use crate::capture::output::Hud;
+use crate::language;
+
+pub const SIZE: (f32, f32) = (1200.0, 780.0);
+pub const MIN_SIZE: (f32, f32) = (900.0, 600.0);
+pub const HEADER: f32 = 52.0;
+pub const TRANSPORT: f32 = 52.0;
+/// Room around the picture in the preview area.
+const PREVIEW_MARGIN: f32 = 24.0;
+/// Preview pixels per point: sharp on a Retina screen, scaled down by Rune elsewhere.
+const PREVIEW_DENSITY: f32 = 2.0;
+pub const MENU_LAYER: &str = "video.menus";
+const EXPORT_WIDTH: f32 = 320.0;
+
+/// Called once as the window closes, after the edits were written.
+pub type OnClose = Arc<dyn Fn() + Send + Sync>;
+
+/// Where the export stands (Swift `ExportPhase`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum ExportPhase {
+    Closed,
+    Choosing,
+    Exporting(f64),
+}
+
+/// How the header names the save state (Swift `HeaderBar.Status`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveState {
+    Unchanged,
+    Edited,
+    Saved,
+}
+
+pub struct VideoEditorWindow {
+    pub folder: PathBuf,
+    pub project: RecordingProject,
+    /// The project as last written.
+    saved: RecordingProject,
+    has_saved: bool,
+    undo: Vec<ProjectEdits>,
+    redo: Vec<ProjectEdits>,
+    /// The control whose changes make one undo step (a slider's drag).
+    coalescing: Option<&'static str>,
+    pub transport: Transport,
+    clock: Instant,
+    preview: Option<Preview>,
+    pub pixels: Pixels,
+    /// The output time of the frame shown, and its size in pixels.
+    pub shown: Option<(f64, u32, u32)>,
+    /// The preview area in points (x, y, w, h).
+    area: [f32; 4],
+    pub export: ExportPhase,
+    pub export_settings: ExportSettings,
+    export_cancel: Option<Arc<AtomicBool>>,
+    /// How the last export ended (tests read it).
+    pub last_export: Option<Result<ExportReport, ExportError>>,
+    pub services: Services,
+    handle: Option<AppHandle<VideoEditorWindow>>,
+    pub menus: HashMap<String, SelectState>,
+    background_picture: Option<Image>,
+    pub gradients_expanded: bool,
+    on_close: Option<OnClose>,
+    pub language_revision: u64,
+    language: Option<cornermark_l10n::Subscription>,
+    source_bytes: Option<i64>,
+}
+
+impl VideoEditorWindow {
+    fn new(folder: PathBuf, project: RecordingProject, services: Services) -> VideoEditorWindow {
+        let duration = project.output_duration();
+        let source_bytes = std::fs::metadata(folder.join(&project.source.video)).ok().map(|m| m.len() as i64);
+        let background_picture = cornermark_video::export::background_picture(&project, &folder);
+        VideoEditorWindow {
+            folder,
+            saved: project.clone(),
+            project,
+            has_saved: false,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            coalescing: None,
+            transport: Transport::new(duration),
+            clock: Instant::now(),
+            preview: None,
+            pixels: Pixels::new(),
+            shown: None,
+            area: [0.0; 4],
+            export: ExportPhase::Closed,
+            export_settings: ExportSettings::default(),
+            export_cancel: None,
+            last_export: None,
+            services,
+            handle: None,
+            menus: HashMap::new(),
+            background_picture,
+            gradients_expanded: false,
+            on_close: None,
+            language_revision: cornermark_l10n::revision(),
+            language: None,
+            source_bytes,
+        }
+    }
+
+    fn now(&self) -> f64 {
+        self.clock.elapsed().as_secs_f64()
+    }
+
+    /// The playhead, seconds into the finished video.
+    pub fn playhead(&self) -> f64 {
+        self.transport.time(self.now())
+    }
+
+    pub fn save_state(&self) -> SaveState {
+        if self.project != self.saved {
+            SaveState::Edited
+        } else if self.has_saved {
+            SaveState::Saved
+        } else {
+            SaveState::Unchanged
+        }
+    }
+
+    /// The canvas the project draws on (Swift `VideoCanvas`).
+    pub fn canvas(&self) -> VideoCanvas {
+        VideoCanvas::of(&self.project)
+    }
+
+    // MARK: Preview
+
+    /// The picture's size in points inside the preview area: the canvas's shape, as large as fits.
+    pub fn picture_size(&self) -> (f32, f32) {
+        let c = self.canvas();
+        let (aw, ah) = ((self.area[2] - 2.0 * PREVIEW_MARGIN).max(1.0), (self.area[3] - 2.0 * PREVIEW_MARGIN).max(1.0));
+        let k = (aw / c.width as f32).min(ah / c.height as f32);
+        ((c.width as f32 * k).max(1.0), (c.height as f32 * k).max(1.0))
+    }
+
+    /// The pixels the preview draws: the picture's points at [`PREVIEW_DENSITY`], never more
+    /// than the export's own size.
+    fn preview_pixels(&self) -> (u32, u32) {
+        let (w, h) = self.picture_size();
+        let (fw, fh) = ExportPlan::canvas_pixels(&self.project);
+        let k = (PREVIEW_DENSITY).min(fw as f32 / w).min(fh as f32 / h).max(0.1);
+        (((w * k).round() as u32).max(2), ((h * k).round() as u32).max(2))
+    }
+
+    fn layout_preview(&mut self, r: [f32; 4]) {
+        if self.area == r {
+            return;
+        }
+        self.area = r;
+        self.start_preview();
+        let (w, h) = self.preview_pixels();
+        if let Some(p) = &self.preview {
+            p.set_size(w, h);
+        }
+    }
+
+    /// Starts the preview once the window knows its size and has a GPU.
+    fn start_preview(&mut self) {
+        if self.preview.is_some() || self.area[2] <= 0.0 {
+            return;
+        }
+        let gpu = match (self.services.gpu)() {
+            Ok(gpu) => gpu,
+            Err(e) => {
+                eprintln!("cornermark: video preview unavailable: {e}");
+                return;
+            }
+        };
+        let handle = self.handle.clone();
+        let on_frame: cornermark_video::preview::OnFrame = Arc::new(move || {
+            if let Some(h) = &handle {
+                h.update(|s, _| s.take_frame());
+            }
+        });
+        let video = self.folder.join(&self.project.source.video);
+        let preview = Preview::new(gpu, video, self.project.clone(), self.background_picture.clone(), self.preview_pixels(), on_frame);
+        preview.pause(self.playhead());
+        self.preview = Some(preview);
+    }
+
+    /// Shows the newest frame the preview drew, and stops at the end once playing reaches it.
+    pub fn take_frame(&mut self) {
+        if let Some(frame) = self.preview.as_ref().and_then(Preview::latest) {
+            self.pixels.set(frame.width, frame.height, frame.rgba);
+            self.shown = Some((frame.time, frame.width, frame.height));
+        }
+        let now = self.now();
+        if self.transport.settle(now)
+            && let Some(p) = &self.preview
+        {
+            p.pause(self.transport.time(now));
+        }
+    }
+
+    fn follow(&self) {
+        let Some(p) = &self.preview else { return };
+        let now = self.now();
+        match self.transport.state() {
+            cornermark_video::transport::TransportState::Paused { at } => p.pause(at),
+            cornermark_video::transport::TransportState::Playing { from, since } => {
+                p.play(from, Instant::now() - std::time::Duration::from_secs_f64((now - since).max(0.0)))
+            }
+        }
+    }
+
+    // MARK: Transport
+
+    pub fn toggle_playback(&mut self) {
+        let now = self.now();
+        self.transport.toggle(now);
+        self.follow();
+    }
+
+    pub fn seek(&mut self, t: f64) {
+        let now = self.now();
+        self.transport.seek(t, now);
+        self.follow();
+    }
+
+    /// One frame back or ahead, paused.
+    pub fn step(&mut self, frames: i64) {
+        let now = self.now();
+        let fps = self.project.source.fps.max(1) as f64;
+        let at = ((self.transport.time(now) * fps).round() + frames as f64) / fps;
+        self.transport.pause(now);
+        self.transport.seek(at, now);
+        self.follow();
+    }
+
+    // MARK: Edits
+
+    /// Changes the edits; a run of one `key` (a slider's drag) is one undo step.
+    pub fn edit(&mut self, change: impl FnOnce(&mut ProjectEdits), key: Option<&'static str>) {
+        let before = self.project.edits.clone();
+        change(&mut self.project.edits);
+        if self.project.edits == before {
+            return;
+        }
+        if key.is_none() || key != self.coalescing {
+            self.undo.push(before);
+            self.redo.clear();
+        }
+        self.coalescing = key;
+        self.edited();
+    }
+
+    fn edited(&mut self) {
+        if let Some(p) = &self.preview {
+            // A new shape (padding, ratio) changes the preview's size too.
+            let (w, h) = self.preview_pixels();
+            p.set_size(w, h);
+            p.set_project(&self.project, self.background_picture.clone());
+        }
+        let now = self.now();
+        let t = self.transport.time(now);
+        self.transport.set_duration(self.project.output_duration(), t, now);
+    }
+
+    pub fn undo(&mut self) -> bool {
+        let Some(edits) = self.undo.pop() else { return false };
+        self.redo.push(std::mem::replace(&mut self.project.edits, edits));
+        self.coalescing = None;
+        self.edited();
+        true
+    }
+
+    pub fn redo(&mut self) -> bool {
+        let Some(edits) = self.redo.pop() else { return false };
+        self.undo.push(std::mem::replace(&mut self.project.edits, edits));
+        self.coalescing = None;
+        self.edited();
+        true
+    }
+
+    /// Puts the picture at `path` behind the recording: copied into the project folder (Swift
+    /// `useBackgroundImage`). False when it could not be read or copied.
+    pub fn use_background_image(&mut self, path: &Path) -> bool {
+        let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else { return false };
+        let Ok(bytes) = std::fs::read(path) else { return false };
+        let Some(decoded) = cornermark_platform::decode_image(&bytes) else {
+            (self.services.notify)(Hud::warning(&tr_args("{file} could not be added. Choose another image.", &[("file", name.into())])));
+            return false;
+        };
+        let mut file = name.clone();
+        let mut n = 2;
+        while self.folder.join(&file).exists() && std::fs::read(self.folder.join(&file)).ok().as_deref() != Some(&bytes[..]) {
+            let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let ext = Path::new(&name).extension().map(|s| format!(".{}", s.to_string_lossy())).unwrap_or_default();
+            file = format!("{stem} {n}{ext}");
+            n += 1;
+        }
+        if std::fs::write(self.folder.join(&file), &bytes).is_err() {
+            return false;
+        }
+        self.background_picture = Some(Image::new(decoded.width, decoded.height, decoded.rgba));
+        self.edit(
+            |e| {
+                e.background.image = Some(file);
+                e.background.fill = cornermark_core::project::VideoFill::Image;
+            },
+            None,
+        );
+        true
+    }
+
+    // MARK: Saving
+
+    /// Writes changed edits to `project.json` (Swift `save`). False when it could not.
+    pub fn save(&mut self) -> bool {
+        if self.project == self.saved {
+            return true;
+        }
+        match ProjectFile::write(&self.project, &self.folder) {
+            Ok(()) => {
+                self.saved = self.project.clone();
+                self.has_saved = true;
+                crate::links::log(&format!("video project saved project={} result=saved", self.name()));
+                true
+            }
+            Err(e) => {
+                eprintln!("cornermark: video project save failed: {e}");
+                (self.services.notify)(Hud::warning(&tr("Could not save the edits. Choose File > Save As to keep them somewhere else.")));
+                false
+            }
+        }
+    }
+
+    fn name(&self) -> String {
+        self.folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+
+    // MARK: Export
+
+    pub fn open_export(&mut self) {
+        if self.export == ExportPhase::Closed {
+            self.export = ExportPhase::Choosing;
+        }
+    }
+
+    pub fn close_export(&mut self) {
+        if self.export == ExportPhase::Choosing {
+            self.export = ExportPhase::Closed;
+        }
+    }
+
+    pub fn plan(&self) -> ExportPlan {
+        ExportPlan::new(&self.project, self.export_settings, self.source_bytes)
+    }
+
+    /// Writes changed edits, then exports the project as it is now on a thread of its own
+    /// (Swift `startExport`). Edits made meanwhile go into the next export.
+    pub fn start_export(&mut self) {
+        if self.export != ExportPhase::Choosing {
+            return;
+        }
+        if !self.save() {
+            (self.services.notify)(Hud::warning(&tr(
+                "Could not save the edits, so nothing was exported. Check that the recording's folder can be written to.",
+            )));
+            return;
+        }
+        let gpu = match (self.services.gpu)() {
+            Ok(gpu) => gpu,
+            Err(e) => {
+                self.export_ended(Err(ExportError::Writer(e.to_string())));
+                return;
+            }
+        };
+        let plan = self.plan();
+        crate::links::log(&format!(
+            "video export started project={} size={}x{} fps={} frames={} bitRate={} estimatedBytes={}",
+            self.name(),
+            plan.width,
+            plan.height,
+            plan.fps,
+            plan.frame_count,
+            plan.bit_rate,
+            plan.estimated_bytes
+        ));
+        let folder = (self.services.export_folder)();
+        let _ = std::fs::create_dir_all(&folder);
+        let output = unique_file(&folder, &ProjectFile::display_name(&self.folder));
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.export_cancel = Some(cancel.clone());
+        self.export = ExportPhase::Exporting(0.0);
+        let (project, settings, project_folder, handle) =
+            (self.project.clone(), self.export_settings, self.folder.clone(), self.handle.clone());
+        std::thread::Builder::new()
+            .name("video.export".into())
+            .spawn(move || {
+                let progressed = handle.clone();
+                let progress = move |f: f64| {
+                    if let Some(h) = &progressed {
+                        h.update(move |s, _| s.export_progressed(f));
+                    }
+                };
+                let result = cornermark_video::export::export(&gpu, &project, &project_folder, settings, &output, &progress, &cancel);
+                if let Some(h) = handle {
+                    h.update(move |s, _| s.export_ended(result));
+                }
+            })
+            .expect("an export thread");
+    }
+
+    pub fn cancel_export(&mut self) {
+        if let Some(c) = &self.export_cancel {
+            c.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn export_progressed(&mut self, fraction: f64) {
+        if let ExportPhase::Exporting(shown) = self.export
+            && fraction > shown
+        {
+            self.export = ExportPhase::Exporting(fraction);
+        }
+    }
+
+    fn export_ended(&mut self, result: Result<ExportReport, ExportError>) {
+        let reached = match self.export {
+            ExportPhase::Exporting(f) => f,
+            _ => 0.0,
+        };
+        self.export_cancel = None;
+        match &result {
+            Ok(report) => {
+                self.export = ExportPhase::Closed;
+                (self.services.exported)(&self.folder, report);
+            }
+            Err(ExportError::Cancelled) => {
+                self.export = ExportPhase::Choosing;
+                crate::links::log(&format!("video export cancelled project={} at={reached:.2}", self.name()));
+            }
+            Err(e) => {
+                self.export = ExportPhase::Choosing;
+                eprintln!("cornermark: video export failed project={}: {e}", self.name());
+                (self.services.notify)(Hud::warning(&tr(
+                    "Could not export the video. Check that the disk has free space, then export again.",
+                )));
+            }
+        }
+        self.last_export = Some(result);
+    }
+
+    // MARK: Keys
+
+    pub fn key(&mut self, e: &KeyEvent) -> bool {
+        let m = e.mods;
+        if e.is_command('s') {
+            self.save();
+            return true;
+        }
+        if e.is_command('z') {
+            if m.shift {
+                self.redo();
+            } else {
+                self.undo();
+            }
+            return true;
+        }
+        if e.is_command('e') {
+            self.open_export();
+            return true;
+        }
+        if m.cmd || m.ctrl || m.alt {
+            return false;
+        }
+        match &e.key {
+            Key::Escape if self.export == ExportPhase::Choosing => self.close_export(),
+            Key::Enter if self.export == ExportPhase::Choosing => self.start_export(),
+            Key::Text(t) if t == " " => self.toggle_playback(),
+            Key::Left => self.step(if m.shift { -10 } else { -1 }),
+            Key::Right => self.step(if m.shift { 10 } else { 1 }),
+            Key::Home => self.seek(0.0),
+            Key::End => self.seek(self.transport.duration()),
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// `<name>.mp4` in `folder`, or `<name> 2.mp4` … when taken (Swift `uniqueFile`).
+pub fn unique_file(folder: &Path, name: &str) -> PathBuf {
+    let mut path = folder.join(format!("{name}.mp4"));
+    let mut n = 2;
+    while path.exists() {
+        path = folder.join(format!("{name} {n}.mp4"));
+        n += 1;
+    }
+    path
+}
+
+/// "0:01.25" in the language's digits.
+pub fn timecode_text(seconds: f64) -> String {
+    let loc = cornermark_l10n::current();
+    timecode(seconds)
+        .chars()
+        .map(|c| match c.to_digit(10) {
+            Some(d) => loc.format(i64::from(d)),
+            None => c.to_string(),
+        })
+        .collect()
+}
+
+/// A file size the way Swift's `ByteCountFormatter` (file style, KB to GB) writes it.
+pub fn bytes_text(count: i64) -> String {
+    let loc = cornermark_l10n::current();
+    let n = count.max(0) as f64;
+    let (value, unit) = if n >= 1e9 {
+        ((n / 1e9 * 100.0).round() / 100.0, "GB")
+    } else if n >= 1e6 {
+        ((n / 1e6 * 10.0).round() / 10.0, "MB")
+    } else {
+        ((n / 1e3).round().max(1.0), "KB")
+    };
+    format!("{} {unit}", loc.format(value))
+}
+
+fn number(n: i64) -> String {
+    crate::capture::overlay::readout_number(n)
+}
+
+fn on_key(s: &mut VideoEditorWindow, e: &KeyEvent, tx: &mut Tx) -> bool {
+    let used = s.key(e);
+    if used {
+        tx.instant();
+    }
+    used
+}
+
+fn init() -> VideoEditorWindow {
+    VideoEditorWindow::new(PathBuf::new(), RecordingProject::default(), Services::inert())
+}
+
+/// The window closes: changed edits are written (Swift `windowWillClose`), an export under
+/// way stops.
+fn on_window_close(s: &mut VideoEditorWindow, _: &mut Tx) {
+    s.cancel_export();
+    if s.project != s.saved && ProjectFile::write(&s.project, &s.folder).is_err() {
+        (s.services.notify)(Hud::warning(&tr("Could not save the edits. Check that the project's folder can be written to.")));
+    }
+    crate::links::log(&format!("video editor closed project={}", s.name()));
+    s.preview = None;
+    if let Some(f) = s.on_close.take() {
+        f();
+    }
+}
+
+/// The editor on `project` in `folder` as an app of its own: what [`super::VideoEditors`]
+/// opens and what headless tests drive. `export` opens the export panel and starts at once.
+pub fn app(
+    folder: PathBuf,
+    project: RecordingProject,
+    services: Services,
+    on_close: Option<OnClose>,
+    export: bool,
+) -> App<VideoEditorWindow> {
+    cornermark_design::register_fonts();
+    let title = ProjectFile::display_name(&folder);
+    let app = App::new(AppSpec {
+        families: cornermark_design::FAMILIES,
+        on_key: Some(on_key),
+        min_size: Some(MIN_SIZE),
+        ..AppSpec::new(Box::leak(title.into_boxed_str()), SIZE, init, view)
+    })
+    .chrome(rune::Chrome { full_size_content: true, traffic_lights: None, drag_regions: true })
+    .on_close(on_window_close);
+    let handle = app.handle();
+    let (own, follow) = (handle.clone(), handle.clone());
+    handle.update(move |s, _| {
+        *s = VideoEditorWindow::new(folder, project, services);
+        s.on_close = on_close;
+        s.handle = Some(own);
+        s.language = Some(cornermark_l10n::on_change(move |_| {
+            let revision = cornermark_l10n::revision();
+            follow.update(move |s, _| s.language_revision = revision);
+        }));
+        if export {
+            s.open_export();
+            s.start_export();
+        }
+    });
+    app
+}
+
+// MARK: View
+
+fn view(s: &VideoEditorWindow, cx: &mut Cx<VideoEditorWindow>) -> El {
+    let t = Theme::from_cx(cx);
+    let preview = col()
+        .key("video.previewColumn")
+        .grow(1.0)
+        .h_full()
+        .min_w(0.0)
+        .child(preview_area(s, t))
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(transport(s, t));
+    let body = row()
+        .key("video.body")
+        .grow(1.0)
+        .w_full()
+        .min_h(0.0)
+        .child(super::panel::panel(s, cx, t))
+        .child(el().w(1.0).h_full().fill(t.c(Role::Separator)))
+        .child(preview);
+    let mut window = col()
+        .key("video.window")
+        .w_full()
+        .h_full()
+        .fill(t.c(Role::BgWindow))
+        .dir(language::direction())
+        .child(header(s, t))
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(body);
+    if s.export != ExportPhase::Closed {
+        window = window
+            .child(row().absolute(0.0, HEADER + space::S8).w_full().pr(space::S12).child(el().grow(1.0)).child(export_panel(s, cx, t)));
+    }
+    window.child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(MENU_LAYER))
+}
+
+fn header(s: &VideoEditorWindow, t: Theme) -> El {
+    let status = match s.save_state() {
+        SaveState::Unchanged => None,
+        SaveState::Edited => Some((tr("Edited"), tr("Your edits are saved when you close the window. Press Command-S to save now."))),
+        SaveState::Saved => Some((tr("Saved"), tr("Your edits are saved in the project."))),
+    };
+    let mut title = row()
+        .gap(space::S8)
+        .items_center()
+        .child(text(ProjectFile::display_name(&s.folder)).font(type_::HEADING).color(t.c(Role::TextPrimary)).truncate().key("video.title"));
+    if let Some((label, help)) = status {
+        title = title.child(text(label).font(type_::CAPTION).color(t.c(Role::TextSecondary)).help(help).key("video.saveState"));
+    }
+    let export = Button::new(tr("Export"))
+        .variant(ButtonVariant::Primary)
+        .symbol("square.and.arrow.up")
+        .size(ComponentSize::Regular)
+        .build(t)
+        .key("video.export")
+        .help(tr("Export the edited video"))
+        .on_press(|s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.open_export();
+            tx.instant();
+        });
+    row()
+        .key("video.header")
+        .w_full()
+        .h(HEADER)
+        .items_center()
+        // Room for the window buttons under the transparent title bar.
+        .pl(80.0)
+        .pr(space::S12)
+        .gap(space::S8)
+        .window_drag()
+        .child(title)
+        .child(el().grow(1.0))
+        .child(export)
+}
+
+fn preview_area(s: &VideoEditorWindow, t: Theme) -> El {
+    let (w, h) = s.picture_size();
+    let mut area = el()
+        .key("video.previewArea")
+        .grow(1.0)
+        .w_full()
+        .min_h(0.0)
+        .fill(t.c(Role::BgCanvas))
+        .center()
+        .on_layout(|s: &mut VideoEditorWindow, r| s.layout_preview(r));
+    if s.shown.is_some() {
+        area = area.child(
+            el().key("video.preview").size(w, h).pixels(&s.pixels).image_filter(ImageFilter::Linear).label(tr("Preview")).on_press(
+                |s: &mut VideoEditorWindow, tx: &mut Tx| {
+                    s.toggle_playback();
+                    tx.instant();
+                },
+            ),
+        );
+    }
+    area
+}
+
+fn transport(s: &VideoEditorWindow, t: Theme) -> El {
+    let now = s.playhead();
+    let duration = s.transport.duration();
+    let playing = s.transport.is_playing();
+    let start = IconButton::new("backward.end.fill", tr("Go to Start")).build(t).key("video.start").on_press(
+        |s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.seek(0.0);
+            tx.instant();
+        },
+    );
+    let play = if playing { IconButton::new("pause.fill", tr("Pause (Space)")) } else { IconButton::new("play.fill", tr("Play (Space)")) }
+        .size(ComponentSize::Large)
+        .build(t)
+        .key("video.play")
+        .on_press(|s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.toggle_playback();
+            tx.instant();
+        });
+    let end = IconButton::new("forward.end.fill", tr("Go to End")).build(t).key("video.end").on_press(
+        |s: &mut VideoEditorWindow, tx: &mut Tx| {
+            let end = s.transport.duration();
+            s.seek(end);
+            tx.instant();
+        },
+    );
+    let (current, total) = (timecode_text(now), timecode_text(duration));
+    let readout = tr_args("{current} / {duration}", &[("current", current.clone().into()), ("duration", total.clone().into())]);
+    // V2's timeline takes over scrubbing; until then a slider moves the playhead.
+    let scrub = Slider::new(tr("Timeline"), now, 0.0, duration.max(0.001))
+        .value_text(tr_args("{current} of {duration}", &[("current", current.clone().into()), ("duration", total.clone().into())]))
+        .width(320.0)
+        .build(t, |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
+            s.seek(v);
+            tx.instant();
+        })
+        .key("video.scrub");
+    row()
+        .key("video.transport")
+        .w_full()
+        .h(TRANSPORT)
+        .items_center()
+        .px(space::S16)
+        .gap(space::S8)
+        .child(start)
+        .child(play)
+        .child(end)
+        .child(text(readout.clone()).font(type_::READOUT).color(t.c(Role::TextPrimary)).label(readout).key("video.time"))
+        .child(el().grow(1.0))
+        .child(scrub)
+}
+
+fn export_panel(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {
+    let exporting = matches!(s.export, ExportPhase::Exporting(_));
+    let plan = s.plan();
+    let size = bytes_text(plan.estimated_bytes);
+    let facts = |extra: &str| {
+        let args = [
+            ("width", number(plan.width).into()),
+            ("height", number(plan.height).into()),
+            ("fps", number(plan.fps).into()),
+            ("duration", timecode_text(plan.duration()).into()),
+            ("size", extra.to_owned().into()),
+        ];
+        if extra.is_empty() {
+            tr_args("{width} × {height}, {fps} fps, {duration}, H.264", &args)
+        } else {
+            tr_args("{width} × {height}, {fps} fps, {duration}, about {size}", &args)
+        }
+    };
+    let mut body = col().w(EXPORT_WIDTH).padding(space::S16).gap(space::S12).child(
+        text(if exporting { tr("Exporting video") } else { tr("Export") })
+            .font(type_::HEADING)
+            .color(t.c(Role::TextPrimary))
+            .key("video.exportTitle"),
+    );
+    if let ExportPhase::Exporting(fraction) = s.export {
+        let bar = el()
+            .key("video.exportProgress")
+            .w(EXPORT_WIDTH - 2.0 * space::S16)
+            .h(6.0)
+            .radius(3.0)
+            .fill(t.c(Role::BgControl))
+            .label(tr("Export progress"))
+            .child(
+                el().w((EXPORT_WIDTH - 2.0 * space::S16) * fraction.clamp(0.0, 1.0) as f32).h(6.0).radius(3.0).fill(t.c(Role::AccentSolid)),
+            );
+        body = body
+            .child(bar)
+            .child(text(facts(&size)).font(type_::CAPTION).color(t.c(Role::TextSecondary)).wrap().key("video.exportDetails"));
+        let cancel = Button::new(tr("Cancel")).variant(ButtonVariant::Secondary).build(t).key("video.exportCancel").on_press(
+            |s: &mut VideoEditorWindow, tx: &mut Tx| {
+                s.cancel_export();
+                tx.instant();
+            },
+        );
+        body = body.child(row().child(el().grow(1.0)).child(cancel));
+    } else {
+        let choices = ExportResolution::choices(&s.project);
+        let titles: Vec<SelectItem> = choices
+            .iter()
+            .map(|&option| {
+                let p = ExportPlan::new(&s.project, ExportSettings { resolution: option, quality: s.export_settings.quality }, None);
+                let args = [("width", number(p.width).into()), ("height", number(p.height).into())];
+                SelectItem::new(if option == ExportResolution::Original {
+                    tr_args("{width} × {height} (Original)", &args)
+                } else {
+                    tr_args("{width} × {height}", &args)
+                })
+            })
+            .collect();
+        let selected = choices.iter().position(|&c| c == s.export_settings.resolution).unwrap_or(0);
+        let state = s.menus.get("video.export.resolution").cloned().unwrap_or_default();
+        let resolution = Select::new("video.export.resolution", tr("Resolution"), titles, selected)
+            .width(EXPORT_WIDTH - 2.0 * space::S16 - 80.0)
+            .state(&state)
+            .place_in(cx)
+            .in_layer(MENU_LAYER)
+            .build(
+                t,
+                |s: &mut VideoEditorWindow| s.menus.entry("video.export.resolution".to_owned()).or_default(),
+                move |s: &mut VideoEditorWindow, i, tx: &mut Tx| {
+                    if let Some(&c) = choices.get(i) {
+                        s.export_settings.resolution = c;
+                    }
+                    tx.instant();
+                },
+            );
+        let qualities: Vec<String> = ExportQuality::ALL.iter().map(|q| quality_title(*q)).collect();
+        let quality_refs: Vec<&str> = qualities.iter().map(String::as_str).collect();
+        let current = ExportQuality::ALL.iter().position(|&q| q == s.export_settings.quality).unwrap_or(2);
+        let quality = cornermark_design::Segments::labels(&quality_refs).selected(current).size(ComponentSize::Small).build(
+            t,
+            |s: &mut VideoEditorWindow, i, tx: &mut Tx| {
+                s.export_settings.quality = ExportQuality::ALL[i.min(2)];
+                tx.instant();
+            },
+        );
+        let line = |label: String, control: El| {
+            row()
+                .items_center()
+                .gap(space::S8)
+                .child(text(label).font(type_::CAPTION).color(t.c(Role::TextSecondary)).w(72.0))
+                .child(control)
+        };
+        let cancel = Button::new(tr("Cancel")).variant(ButtonVariant::Secondary).build(t).key("video.exportClose").on_press(
+            |s: &mut VideoEditorWindow, tx: &mut Tx| {
+                s.close_export();
+                tx.instant();
+            },
+        );
+        let start =
+            Button::new(tr("Export")).variant(ButtonVariant::Primary).shortcut("\u{21A9}").build(t).key("video.exportStart").on_press(
+                |s: &mut VideoEditorWindow, tx: &mut Tx| {
+                    s.start_export();
+                    tx.instant();
+                },
+            );
+        body = body
+            .child(line(tr("Resolution"), resolution.key("video.exportResolution")))
+            .child(line(tr("Quality"), quality.key("video.exportQuality")))
+            .child(line(tr("Size"), {
+                let estimate = tr_args("About {size}", &[("size", size.into())]);
+                text(estimate.clone()).font(type_::BODY).color(t.c(Role::TextPrimary)).label(estimate).key("video.exportEstimate")
+            }))
+            .child(Separator::horizontal().build(t).w(EXPORT_WIDTH - 2.0 * space::S16))
+            .child(text(facts("")).font(type_::CAPTION).color(t.c(Role::TextSecondary)).wrap().key("video.exportDetails"))
+            .child(row().gap(space::S8).child(el().grow(1.0)).child(cancel).child(start));
+    }
+    cornermark_design::Elevation::FLOATING
+        .apply(el().key("video.exportPanel").w(EXPORT_WIDTH).radius(cornermark_design::radius::LG).fill(t.c(Role::BgRaised)).child(body))
+}
+
+/// Swift `ExportQuality.localizedTitle`.
+pub fn quality_title(q: ExportQuality) -> String {
+    match q {
+        ExportQuality::Low => tr("Low"),
+        ExportQuality::Medium => cornermark_l10n::tr_ctx("Medium", "quality"),
+        ExportQuality::High => tr("High"),
+    }
+}

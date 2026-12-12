@@ -64,10 +64,10 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Reads the desktop in physical pixels on this thread until dropped (Rune does the same for
 /// its display reads): a test process or a thread that is not DPI aware would see scaled values.
-struct DpiAware(DPI_AWARENESS_CONTEXT);
+pub(super) struct DpiAware(DPI_AWARENESS_CONTEXT);
 
 impl DpiAware {
-    fn enter() -> DpiAware {
+    pub(super) fn enter() -> DpiAware {
         // SAFETY: a predefined context handle; the previous one is restored on drop.
         DpiAware(unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) })
     }
@@ -86,11 +86,11 @@ fn other(what: &str, e: ::windows::core::Error) -> ScreenError {
     ScreenError::Other(format!("{what}: {e}"))
 }
 
-fn ltrb(r: RECT) -> [i32; 4] {
+pub(super) fn ltrb(r: RECT) -> [i32; 4] {
     [r.left, r.top, r.right, r.bottom]
 }
 
-fn monitors() -> Vec<Monitor> {
+pub(super) fn monitors() -> Vec<Monitor> {
     unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
         // SAFETY: `data` is the `Vec` below, alive for the whole enumeration.
         unsafe { &mut *(data.0 as *mut Vec<HMONITOR>) }.push(monitor);
@@ -148,7 +148,7 @@ pub fn cursor() -> Option<(i32, i32)> {
 
 /// WinRT and COM from any thread: the capture runs on worker threads that never initialised
 /// COM. Keeps the process's multithreaded apartment alive for good, once.
-fn com() {
+pub(super) fn com() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         // SAFETY: no arguments; the cookie is never released on purpose (process lifetime).
@@ -359,13 +359,13 @@ fn graphics_capture(item: &GraphicsCaptureItem) -> Result<Image, ScreenError> {
     })
 }
 
-fn interop() -> Result<IGraphicsCaptureItemInterop, ScreenError> {
+pub(super) fn interop() -> Result<IGraphicsCaptureItemInterop, ScreenError> {
     com();
     ::windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().map_err(|e| other("GraphicsCaptureItem", e))
 }
 
 /// This process's visible top-level windows.
-fn own_windows() -> Vec<HWND> {
+pub(super) fn own_windows() -> Vec<HWND> {
     // SAFETY: a plain read.
     let pid = unsafe { GetCurrentProcessId() };
     top_level().into_iter().filter(|&h| process_of(h) == pid && unsafe { IsWindowVisible(h) }.as_bool()).collect()
@@ -424,12 +424,12 @@ pub fn capture_display(id: u32, _width: u32, _height: u32) -> Result<Image, Scre
     })
 }
 
-fn hwnd(id: u32) -> HWND {
+pub(super) fn hwnd(id: u32) -> HWND {
     HWND(handle(id) as *mut _)
 }
 
 /// DWM's frame bounds (the window as seen, without the invisible resize borders), else its rect.
-fn frame_of(hwnd: HWND) -> Option<RECT> {
+pub(super) fn frame_of(hwnd: HWND) -> Option<RECT> {
     let mut rect = RECT::default();
     // SAFETY: `rect` is the attribute's type and size.
     let dwm = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &mut rect as *mut _ as *mut _, size_of::<RECT>() as u32) };

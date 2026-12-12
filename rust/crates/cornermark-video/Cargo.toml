@@ -1,0 +1,38 @@
+[package]
+name = "cornermark-video"
+description = "Cornermark's video editor engine (Swift CornermarkVideoEditor without its views): the GPU frame compositor (wgpu), the source frame reader, and the hardware H.264 export pipeline."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cornermark-core.workspace = true
+cornermark-platform.workspace = true
+cornermark-record.workspace = true
+# The backdrop (fill and shadow), drawn once per size on the CPU as Swift's `VideoBackdrop` is.
+cornermark-render.workspace = true
+# The same wgpu Rune builds (one copy in the tree); the compositor's shaders run on Metal, D3D12
+# (WARP on a GPU-less Windows runner) and Vulkan.
+wgpu.workspace = true
+pollster = "1"
+bytemuck = "1"
+
+[dev-dependencies]
+png.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+# The backends Rune turns on per target, named here too so this crate's own tests (which do not
+# link Rune) have one.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[target.'cfg(windows)'.dependencies]
+wgpu = { workspace = true, features = ["dx12"] }
+
+[target.'cfg(all(unix, not(target_vendor = "apple")))'.dependencies]
+wgpu = { workspace = true, features = ["vulkan"] }

@@ -154,7 +154,31 @@ fn gifs_match_the_swift_converter() {
                             })
                             .collect::<Vec<_>>()
                     };
-                    assert_eq!(label(&ours.rgba[o..o + 4]), want.as_str().unwrap(), "{name} frame {n} at {x},{y}; video {:?}", video_at());
+                    // And the shown video frame as an 8 × 6 map of labels, first letters.
+                    let map = || {
+                        let at = n as f64 / f64::from(options.fps) + 1e-6;
+                        let f = &decoded.iter().rev().find(|(t, _)| *t <= at).unwrap_or(&decoded[0]).1;
+                        (0..6)
+                            .map(|gy| {
+                                (0..8)
+                                    .map(|gx| {
+                                        let [b, g, r, a] = f.pixel((gx * 2 + 1) * f.width / 16, (gy * 2 + 1) * f.height / 12);
+                                        &label(&[r, g, b, a])[..2]
+                                    })
+                                    .collect::<String>()
+                            })
+                            .collect::<Vec<_>>()
+                            .join("/")
+                    };
+                    assert_eq!(
+                        label(&ours.rgba[o..o + 4]),
+                        want.as_str().unwrap(),
+                        "{name} frame {n} at {x},{y}; video {:?}; shown frame {}x{} {}",
+                        video_at(),
+                        decoded[0].1.width,
+                        decoded[0].1.height,
+                        map()
+                    );
                 }
             }
             if let Some(swift_error) = theirs["meanError"].as_f64() {

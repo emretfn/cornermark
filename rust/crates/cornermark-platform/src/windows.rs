@@ -569,33 +569,8 @@ pub fn pointer_pixels() -> Option<(f64, f64)> {
     screen::cursor().map(|(x, y)| (f64::from(x), f64::from(y)))
 }
 
-/// No live stream on this system yet.
-pub mod stream {
-    use crate::screen::ScreenError;
-    use crate::stream::{App, Filter, OnFrame, OnStop, StreamConfig, StreamTarget, Window, WindowGeometry};
-
-    pub fn content() -> Result<(Vec<App>, Vec<Window>), ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn window_geometry(_id: u32) -> Result<WindowGeometry, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub enum Stream {}
-
-    impl Stream {
-        pub fn start(_: StreamTarget, _: StreamConfig, _: &Filter, _: OnFrame, _: OnStop) -> Result<Stream, ScreenError> {
-            Err(ScreenError::Unsupported)
-        }
-        pub fn update_filter(&self, _: &Filter) -> Result<(), ScreenError> {
-            match *self {}
-        }
-        pub fn stop(self) {
-            match self {}
-        }
-    }
-}
+/// Windows.Graphics.Capture streams for recordings (W3).
+pub mod stream;
 
 pub fn process_cpu_time() -> Option<std::time::Duration> {
     use windows::Win32::Foundation::FILETIME;
@@ -615,35 +590,7 @@ pub mod media;
 /// Windows.Media.Ocr and a pure-Rust QR decoder (W5).
 pub mod text;
 
-/// No live camera on this system yet (W3 brings Windows' capture).
-pub mod camera {
-    use crate::camera::{CameraError, OnPicture};
-
-    pub enum Stream {}
-
-    impl Stream {
-        pub fn start(_: u32, _: u32, _: OnPicture) -> Result<Stream, CameraError> {
-            Err(CameraError::NoDevice)
-        }
-        pub fn stop(self) {
-            match self {}
-        }
-    }
-
-    pub fn sessions_opened() -> u32 {
-        0
-    }
-
-    pub fn request_access(done: Box<dyn FnOnce(bool) + Send>) {
-        done(crate::camera_access() == crate::DeviceAccess::Allowed);
-    }
-
-    pub fn requests() -> u32 {
-        0
-    }
-
-    pub fn host_clock_ns() -> i64 {
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
-    }
-}
+/// The camera through Media Foundation (W3).
+pub mod camera;
+/// The D3D11 device recordings share (W3).
+pub mod gpu;
