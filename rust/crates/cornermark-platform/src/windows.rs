@@ -185,6 +185,81 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     }
 }
 
+/// `seconds` after 1970 as a `SYSTEMTIME`, in the system's zone unless `utc`.
+fn system_time(seconds: f64, utc: bool) -> Option<::windows::Win32::Foundation::SYSTEMTIME> {
+    use ::windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use ::windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+    // 100 ns ticks since 1601.
+    let ticks = ((seconds + 11_644_473_600.0) * 10_000_000.0).max(0.0) as u64;
+    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let mut time = SYSTEMTIME::default();
+    // SAFETY: both point at live values of the right types.
+    unsafe { FileTimeToSystemTime(&file, &mut time) }.ok()?;
+    if !utc {
+        let mut local = SYSTEMTIME::default();
+        // SAFETY: as above; no time zone argument means the system's.
+        if unsafe { SystemTimeToTzSpecificLocalTime(None, &time, &mut local) }.is_ok() {
+            time = local;
+        }
+    }
+    Some(time)
+}
+
+/// Windows has no date templates: the template's date part is written with a picture built from
+/// it (`d MMM`, `d MMM yyyy`), and its time part in the user's time format for `locale`, with or
+/// without seconds as the template asks. The user's calendar is the only one (see
+/// docs/windows-deviations.md).
+pub fn format_date(seconds: f64, template: &str, locale: &str, _user_calendar: bool, utc: bool) -> String {
+    use ::windows::Win32::Globalization::{GetDateFormatEx, GetTimeFormatEx, TIME_NOSECONDS};
+    use ::windows::core::PCWSTR;
+    let Some(time) = system_time(seconds, utc) else { return super::iso_date(seconds) };
+    let name: Vec<u16> = locale.split("-u-").next().unwrap_or(locale).encode_utf16().chain(Some(0)).collect();
+    let has_year = template.contains('y');
+    let has_day = template.contains('d');
+    let has_time = template.contains('H') || template.contains('h') || template.contains('j');
+    let mut parts = Vec::new();
+    if has_day {
+        let picture: Vec<u16> = (if has_year { "d MMM yyyy" } else { "d MMM" }).encode_utf16().chain(Some(0)).collect();
+        let mut buffer = [0u16; 128];
+        // SAFETY: both strings are NUL-terminated and outlive the call; the API writes at most `buffer.len()` units.
+        let written = unsafe {
+            GetDateFormatEx(
+                PCWSTR(name.as_ptr()),
+                Default::default(),
+                Some(&time),
+                PCWSTR(picture.as_ptr()),
+                Some(&mut buffer),
+                PCWSTR::null(),
+            )
+        };
+        if let Some(len) = usize::try_from(written).ok().and_then(|n| n.checked_sub(1)) {
+            parts.push(String::from_utf16_lossy(&buffer[..len]));
+        }
+    }
+    if has_time {
+        let flags = if template.contains('s') { Default::default() } else { TIME_NOSECONDS };
+        let mut buffer = [0u16; 128];
+        // SAFETY: as above.
+        let written = unsafe { GetTimeFormatEx(PCWSTR(name.as_ptr()), flags, Some(&time), PCWSTR::null(), Some(&mut buffer)) };
+        if let Some(len) = usize::try_from(written).ok().and_then(|n| n.checked_sub(1)) {
+            parts.push(String::from_utf16_lossy(&buffer[..len]));
+        }
+    }
+    if parts.is_empty() { super::iso_date(seconds) } else { parts.join(" ") }
+}
+
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    let fields = |t: ::windows::Win32::Foundation::SYSTEMTIME| [t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond].map(i32::from);
+    match (system_time(seconds as f64, true), system_time(seconds as f64, false)) {
+        (Some(u), Some(l)) => {
+            let (u, l) = (fields(u), fields(l));
+            let secs = |f: [i32; 6]| super::days_from_civil(f[0], f[1], f[2]) * 86_400 + i64::from(f[3] * 3600 + f[4] * 60 + f[5]);
+            (l, secs(l) - secs(u))
+        }
+        _ => (super::civil(seconds), 0),
+    }
+}
+
 pub fn local_now() -> [i32; 6] {
     // SAFETY: fills and returns a plain struct; no pointers involved.
     let t = unsafe { ::windows::Win32::System::SystemInformation::GetLocalTime() };

@@ -6,6 +6,7 @@
 pub mod actions;
 pub mod capture;
 pub mod dispatch;
+pub mod history;
 pub mod hot_keys;
 pub mod hud;
 pub mod identity;
@@ -15,6 +16,7 @@ mod links;
 pub mod menu;
 mod panel;
 pub mod permission;
+pub mod pins;
 pub mod quick_access;
 pub mod recording;
 pub mod settings;
@@ -51,6 +53,10 @@ pub struct Shell {
     pub settings: settings::SharedStore,
     /// The update check and what it found.
     pub updates: updates::Updates,
+    /// The pinned screenshots (`pins::install`).
+    pub pins: Option<pins::Pins>,
+    /// Capture history, once `history::install` added it.
+    pub history: Option<history::History>,
 }
 
 impl Shell {
@@ -61,6 +67,8 @@ impl Shell {
             shortcuts: settings::lock(&self.settings).value().shortcuts(),
             update: self.updates.state.panel(),
             recording: self.features.recording_phase(),
+            pins: self.pins.as_ref().map(pins::Pins::summaries).unwrap_or_default(),
+            recent: self.history.as_ref().map(history::History::recent).unwrap_or_default(),
             ..PanelInputs::default()
         }
     }
@@ -77,6 +85,27 @@ impl Shell {
         match item {
             PanelItem::Action(ActionId::Quit) => tx.quit(),
             PanelItem::Action(id) => self.run_action(id, tx),
+            PanelItem::TogglePinLock(_) | PanelItem::ClosePin(_) | PanelItem::UnlockAllPins | PanelItem::CloseAllPins => {
+                if let Some(pins) = &self.pins {
+                    pins.perform(item);
+                }
+            }
+            PanelItem::Recent(id) => self.open_recent(id, tx),
+        }
+    }
+
+    /// Opens a recent capture as History's Edit does (Swift `perform(menu: .recent)`).
+    fn open_recent(&mut self, id: cornermark_core::document::Uuid, tx: &mut Tx) {
+        let Some(record) = self.history.as_ref().and_then(|h| h.record(id)) else { return };
+        match self.history.as_ref().map(|h| h.edit(&record)) {
+            Some(history::Opened::Play(file)) => {
+                if let Err(e) = tx.open_path(&file) {
+                    eprintln!("cornermark: could not play {}: {e:?}", file.display());
+                }
+            }
+            Some(history::Opened::Done(dispatch::Outcome::NotAvailableYet(feature))) => {
+                eprintln!("cornermark: recent capture: not available yet ({})", feature.name());
+            }
             _ => {}
         }
     }
@@ -160,10 +189,17 @@ pub fn run() {
     let capture_services = capture::Services::live(std::sync::Arc::new(|| {
         permission::open();
     }));
-    let card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let pin_services = pins::Services::live(capture_services.outputs.clone());
+    let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
+    let history_services = history::Services::live(capture_services.outputs.clone(), isolated);
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
+    let pinned = pins::install(&mut app, capturer.huds(), pin_services);
+    card_services.seams = std::sync::Arc::new(pins::PinSeam(pinned));
     let store_for_recording = store_for_capture.clone();
-    quick_access::install(&mut app, store_for_capture, &capturer, card_services);
+    let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
+    let history = history::location(id)
+        .and_then(|root| history::install(&mut app, store_for_capture, &capturer, Some(cards), root, history_services));
     let huds = hud::Huds::new(app.handle());
     let recording_services = recording::Services::live(
         std::sync::Arc::new(|| {
@@ -204,6 +240,9 @@ pub fn run() {
         label_handle.update(|s, _| tray::show_update(&s.updates.state.panel()));
     });
     updates::controller::start(&app.handle());
+    if let Some(history) = &history {
+        history::start_maintenance(history);
+    }
     app.run();
     drop(menu_language);
     drop(panel::TRAY.lock().unwrap_or_else(|e| e.into_inner()).take());

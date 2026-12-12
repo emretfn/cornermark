@@ -44,6 +44,16 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     super::iso_date(seconds)
 }
 
+pub fn format_date(seconds: f64, template: &str, locale: &str, user_calendar: bool, utc: bool) -> String {
+    let _ = (template, locale, user_calendar, utc);
+    let [_, _, _, h, m, s] = super::civil(seconds.floor() as i64);
+    format!("{} {h:02}:{m:02}:{s:02}", super::iso_date(seconds))
+}
+
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    (super::civil(seconds), 0)
+}
+
 pub fn tray_is_light() -> bool {
     false
 }

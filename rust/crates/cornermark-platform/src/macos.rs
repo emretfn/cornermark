@@ -101,6 +101,59 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     formatter.stringFromDate(&NSDate::dateWithTimeIntervalSince1970(seconds)).to_string()
 }
 
+pub fn format_date(seconds: f64, template: &str, locale: &str, user_calendar: bool, utc: bool) -> String {
+    use objc2::AllocAnyThread;
+    use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSLocale, NSString, NSTimeZone};
+    let formatter = NSDateFormatter::new();
+    // As in `long_date`: naming the user's calendar in the locale gives `Date.FormatStyle`'s
+    // output; without it the locale's own calendar is used, as a plain `DateFormatter` does.
+    let calendar = user_calendar.then(|| NSCalendar::autoupdatingCurrentCalendar().calendarIdentifier().to_string());
+    let identifier = match calendar {
+        Some(calendar) => icu_locale(locale, &calendar),
+        None => icu_locale_own_calendar(locale),
+    };
+    let locale = NSLocale::initWithLocaleIdentifier(NSLocale::alloc(), &NSString::from_str(&identifier));
+    formatter.setLocale(Some(&locale));
+    formatter.setLocalizedDateFormatFromTemplate(&NSString::from_str(template));
+    // A single `j` asks for the hour's default digits, as ICU's skeleton matching gives Swift's
+    // `Date.FormatStyle` (`0:00`); the template method keeps the locale's `HH` (`00:00`).
+    if template.contains('j') && !template.contains("jj") {
+        let pattern = formatter.dateFormat().to_string();
+        formatter.setDateFormat(Some(&NSString::from_str(&single_hour(&pattern))));
+    }
+    if utc {
+        let zone = NSTimeZone::timeZoneForSecondsFromGMT(0);
+        formatter.setTimeZone(Some(&zone));
+    }
+    formatter.stringFromDate(&NSDate::dateWithTimeIntervalSince1970(seconds)).to_string()
+}
+
+/// `pattern` with `HH`/`hh` written `H`/`h`, outside quoted text.
+fn single_hour(pattern: &str) -> String {
+    let mut out = String::new();
+    let mut quoted = false;
+    let mut chars = pattern.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\'' {
+            quoted = !quoted;
+        } else if !quoted && (c == 'H' || c == 'h') && chars.peek() == Some(&c) {
+            chars.next();
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// [`icu_locale`] without a calendar: the locale's own.
+fn icu_locale_own_calendar(tag: &str) -> String {
+    let (base, extension) = tag.split_once("-u-").unwrap_or((tag, ""));
+    let parts: Vec<&str> = extension.split('-').collect();
+    match parts.iter().position(|p| *p == "nu").and_then(|i| parts.get(i + 1)) {
+        Some(system) => format!("{base}@numbers={system}"),
+        None => base.to_owned(),
+    }
+}
+
 /// A BCP 47 tag in ICU's form, the one Foundation formats with, on `calendar`:
 /// `ar-u-nu-arab` → `ar@numbers=arab;calendar=gregorian`. A formatter on the raw extension writes
 /// nothing at all. Other extension keys are dropped.
@@ -154,6 +207,17 @@ pub fn local_now() -> [i32; 6] {
             return [1970, 1, 1, 0, 0, 0];
         }
         [tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec]
+    }
+}
+
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    // SAFETY: `localtime_r` fills the struct it is given and keeps no pointer to it.
+    unsafe {
+        let mut tm: Tm = std::mem::zeroed();
+        if localtime_r(&seconds, &mut tm).is_null() {
+            return (super::civil(seconds), 0);
+        }
+        ([tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec], tm.gmtoff as i64)
     }
 }
 

@@ -53,7 +53,10 @@ pub(crate) fn install(app: &mut rune::App<Shell>) {
                 s.close();
             }
         });
-    let handle = app.overlay(spec, MenuPanel::new(Host { activate: Some(run_item), close: Some(hide) }));
+    let mut panel = MenuPanel::new(Host { activate: Some(run_item), close: Some(hide) });
+    panel.date_text = crate::history::model::menu_date_text;
+    panel.thumbnail = crate::history::live::thumbnail;
+    let handle = app.overlay(spec, panel);
     let follower = handle.clone();
     cornermark_l10n::on_change(move |_| follower.update(|s, _| s.follow_language())).forever();
     PANEL.set(handle).ok();
@@ -103,6 +106,15 @@ pub(crate) fn refresh(inputs: PanelInputs) {
         && let Some(p) = PANEL.get()
     {
         p.update(move |s, _| s.refresh(inputs));
+    }
+}
+
+/// Draws the open panel again (a recent capture's thumbnail arrived).
+pub(crate) fn redraw() {
+    if OPEN.load(Ordering::Acquire)
+        && let Some(p) = PANEL.get()
+    {
+        p.update(|_, _| {});
     }
 }
 
