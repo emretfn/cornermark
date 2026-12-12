@@ -13,6 +13,8 @@
 #![forbid(unsafe_code)]
 
 pub mod compositor;
+pub mod export;
+pub mod frames;
 pub mod gpu;
 
 pub use compositor::{Compositor, PixelOrder, Placement, SourcePicture};

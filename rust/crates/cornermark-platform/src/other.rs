@@ -163,7 +163,7 @@ pub mod media {
         }
     }
 
-    pub fn read_video(_path: &Path, _limit: Option<usize>, _each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+    pub fn read_video(_path: &Path, _start_ns: i64, _each: &mut dyn FnMut(i64, &BgraFrame) -> bool) -> Result<VideoInfo, MediaError> {
         Err(MediaError::Unsupported)
     }
 }

@@ -157,7 +157,9 @@ impl Writer {
     }
 }
 
-pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+/// Decodes pictures from the last key frame at or before `start_ns` on, handing each to `each` until
+/// it answers false.
+pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFrame) -> bool) -> Result<VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }
@@ -188,6 +190,10 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             .and_then(|t| t.GetUINT64(&MF_MT_FRAME_RATE))
             .map(|r| if r as u32 == 0 { 0.0 } else { f64::from((r >> 32) as u32) / f64::from(r as u32) })
             .unwrap_or(0.0);
+        if start_ns > 0 {
+            let at = windows::core::PROPVARIANT::from(start_ns / 100);
+            reader.SetCurrentPosition(&windows::core::GUID::zeroed(), &at).map_err(|e| failed("SetCurrentPosition", e))?;
+        }
         let mut times = Vec::new();
         loop {
             let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
@@ -224,8 +230,7 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             }
             let ns = time * 100;
             times.push(ns);
-            each(ns, &BgraFrame::packed(w, h, out));
-            if limit.is_some_and(|n| times.len() >= n) {
+            if !each(ns, &BgraFrame::packed(w, h, out)) {
                 break;
             }
         }

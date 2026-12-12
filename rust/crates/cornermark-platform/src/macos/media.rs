@@ -20,7 +20,7 @@ use objc2_av_foundation::{
     AVVideoYCbCrMatrixKey,
 };
 use objc2_core_foundation::CFRetained;
-use objc2_core_media::CMTime;
+use objc2_core_media::{CMTime, CMTimeRange};
 use objc2_core_video::{
     CVPixelBuffer, CVPixelBufferCreate, CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow, CVPixelBufferGetHeight,
     CVPixelBufferGetWidth, CVPixelBufferLockBaseAddress, CVPixelBufferLockFlags, CVPixelBufferPool, CVPixelBufferUnlockBaseAddress,
@@ -288,7 +288,9 @@ impl Writer {
 }
 
 /// Decodes the first video track to BGRA (Swift tests read recordings with AVAssetReader the same way).
-pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<crate::media::VideoInfo, MediaError> {
+/// Decodes pictures from the last key frame at or before `start_ns` on, handing each to `each` until
+/// it answers false.
+pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFrame) -> bool) -> Result<crate::media::VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }
@@ -312,6 +314,11 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             return Err(MediaError::Failed("The reader refused its output".into()));
         }
         reader.addOutput(output);
+        if start_ns > 0 && duration.timescale > 0 {
+            let end = i128::from(duration.value) * 1_000_000_000 / i128::from(duration.timescale);
+            let length = (end as i64 - start_ns).max(1);
+            reader.setTimeRange(CMTimeRange { start: CMTime::new(start_ns, NANOS), duration: CMTime::new(length, NANOS) });
+        }
         if !reader.startReading() {
             return Err(MediaError::Failed(describe(reader.error(), "Could not start reading")));
         }
@@ -321,8 +328,7 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             let t = sample.presentation_time_stamp();
             let ns = if t.timescale > 0 { (i128::from(t.value) * 1_000_000_000 / i128::from(t.timescale)) as i64 } else { 0 };
             times.push(ns);
-            each(ns, &read_bgra(&image));
-            if limit.is_some_and(|n| times.len() >= n) {
+            if !each(ns, &read_bgra(&image)) {
                 reader.cancelReading();
                 break;
             }
