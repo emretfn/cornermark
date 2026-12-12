@@ -2,12 +2,17 @@
 //! permission status, microphones, the default save folder, the login item, opening a System
 //! Settings pane, picking a folder. [`Live`] is the real one; [`Fake`] answers tests.
 //!
-//! Permission calls only read the status. Nothing here asks the system for a permission: the
-//! Request and Allow buttons hand the request to [`System::request`], which in this milestone
-//! records it and asks nothing (the permission flows arrive with capture and recording).
+//! Permission calls only read the status. Only [`System::request`] asks: the Audio pane's Request
+//! Access button and its microphone checkbox, turned on while macOS has not asked yet, show the
+//! microphone prompt there, with the pane's explanation already on screen (R3). Screen Recording
+//! and camera requests still only log here (their flows: C1, R4).
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+
+use cornermark_record::audio::{AudioPacing, AudioPattern, AudioSource, AudioUnavailable, ChunkSink, ScriptedAudioSource};
+
+use crate::recording::audio::AudioServices;
 
 /// Whether the app may use a device (Swift `DeviceAccess`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,8 +86,11 @@ pub trait System: Send + Sync {
     fn open_privacy_pane(&self, pane: PrivacyPane);
     /// Asks for a folder. Blocks until it is chosen or cancelled.
     fn pick_folder(&self) -> Option<PathBuf>;
-    /// A permission request from a button. See the module notes: nothing is asked yet.
+    /// A permission request from a button. See the module notes.
     fn request(&self, what: Request);
+    /// Microphone `id` (`None` = the system default), not yet started, for the Audio pane's level.
+    /// Opening it never asks for access: the pane only listens once access is allowed.
+    fn open_microphone(&self, id: Option<String>) -> Option<Box<dyn AudioSource>>;
 }
 
 /// The real system. Status reads never prompt.
@@ -99,17 +107,17 @@ impl System for Live {
     }
 
     fn microphone_access(&self) -> Access {
-        access(cornermark_platform::microphone_access())
+        access((AudioServices::for_this_instance().microphone_access)())
     }
 
     fn camera_access(&self) -> Access {
         access(cornermark_platform::camera_access())
     }
 
-    /// The device list arrives with the recording sources (R3); until then only the system
-    /// default is offered, which is what a recording uses anyway.
+    /// The microphones the system lists (a scripted instance: its test microphones). Listing
+    /// needs no access and shows no prompt.
     fn microphones(&self) -> Vec<Microphone> {
-        Vec::new()
+        (AudioServices::for_this_instance().microphones)().into_iter().map(|d| Microphone { id: d.id, name: d.name }).collect()
     }
 
     fn default_save_folder(&self) -> PathBuf {
@@ -143,7 +151,19 @@ impl System for Live {
     }
 
     fn request(&self, what: Request) {
-        eprintln!("cornermark: {what:?} access is asked for by the capture and recording flows, not yet built");
+        match what {
+            Request::Microphone => {
+                eprintln!("cornermark: microphone access requested");
+                (AudioServices::for_this_instance().request_microphone)(Box::new(|granted| {
+                    eprintln!("cornermark: microphone access answer granted={granted}");
+                }));
+            }
+            _ => eprintln!("cornermark: {what:?} access is asked for by the capture and recording flows, not yet built"),
+        }
+    }
+
+    fn open_microphone(&self, id: Option<String>) -> Option<Box<dyn AudioSource>> {
+        (AudioServices::for_this_instance().microphone)(id)
     }
 }
 
@@ -178,6 +198,10 @@ pub struct FakeState {
     pub picked_folder: Option<PathBuf>,
     pub opened: Vec<PrivacyPane>,
     pub requested: Vec<Request>,
+    /// The microphones the Audio pane opened to show the level, by id.
+    pub listened: Vec<Option<String>>,
+    /// When set, a microphone the pane opens cannot start.
+    pub microphone_fails: bool,
 }
 
 impl Default for Fake {
@@ -196,6 +220,8 @@ impl Default for Fake {
                 picked_folder: None,
                 opened: Vec::new(),
                 requested: Vec::new(),
+                listened: Vec::new(),
+                microphone_fails: false,
             }),
         }
     }
@@ -252,5 +278,48 @@ impl System for Fake {
     }
     fn request(&self, what: Request) {
         self.with(|s| s.requested.push(what));
+    }
+    /// A synthetic voice that never goes quiet, never a device.
+    fn open_microphone(&self, id: Option<String>) -> Option<Box<dyn AudioSource>> {
+        let fails = self.get().microphone_fails;
+        self.with(|s| s.listened.push(id.clone()));
+        if fails {
+            return Some(Box::new(Unavailable));
+        }
+        let pattern = AudioPattern::voice(None, 0.0, id.as_deref() == Some("scripted.interface"));
+        Some(Box::new(ScriptedAudioSource::new(pattern, AudioPacing::Realtime)))
+    }
+}
+
+/// A microphone that cannot start (unplugged, or in use).
+struct Unavailable;
+
+impl AudioSource for Unavailable {
+    fn start(&mut self, _deliver: ChunkSink) -> Result<(), AudioUnavailable> {
+        Err(AudioUnavailable::NoDevice)
+    }
+    fn stop(&mut self) {}
+}
+
+/// A microphone the Audio pane is listening to, to show its level. Dropping it stops it.
+pub struct Listening {
+    pub id: Option<String>,
+    pub hearing: crate::recording::audio::MicrophoneHearing,
+    source: Box<dyn AudioSource>,
+}
+
+impl Listening {
+    /// Starts `source`; the error when it cannot.
+    pub fn start(id: Option<String>, mut source: Box<dyn AudioSource>) -> Result<Listening, AudioUnavailable> {
+        let hearing = crate::recording::audio::MicrophoneHearing::new(cornermark_record::audio::clock_now());
+        let heard = hearing.clone();
+        source.start(Arc::new(move |chunk| heard.hear_chunk(&chunk)))?;
+        Ok(Listening { id, hearing, source })
+    }
+}
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        self.source.stop();
     }
 }

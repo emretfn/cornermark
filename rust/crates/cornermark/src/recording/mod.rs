@@ -11,7 +11,13 @@
 //! display stream leaves out every window of this process, so none of them is in the video.
 //!
 //! Only `style=video` records here. A project (R7) and a GIF (R6) report "not available yet".
+//!
+//! Sound ([`audio`], R3): with the microphone or system audio on in Settings > Audio, the
+//! Microphone track and the System audio track are written beside the video as hidden M4A files,
+//! then mixed into the finished MP4 and removed. A microphone without access is left out with a
+//! notice; nothing here ever asks for it.
 
+pub mod audio;
 pub mod controls;
 pub mod self_test;
 
@@ -23,8 +29,9 @@ use cornermark_core::geometry::Rect;
 use cornermark_l10n::{tr, tr_args};
 use cornermark_record::synthetic::{DISPLAY_FRAME, Pacing, SyntheticFrameSource};
 use cornermark_record::writer::RecordingWriter;
+use cornermark_record::audio::clock_now;
 use cornermark_record::{
-    Encoders, FrameSource, PixelDensity, Recorder, RecordingError, RecordingOptions, RecordingTarget as SourceTarget, ScreenFrameSource,
+    AudioRecording, Encoders, FrameSource, TrackKind, PixelDensity, Recorder, RecordingError, RecordingOptions, RecordingTarget as SourceTarget, ScreenFrameSource,
     SystemEncoders, exclusion::ContentExclusion,
 };
 
@@ -61,6 +68,10 @@ pub struct Status {
     pub area: Option<Rect>,
     /// Whether the area is darkened around (an area recording with Dim outside on).
     pub dims: bool,
+    /// The recording has a microphone, from the moment it is prepared, so the bar has its room from the start.
+    pub hears_microphone: bool,
+    /// The microphone's level and silence while it records.
+    pub microphone: Option<audio::MicrophoneStatus>,
 }
 
 impl Status {
@@ -158,6 +169,8 @@ pub struct Services {
     pub countdown_tick: Duration,
     /// Shows a short message (the HUD).
     pub notice: Arc<dyn Fn(Hud) + Send + Sync>,
+    /// Where the Microphone track and the System audio track come from.
+    pub audio: audio::AudioServices,
 }
 
 /// The synthetic display an isolated instance films (Swift `isolatedFrameSource`): display 1 only,
@@ -198,12 +211,27 @@ impl Services {
             default_folder: Arc::new(move || folder.clone()),
             countdown_tick: Duration::from_secs(1),
             notice,
+            audio: audio::AudioServices::for_this_instance(),
         }
     }
 }
 
 /// Hears every change of [`Status`] (phase, area). Called on the thread that made the change.
 pub type Listener = Arc<dyn Fn(Status) + Send + Sync>;
+
+/// What the log says of a recording's sound.
+#[derive(Clone, Debug)]
+struct Sound {
+    microphone: String,
+    kind: &'static str,
+    mono: bool,
+}
+
+impl Default for Sound {
+    fn default() -> Sound {
+        Sound { microphone: "none".into(), kind: "none", mono: false }
+    }
+}
 
 #[derive(Default)]
 struct State {
@@ -212,6 +240,10 @@ struct State {
     dims: bool,
     writer: Option<Arc<RecordingWriter>>,
     recorder: Option<Arc<Mutex<Recorder>>>,
+    /// The microphone's level and silence, while a recording has one.
+    hearing: Option<audio::MicrophoneHearing>,
+    /// For the log: the microphone's name and where the sound comes from.
+    sound: Sound,
     /// A stop before the first frame with no countdown still records (Swift `stopRequested`).
     stop_requested: bool,
     /// A stop during the countdown ends it with no file (Swift `cancelRequested`).
@@ -251,11 +283,14 @@ impl Recordings {
 
     pub fn status(&self) -> Status {
         let s = self.0.lock();
+        let phase = s.phase.unwrap_or(Phase::Idle);
         Status {
-            phase: s.phase.unwrap_or(Phase::Idle),
+            phase,
             seconds: s.writer.as_ref().map_or(0.0, |w| w.seconds()),
             area: s.area,
             dims: s.dims,
+            hears_microphone: s.hearing.is_some(),
+            microphone: s.hearing.as_ref().filter(|_| phase.is_running()).map(audio::MicrophoneHearing::now),
         }
     }
 
@@ -287,7 +322,7 @@ impl Recordings {
         let preferences = lock(&inner.settings).value().recording.clone();
         let settings_folder = lock(&inner.settings).value().resolved_save_folder(&(inner.services.default_folder)());
         let options = options(&preferences, style);
-        let source = match (inner.services.frame_source)(target, &options) {
+        let mut source = match (inner.services.frame_source)(target, &options) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("cornermark: recording refused: {e}");
@@ -301,13 +336,22 @@ impl Recordings {
             return Outcome::Done;
         }
         let path = unique_file(&settings_folder, (inner.services.now)(), "mp4");
-        let recorder = Recorder::new(source, inner.services.encoders.clone(), &path, options.bits_per_pixel);
+        let (microphone, system, hearing, sound) = inner.sound(&preferences.audio, &mut *source, &path);
+        let mut recorder = Recorder::new(source, inner.services.encoders.clone(), &path, options.bits_per_pixel);
+        if let Some(m) = microphone {
+            recorder = recorder.with_microphone(m);
+        }
+        if let Some(s) = system {
+            recorder = recorder.with_system_audio(s);
+        }
         {
             let mut s = inner.lock();
             *s = State {
                 phase: Some(Phase::Starting),
                 dims: preferences.dim_outside && matches!(target, RecordingTarget::Display { area: Some(_), .. }),
                 recorder: Some(Arc::new(Mutex::new(recorder))),
+                hearing,
+                sound,
                 last_saved: s.last_saved.take(),
                 ..State::default()
             };
@@ -406,6 +450,11 @@ impl Inner {
         if let Err(e) = started {
             return self.failed_to_start(e);
         }
+        // A microphone can take a moment to open, so the wait for its silence starts once it is open.
+        if let Some(h) = self.lock().hearing.as_ref() {
+            h.restart(clock_now());
+        }
+        self.log_audio(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
         let writer = recorder.lock().unwrap_or_else(|e| e.into_inner()).writer();
         let stop = {
             let mut s = self.lock();
@@ -459,6 +508,10 @@ impl Inner {
         let result = recorder.lock().unwrap_or_else(|e| e.into_inner()).stop();
         match result {
             Ok(report) => {
+                self.log_audio_finished(&report, &recorder.lock().unwrap_or_else(|e| e.into_inner()));
+                if !report.audio.is_empty() {
+                    self.mix_sound(&report);
+                }
                 let v = &report.video;
                 let name = v.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 eprintln!(
@@ -482,6 +535,127 @@ impl Inner {
                 self.reset();
                 (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
             }
+        }
+    }
+
+    /// The sound sources a recording asked for and may have (Swift `audio(for:destination:source:)`).
+    /// A microphone without access is left out with a notice, and never asked for.
+    #[allow(clippy::type_complexity)]
+    fn sound(
+        &self,
+        prefs: &crate::settings::AudioPreferences,
+        source: &mut dyn FrameSource,
+        film: &Path,
+    ) -> (Option<AudioRecording>, Option<AudioRecording>, Option<audio::MicrophoneHearing>, Sound) {
+        let services = &self.services.audio;
+        let (mut microphone, mut system, mut hearing, mut sound) = (None, None, None, Sound::default());
+        if prefs.microphone {
+            let access = (services.microphone_access)();
+            if access != cornermark_platform::DeviceAccess::Allowed {
+                eprintln!("cornermark: recording microphone unavailable: access={access:?}, recording without it");
+                (self.services.notice)(Hud::warning(&tr("Turn on microphone access in System Settings to record your voice")));
+            } else if let Some(mic) = (services.microphone)(prefs.microphone_id.clone()) {
+                let heard = audio::MicrophoneHearing::new(clock_now());
+                let (h, levels) = (heard.clone(), Mutex::new(audio::MicrophoneLevelLog::default()));
+                sound.kind = mic.kind();
+                sound.microphone = (services.microphones)()
+                    .into_iter()
+                    .find(|d| Some(&d.id) == prefs.microphone_id.as_ref())
+                    .map_or_else(|| "default".to_string(), |d| d.name);
+                microphone = Some(AudioRecording::new(mic, &audio::track_file(TrackKind::Microphone, film)).mono(prefs.mono).on_chunk(
+                    Arc::new(move |chunk| {
+                        h.hear_chunk(chunk);
+                        levels.lock().unwrap_or_else(|e| e.into_inner()).add(chunk);
+                    }),
+                ));
+                hearing = Some(heard);
+            }
+        }
+        if prefs.system_audio
+            && let Some(s) = (services.system_audio)(source)
+        {
+            if sound.kind == "none" {
+                sound.kind = s.kind();
+            }
+            system = Some(AudioRecording::new(s, &audio::track_file(TrackKind::System, film)));
+        }
+        sound.mono = prefs.mono;
+        (microphone, system, hearing, sound)
+    }
+
+    fn log_audio(&self, recorder: &Recorder) {
+        let failures = recorder.audio_failures();
+        let sound = self.lock().sound.clone();
+        let list = failures.iter().map(|(k, v)| format!("{}:{v}", k.name())).collect::<Vec<_>>().join(",");
+        eprintln!(
+            "cornermark: recording audio microphone={} device={} mono={} system={} source={} failure={}",
+            recorder.records(TrackKind::Microphone) && !failures.contains_key(&TrackKind::Microphone),
+            sound.microphone,
+            sound.mono,
+            recorder.records(TrackKind::System) && !failures.contains_key(&TrackKind::System),
+            sound.kind,
+            if list.is_empty() { "none".into() } else { list }
+        );
+        if failures.contains_key(&TrackKind::Microphone) {
+            self.lock().hearing = None;
+            (self.services.notice)(Hud::warning(&tr("Could not record the microphone")));
+        }
+    }
+
+    /// Also logs a recording that asked for sound and got none.
+    fn log_audio_finished(&self, report: &cornermark_record::RecordingReport, recorder: &Recorder) {
+        let failures = recorder.audio_failures();
+        if report.audio.is_empty() && failures.is_empty() && !recorder.records(TrackKind::Microphone) && !recorder.records(TrackKind::System) {
+            return;
+        }
+        let tracks = if report.audio.is_empty() {
+            let list = failures.iter().map(|(k, v)| format!("{}:{v}", k.name())).collect::<Vec<_>>().join(",");
+            format!("tracks=none failure={}", if list.is_empty() { "none".into() } else { list })
+        } else {
+            report
+                .audio
+                .iter()
+                .map(|t| {
+                    let name = t.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    format!(
+                        "{}={name} seconds={:.3} channels={} rate={} filled={:.3}",
+                        t.kind.name(),
+                        t.duration(),
+                        t.channels,
+                        t.rate as i64,
+                        t.filled
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let video = report.video.duration + 1.0 / f64::from(report.video.format.fps);
+        eprintln!("cornermark: recording audio finished {tracks} videoSeconds={video:.3}");
+    }
+
+    /// A finished video carries its sound in the file: the tracks are mixed into it and their
+    /// hidden files removed. When the mix fails the video stays without sound and a notice says so
+    /// (Swift `mixSound`). Voice cleanup before the mix arrives with the Voice cleanup ticket.
+    fn mix_sound(&self, report: &cornermark_record::RecordingReport) {
+        let film = &report.video.path;
+        let mixed = audio::mixing_file(film);
+        let files: Vec<PathBuf> = report.audio.iter().map(|t| t.path.clone()).collect();
+        let seconds = report.video.duration + 1.0 / f64::from(report.video.format.fps);
+        let done = cornermark_record::mix::mux(film, &files, seconds, &mixed)
+            .and_then(|()| std::fs::rename(&mixed, film).map_err(|e| RecordingError::Writer(e.to_string())));
+        match done {
+            Ok(()) => {
+                let name = film.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                eprintln!("cornermark: recording sound mixed file={name} tracks={} voiceCleanup=off", files.len());
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&mixed);
+                eprintln!("cornermark: recording sound not mixed: {e}");
+                (self.services.notice)(Hud::warning(&tr("Could not add the sound. The video is saved without it.")));
+            }
+        }
+        for f in &files {
+            let _ = std::fs::remove_file(f);
         }
     }
 

@@ -2,21 +2,24 @@
 //! the darkening outside an area. None of them takes the keys, and every one is excluded from
 //! capture, so none is in the video.
 //!
-//! The bar here has the stop button with the time on it. Pause, resume, restart and delete (R2),
-//! the microphone slot (R3) and dragging the bar arrive with their tickets.
+//! The bar here has the stop button with the time on it and, when the recording has a microphone,
+//! the microphone slot: its level, or a "No sound" badge after three silent seconds (R3). Pause,
+//! resume, restart and delete (R2) and dragging the bar arrive with their tickets.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cornermark_core::geometry::Rect;
-use cornermark_design::{Role, Theme, glyph, radius, size, space, text as type_};
+use cornermark_design::look::Tone;
+use cornermark_design::{Badge, Role, Theme, glyph, radius, size, space, text as type_};
 use cornermark_l10n::{tr, tr_args};
 use rune::{
     AppHandle, Cx, DisplayTarget, El, KeyPolicy, OverlayHandle, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement, OverlaySpec,
     Tx,
 };
 
+use super::audio::{LevelMeter, MicrophoneStatus};
 use super::{Phase, Recordings, Status};
 
 /// The control bar's look in each phase, from one table (Swift `RecordingBarLook`, the parts R1 draws).
@@ -79,10 +82,85 @@ const CARD: f32 = 160.0;
 const CARD_MARGIN: f32 = space::S32;
 const COUNTDOWN_SIZE: f32 = CARD + 2.0 * CARD_MARGIN;
 
+/// The level bar (Swift `LevelMeterView`): neutral, filling from the leading edge on a decibel
+/// scale. `meter` says how full; `None` draws it empty with no value.
+pub fn level_meter(t: Theme, meter: &LevelMeter, key: &str, label: String) -> El {
+    let mut out = rune::el().key(key).w_full().h(size::CONTROL_SMALL).center_y().role("level-indicator").label(label);
+    if let Some(db) = meter.decibels {
+        out = out.range_value(f64::from(db), -60.0, 0.0);
+    }
+    let mut bar = rune::row().w_full().h(4.0).radius(2.0).fill(t.c(Role::BorderStrong));
+    if meter.shown > 0.0 {
+        bar = bar
+            .child(rune::el().grow(meter.shown).min_w(4.0).h(4.0).radius(2.0).fill(t.c(Role::BgInverse)))
+            .child(rune::el().grow(1.0 - meter.shown).h(4.0));
+    }
+    out.child(bar)
+}
+
+/// The microphone slot's width: the "No sound" badge's, so both states take the same room and the
+/// buttons beside it never move (Swift `MicrophoneSlotView.width`).
+pub fn microphone_slot_width() -> f32 {
+    let text = rune::text::measure(&tr("No sound"), &[], type_::CAPTION, None).0;
+    (space::S8 + size::ICON_SMALL + space::S4 + text + space::S8).ceil()
+}
+
+/// The microphone in the control bar: its symbol and level, or a warning badge when it gives no sound.
+fn microphone_slot(t: Theme, status: Option<MicrophoneStatus>, meter: &LevelMeter) -> El {
+    let width = microphone_slot_width();
+    let slot = rune::row().key("recording.microphone").w(width).h(size::CONTROL_SMALL).items_center();
+    if status.is_some_and(|m| m.is_silent) {
+        let badge = Badge::new(tr("No sound"), "mic.slash.fill", Tone::Warning)
+            .build(t)
+            .key("recording.microphoneSilent")
+            .w(width)
+            .label(tr("No sound from the microphone"))
+            .help(tr("No sound from the microphone for 3 seconds. Check that it is not muted and its input volume is up."));
+        return slot.child(badge);
+    }
+    slot.pl(space::S8 + (size::ICON_SMALL - size::ICON) / 2.0)
+        .pr(space::S4)
+        .gap(space::S6)
+        .child(glyph::glyph("mic.fill", size::ICON, t.c(Role::TextSecondary)))
+        .child(rune::el().grow(1.0).child(level_meter(t, meter, "recording.microphoneMeter", tr("Microphone level"))))
+}
+
+/// The bar's width: the stop button, and the microphone slot when the recording has one.
+pub fn bar_width(hears_microphone: bool) -> f32 {
+    BAR_WIDTH + if hears_microphone { microphone_slot_width() + space::S8 } else { 0.0 }
+}
+
 /// The bar overlay's state.
 pub struct Bar {
     pub status: Status,
+    /// What the microphone slot's meter shows.
+    pub meter: LevelMeter,
     stop: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Bar {
+    /// Takes a new status; the meter follows the microphone's level (Swift `microphoneChanged`).
+    fn set(&mut self, status: Status, tx: &mut Tx) {
+        let was_silent = self.status.microphone.is_some_and(|m| m.is_silent);
+        match status.microphone {
+            Some(m) => self.meter.show(m.level, cornermark_record::audio::clock_now()),
+            None => self.meter.reset(),
+        }
+        if let Some(m) = status.microphone
+            && m.is_silent != was_silent
+        {
+            let words =
+                if m.is_silent { tr("No sound from the microphone. Check that it is not muted.") } else { tr("The microphone has sound again.") };
+            tx.announce(words, rune::LiveRegion::Polite);
+            eprintln!(
+                "cornermark: recording microphone {} seconds={:.3} quietFor={:.1}",
+                if m.is_silent { "silent" } else { "sound again" },
+                status.seconds,
+                m.quiet_for
+            );
+        }
+        self.status = status;
+    }
 }
 
 pub fn bar_view(s: &Bar, cx: &mut Cx<Bar>) -> El {
@@ -126,11 +204,11 @@ pub fn bar_view(s: &Bar, cx: &mut Cx<Bar>) -> El {
     } else {
         stop = stop.disabled(true);
     }
-    rune::row()
+    let mut bar = rune::row()
         .key("recording.bar")
         .label(tr("Recording controls"))
         .dir(if cornermark_l10n::is_right_to_left() { rune::Direction::Rtl } else { rune::Direction::Ltr })
-        .w(BAR_WIDTH)
+        .w(bar_width(s.status.hears_microphone))
         .h(BAR_HEIGHT)
         .px(space::S4)
         .items_center()
@@ -140,7 +218,11 @@ pub fn bar_view(s: &Bar, cx: &mut Cx<Bar>) -> El {
         .border(2.0, t.c(Role::Border))
         .motion(rune::Spring::NONE)
         .instant_changes()
-        .child(stop)
+        .child(stop);
+    if s.status.hears_microphone {
+        bar = bar.gap(space::S8).child(microphone_slot(t, s.status.microphone, &s.meter));
+    }
+    bar
 }
 
 /// The countdown overlay's state: the number showing.
@@ -239,6 +321,8 @@ struct Controls {
     /// Bumped on every change, so a ticker from an older phase stops.
     turn: AtomicU64,
     shown_for: Mutex<Option<Rect>>,
+    /// The bar's width when it was placed, so the microphone slot's room is made when it changes.
+    placed_width: Mutex<f32>,
 }
 
 impl Controls {
@@ -254,7 +338,8 @@ impl Controls {
                     let spec = OverlaySpec::new("recording-controls", (BAR_WIDTH, BAR_HEIGHT), bar_view)
                         .options(options(DisplayTarget::Primary, OverlayInput::Regions))
                         .srgb_blend(true);
-                    (spec, Bar { status: Status { phase: Phase::Idle, seconds: 0.0, area: None, dims: false }, stop })
+                    let status = Status { phase: Phase::Idle, seconds: 0.0, area: None, dims: false, hears_microphone: false, microphone: None };
+                    (spec, Bar { status, meter: LevelMeter::default(), stop })
                 })
             })
             .clone()
@@ -300,13 +385,17 @@ impl Controls {
         let (display, frame) = placement_for(&area);
         let first = self.shown_for.lock().unwrap_or_else(|e| e.into_inner()).replace(area) != Some(area);
         let bar = self.bar();
-        bar.update(move |b, _| b.status = status);
-        if first {
-            let (bw, bh) = (f64::from(BAR_WIDTH), f64::from(BAR_HEIGHT));
+        bar.update(move |b, tx| b.set(status, tx));
+        let width = bar_width(status.hears_microphone);
+        let widened = std::mem::replace(&mut *self.placed_width.lock().unwrap_or_else(|e| e.into_inner()), width) != width;
+        if first || widened {
+            let (bw, bh) = (f64::from(width), f64::from(BAR_HEIGHT));
             let (x, y) = bar_origin((bw, bh), &area, &frame);
             let [lx, ly, ..] = local(&Rect::new(x, y, bw, bh), &frame);
             bar.set_display(display.clone());
-            bar.set_placement(Some(OverlayPlacement::Rect { x: lx, y: ly, width: BAR_WIDTH, height: BAR_HEIGHT }));
+            bar.set_placement(Some(OverlayPlacement::Rect { x: lx, y: ly, width, height: BAR_HEIGHT }));
+        }
+        if first {
             bar.show();
             if status.dims {
                 let dim = self.dim();
@@ -334,16 +423,18 @@ impl Controls {
             _ => self.hide_countdown(),
         }
         if status.phase.is_running() {
-            // The time on the bar, four times a second while it grows.
+            // The time on the bar, four times a second while it grows; with a microphone, its level
+            // about 30 times a second (Swift's meter timer).
             let me = self.clone();
+            let tick = if status.hears_microphone { Duration::from_millis(33) } else { Duration::from_millis(250) };
             std::thread::spawn(move || {
                 while me.turn.load(Ordering::SeqCst) == turn {
-                    std::thread::sleep(Duration::from_millis(250));
+                    std::thread::sleep(tick);
                     if me.turn.load(Ordering::SeqCst) != turn {
                         break;
                     }
                     let status = me.recordings.status();
-                    me.bar().update(move |b, _| b.status = status);
+                    me.bar().update(move |b, tx| b.set(status, tx));
                 }
             });
         }
@@ -377,6 +468,7 @@ pub fn install(app: &mut rune::App<crate::Shell>, recordings: &Recordings) {
         dim: Mutex::default(),
         turn: AtomicU64::new(0),
         shown_for: Mutex::default(),
+        placed_width: Mutex::new(BAR_WIDTH),
     });
     let app = app.handle();
     // The bar is made, hidden, once the app runs, so it appears at once when a recording starts.

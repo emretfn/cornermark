@@ -68,6 +68,7 @@ fn run(name: &str, countdown: i64, permission: bool, events: &str) -> Run {
         default_folder: Arc::new(move || folder.clone()),
         countdown_tick: Duration::from_millis(150),
         notice: Arc::new(move |h| heard.lock().unwrap().push(h)),
+        audio: recording::audio::AudioServices::scripted(),
     };
     let recordings = recording::install(&mut app, store, services, Some(capturer));
     let phases = Arc::new(Mutex::new(Vec::new()));

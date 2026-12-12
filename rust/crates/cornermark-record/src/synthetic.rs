@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -77,10 +77,10 @@ impl Manual {
     }
 }
 
-/// Nanoseconds on a monotonic clock shared by every source in this process (the recording clock).
+/// Nanoseconds on the recording clock: the host clock the screen stream and live sound are
+/// stamped on (Swift `recordingClockNow`), so synthetic and live sources share it.
 pub fn clock_ns() -> i64 {
-    static START: OnceLock<Instant> = OnceLock::new();
-    START.get_or_init(Instant::now).elapsed().as_nanos() as i64
+    cornermark_platform::audio::host_clock_ns()
 }
 
 /// The scene's colour at display point `(x, y)` (top-left origin) on a display of `size` points: `[b, g, r]`.

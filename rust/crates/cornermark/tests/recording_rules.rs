@@ -37,7 +37,7 @@ fn the_bar_reads_the_length_so_far_and_says_it() {
     assert_eq!(duration_text(1.5), "0:01");
     assert_eq!(duration_text(65.0), "1:05");
     assert_eq!(duration_text(3723.0), "1:02:03");
-    let status = Status { phase: Phase::Recording, seconds: 1.0, area: None, dims: false };
+    let status = Status { phase: Phase::Recording, seconds: 1.0, area: None, dims: false, hears_microphone: false, microphone: None };
     assert_eq!(status.spoken(), "Recording, 0:01");
     assert_eq!(Status { phase: Phase::CountingDown(3), ..status }.spoken(), "Recording starts in 3");
 }
