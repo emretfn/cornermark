@@ -64,11 +64,11 @@ fn clipboard_text_and_emptiness_match_swift() {
 }
 
 /// Vision, through the platform crate, on the same pictures Swift recognized: the same lines in
-/// the same order, the same payloads, boxes within a hundredth. Windows' recognizer is W5.
+/// the same order, the same payloads, boxes within a hundredth. Windows has its own test below.
 #[test]
 fn the_system_recognizer_finds_what_swift_found() {
     if !cfg!(target_os = "macos") {
-        eprintln!("SKIPPED: no system text recognizer on this OS yet (W5)");
+        eprintln!("SKIPPED: Vision is macOS only");
         return;
     }
     for name in PICTURES {
@@ -97,4 +97,97 @@ fn the_system_recognizer_finds_what_swift_found() {
         assert_eq!(got.qr_payloads, strings(&g["qrPayloads"]), "{name}");
         assert_eq!(got.clipboard_text(), g["clipboardText"].as_str().unwrap(), "{name}");
     }
+}
+
+/// Windows' QR decoder (W5, pure Rust, so it runs on every OS) on the fixture pictures: the same
+/// payloads Vision found, and the code's box where the picture draws its modules.
+#[test]
+fn the_windows_qr_decoder_finds_the_payloads_swift_found() {
+    for name in PICTURES {
+        let g = golden(&format!("{name}.json"));
+        let picture = Bitmap::decode_png(&std::fs::read(path(&format!("{name}.png"))).unwrap()).unwrap();
+        let codes = cornermark_platform::windows_text::qr_codes(picture.width(), picture.height(), picture.rgba());
+        let got: Vec<&str> = codes.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(got, strings(&g["qrPayloads"]), "{name}");
+    }
+    // The QR fixture's dark modules span pixels 40…271 of 312 on both axes (29 modules of 8 px);
+    // the decoder's corners may land a module (8 px, 0.026) off. The box only orders QR codes.
+    let picture = Bitmap::decode_png(&std::fs::read(path("qr.png")).unwrap()).unwrap();
+    let codes = cornermark_platform::windows_text::qr_codes(picture.width(), picture.height(), picture.rgba());
+    let [x, y, w, h] = codes[0].bounding_box;
+    for (got, want) in [(x, 40.0 / 312.0), (y, 40.0 / 312.0), (w, 232.0 / 312.0), (h, 232.0 / 312.0)] {
+        assert!((got - want).abs() < 0.03, "{:?}", codes[0].bounding_box);
+    }
+}
+
+/// Windows.Media.Ocr and the QR decoder through the platform crate (W5) on the pictures Swift
+/// recognized: the same lines in the same order and the same payloads. Where they differ from
+/// Vision on purpose (docs/windows-deviations.md, "Text recognition"):
+/// - a box is where Windows found the words' ink, not Vision's padded line, so only its centre
+///   must lie in Vision's box;
+/// - text read from a QR code's modules (Vision's `HaRLT` in `text-and-qr`) is noise either
+///   recognizer may read differently, so lines centred on a QR code are left out on both sides;
+/// - without Windows' Turkish OCR language, Turkish letters may come back without their marks.
+#[test]
+fn windows_ocr_finds_what_swift_found() {
+    if !cfg!(windows) {
+        eprintln!("SKIPPED: Windows.Media.Ocr is Windows only");
+        return;
+    }
+    let centre = |r: Rect| (r.origin.x + r.size.width / 2.0, r.origin.y + r.size.height / 2.0);
+    let inside = |(x, y): (f64, f64), r: Rect, pad: f64| {
+        x >= r.origin.x - pad && x <= r.origin.x + r.size.width + pad && y >= r.origin.y - pad && y <= r.origin.y + r.size.height + pad
+    };
+    for name in PICTURES {
+        let g = golden(&format!("{name}.json"));
+        let picture = Bitmap::decode_png(&std::fs::read(path(&format!("{name}.png"))).unwrap()).unwrap();
+        let got = SystemRecognizer.recognize(&picture).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(got.qr_payloads, strings(&g["qrPayloads"]), "{name}");
+
+        let codes: Vec<Rect> = cornermark_platform::windows_text::qr_codes(picture.width(), picture.height(), picture.rgba())
+            .iter()
+            .map(|c| Rect::new(c.bounding_box[0], c.bounding_box[1], c.bounding_box[2], c.bounding_box[3]))
+            .collect();
+        let off_codes = |b: Rect| !codes.iter().any(|&c| inside(centre(b), c, 0.0));
+        let want: Vec<(String, Rect)> = g["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| (l["text"].as_str().unwrap().to_owned(), rect(&l["box"])))
+            .filter(|(_, b)| off_codes(*b))
+            .collect();
+        let lines: Vec<&Line> = got.lines.iter().filter(|l| off_codes(l.bounding_box)).collect();
+        let texts: Vec<String> = lines.iter().map(|l| l.text.clone()).collect();
+        let want_texts: Vec<String> = want.iter().map(|(t, _)| t.clone()).collect();
+        if name == "turkish" && texts != want_texts {
+            let plain = |v: &[String]| v.iter().map(|t| without_turkish_marks(t)).collect::<Vec<_>>();
+            assert_eq!(plain(&texts), plain(&want_texts), "{name}");
+            eprintln!("NOTE: {name}: Windows read {texts:?} (no Turkish OCR language?), Swift {want_texts:?}");
+        } else {
+            assert_eq!(texts, want_texts, "{name}");
+        }
+        for (line, (_, want)) in lines.iter().zip(&want) {
+            assert!(inside(centre(line.bounding_box), *want, 0.01), "{name}: {} box {:?}, Swift {want:?}", line.text, line.bounding_box);
+        }
+    }
+}
+
+fn without_turkish_marks(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            'ç' => 'c',
+            'Ç' => 'C',
+            'ğ' => 'g',
+            'Ğ' => 'G',
+            'ı' => 'i',
+            'İ' => 'I',
+            'ö' => 'o',
+            'Ö' => 'O',
+            'ş' => 's',
+            'Ş' => 'S',
+            'ü' => 'u',
+            'Ü' => 'U',
+            c => c,
+        })
+        .collect()
 }
