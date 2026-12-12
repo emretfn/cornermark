@@ -205,17 +205,6 @@ fn delete_ends_the_recording_and_keeps_nothing() {
 }
 
 #[test]
-fn a_project_is_left_to_its_ticket() {
-    let (dir, r, phases, _) = controller("styles");
-    assert_eq!(recording::style_ticket(RecordingStyle::Editing), Some("R7"));
-    assert_eq!(recording::style_ticket(RecordingStyle::Gif), None, "R6 records GIFs");
-    assert_eq!(recording::style_ticket(RecordingStyle::Video), None);
-    assert_eq!(r.start(area(), RecordingStyle::Editing), Outcome::NotAvailableYet(cornermark::dispatch::Feature::Recording));
-    assert!(phases.lock().unwrap().is_empty(), "nothing started");
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
 fn the_menu_bar_shows_the_time_while_a_recording_runs() {
     use cornermark::identity::{DEV, RELEASE};
     use cornermark::menu::model::UpdateState;

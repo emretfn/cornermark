@@ -232,6 +232,22 @@ pub fn run() {
     );
     let recordings = recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
     recordings.set_camera(recording::camera::CameraServices::live());
+    // A project records the pointer as a track (R7); every recording is noted in the journal while
+    // it runs, and what a crash cut off is finished at launch (Swift `recoverRecordings`).
+    recordings.set_pointer(recording::pointer_for_this_instance());
+    recordings.set_journal(recording::journal::Journal::live(id));
+    {
+        let (recordings, history) = (recordings.clone(), history.clone());
+        std::thread::spawn(move || {
+            recordings.recover(&|location| {
+                history.as_ref().is_some_and(|h| {
+                    h.list(&cornermark_core::capture_store::CaptureFilter::default())
+                        .iter()
+                        .any(|r| r.video.as_ref().is_some_and(|v| v.path() == location))
+                })
+            })
+        });
+    }
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),

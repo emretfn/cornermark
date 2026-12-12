@@ -275,6 +275,10 @@ pub mod audio {
         Err(MediaError::Unsupported)
     }
 
+    pub fn remux(_input: &Path, _output: &Path) -> Result<(), MediaError> {
+        Err(MediaError::Unsupported)
+    }
+
     pub fn microphones() -> Vec<Device> {
         Vec::new()
     }

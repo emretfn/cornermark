@@ -1,0 +1,139 @@
+{
+  "edits" : {
+    "audio" : {
+      "microphone" : {
+        "isOn" : true,
+        "level" : 1
+      },
+      "systemAudio" : {
+        "isOn" : true,
+        "level" : 1
+      },
+      "voiceCleanup" : {
+        "isOn" : true,
+        "levelingOn" : true,
+        "lowCutFrequency" : 80,
+        "lowCutOn" : true,
+        "noiseGateOn" : true,
+        "noiseGateThreshold" : -50,
+        "noiseRemovalOn" : true,
+        "noiseRemovalStrength" : 1
+      }
+    },
+    "background" : {
+      "aspect" : {
+        "auto" : {
+
+        }
+      },
+      "cornerRadius" : 12,
+      "fill" : {
+        "none" : {
+
+        }
+      },
+      "padding" : 64,
+      "shadow" : 50
+    },
+    "camera" : {
+      "fullScreen" : [
+        {
+          "from" : 1,
+          "to" : 2.5
+        },
+        {
+          "from" : 3.25,
+          "to" : 4.966666666666667
+        }
+      ],
+      "isMirrored" : false,
+      "isVisible" : true,
+      "position" : "topRight",
+      "shape" : "rectangle",
+      "size" : "large"
+    },
+    "clicks" : {
+      "animates" : false,
+      "color" : "orange",
+      "isVisible" : true,
+      "size" : "large",
+      "style" : "filled"
+    },
+    "clips" : [
+      {
+        "end" : 5,
+        "start" : 0
+      }
+    ],
+    "cursor" : {
+      "hidesWhenIdle" : false,
+      "hidesWhenTyping" : false,
+      "isVisible" : false,
+      "motion" : "natural",
+      "pressesOnClick" : false,
+      "scale" : 1,
+      "style" : "white"
+    },
+    "keystrokes" : {
+      "isVisible" : true,
+      "keys" : "all",
+      "position" : "topCenter",
+      "size" : "small",
+      "theme" : "light"
+    },
+    "motionBlur" : {
+      "scope" : "zoomsAndCursor",
+      "shutterAngle" : 180
+    },
+    "zoomAnimation" : {
+      "deadZone" : 0.5,
+      "driftRate" : 7,
+      "duration" : 0.78
+    },
+    "zooms" : [
+
+    ]
+  },
+  "events" : {
+    "clicks" : [
+      {
+        "t" : 0.8,
+        "x" : 150,
+        "y" : 100
+      }
+    ],
+    "keys" : [
+      {
+        "isCommand" : true,
+        "label" : "⌘C",
+        "t" : 1.2
+      },
+      {
+        "isCommand" : false,
+        "label" : "\/",
+        "t" : 1.5
+      }
+    ],
+    "pointer" : [
+      {
+        "t" : 0.016,
+        "x" : 96,
+        "y" : 72
+      }
+    ]
+  },
+  "source" : {
+    "camera" : "camera.mp4",
+    "duration" : 5,
+    "fps" : 30,
+    "microphone" : "mic.m4a",
+    "origin" : "recording",
+    "pixelHeight" : 720,
+    "pixelWidth" : 1280,
+    "pointHeight" : 360,
+    "pointWidth" : 640,
+    "systemAudio" : "system.m4a",
+    "video" : "screen.mp4"
+  },
+  "version" : 1
+}

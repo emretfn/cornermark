@@ -161,6 +161,9 @@ pub struct VideoInfo {
     pub frame_times_ns: Vec<i64>,
     /// The video track's duration.
     pub duration_ns: i64,
+    /// The frame rate the file states for its video track (AVFoundation's `nominalFrameRate`,
+    /// Media Foundation's `MF_MT_FRAME_RATE`); 0 when it states none.
+    pub nominal_fps: f64,
 }
 
 /// Decodes the first video track of `path`, handing each picture and its time to `each`.
@@ -172,6 +175,18 @@ pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<
 /// before its frames).
 pub fn video_info(path: &Path) -> Result<VideoInfo, MediaError> {
     super::os::media::read_video(path, Some(1), &mut |_, _| {})
+}
+
+/// Copies the pictures of `input` as they are into a new, complete `output` (Swift
+/// `RecordingRecovery`'s passthrough export): a file cut off after its last one-second fragment
+/// becomes one any player reads. Windows writes no fragments, so a readable file there is already
+/// complete and is copied as it is.
+pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
+    if !input.exists() {
+        return Err(MediaError::Failed(format!("{} does not exist", input.display())));
+    }
+    let _ = std::fs::remove_file(output);
+    super::os::audio::remux(input, output)
 }
 
 /// The first picture of `path`'s video track, decoding nothing after it (a recording's poster).

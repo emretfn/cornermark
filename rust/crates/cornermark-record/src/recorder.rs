@@ -1,7 +1,8 @@
 //! One recording, from the first frame to the finished file (Swift `Recorder`): the video, and the
 //! Microphone track and System audio track beside it, each in its own file on the video's
 //! timeline, and the camera drawn into the pictures (R4). Clicks and keys (R5) are kept beside
-//! it and, for a video, drawn into its frames after the camera (Swift's order). The pointer joins in R7.
+//! it and, for a video, drawn into its frames after the camera (Swift's order). A project (R7)
+//! records the pointer as a track ([`Recorder::with_pointer`]) and the camera into its own file.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,13 +12,15 @@ use cornermark_core::geometry::Rect;
 
 use crate::RecordingError;
 use crate::audio::{AudioChunk, AudioSource, AudioUnavailable};
-use crate::camera::{CameraDesk, CameraRecording, CameraTrackReport, CameraUnavailable, Downstream};
+use crate::camera::{CameraDesk, CameraFile, CameraRecording, CameraTrackReport, CameraUnavailable, Downstream};
 use crate::encoder::Encoders;
 use crate::input::{InputCompositor, InputLog, InputMarks, InputSource, InputUnavailable};
 use crate::options::FrameFormat;
+use crate::pointer::PointerSource;
 use crate::source::{FailureSink, FrameSink, FrameSource, VideoFrame};
 use crate::track::{AudioTrackReport, AudioTrackWriter, TrackKind};
 use crate::writer::{RecordingWriter, WriterReport};
+use cornermark_core::project::{PointerSample, PointerTrackBuilder};
 
 /// A finished recording (Swift `RecordingReport`).
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +36,9 @@ pub struct RecordingReport {
     pub keys: Vec<cornermark_core::input::KeyEvent>,
     /// The camera, when one was recorded.
     pub camera: Option<CameraTrackReport>,
+    /// The pointer on the video's timeline, so `t == 0` is the first frame. Empty when nothing
+    /// watched the pointer (Swift `report.pointer`).
+    pub pointer: Vec<PointerSample>,
 }
 
 impl RecordingReport {
@@ -94,6 +100,9 @@ pub struct Recorder {
     camera: Option<CameraRecording>,
     desk: Option<Arc<CameraDesk>>,
     camera_failure: Option<CameraUnavailable>,
+    pointer: Option<Box<dyn PointerSource>>,
+    pointer_started: bool,
+    track: Arc<Mutex<PointerTrackBuilder>>,
 }
 
 impl Recorder {
@@ -118,7 +127,22 @@ impl Recorder {
             camera: None,
             desk: None,
             camera_failure: None,
+            pointer: None,
+            pointer_started: false,
+            track: Arc::default(),
         }
+    }
+
+    /// Records where the pointer is as a track beside the video (Swift `Recorder(pointer:)`). Only
+    /// a project does: a video and a GIF have the pointer in the picture.
+    pub fn with_pointer(mut self, source: Box<dyn PointerSource>) -> Recorder {
+        self.pointer = Some(source);
+        self
+    }
+
+    /// `"live"`, `"scripted"` or `"none"`, for the log.
+    pub fn pointer_kind(&self) -> &'static str {
+        self.pointer.as_ref().map_or("none", |p| p.kind())
     }
 
     /// Runs every frame through `stage` before it is written.
@@ -195,7 +219,7 @@ impl Recorder {
 
     /// Whether the camera is being drawn into the frames.
     pub fn camera_in_picture(&self) -> bool {
-        self.desk.is_some()
+        self.desk.as_ref().is_some_and(|d| d.file().is_none())
     }
 
     /// `"live"`, `"scripted"` or `"none"`, for the log.
@@ -250,6 +274,7 @@ impl Recorder {
         self.format = Some(format);
         *self.writer.lock().unwrap_or_else(|e| e.into_inner()) = Some(writer.clone());
         self.start_audio(&writer);
+        self.start_pointer();
         self.start_input(format.fps);
         let stage = self.stage.clone();
         // Swift's order: the camera into the screen's picture (R4), then the stage, then the click
@@ -273,6 +298,8 @@ impl Recorder {
         };
         if let Err(e) = self.source.start(sink, failed) {
             self.stop_camera();
+            self.cancel_camera_file();
+            self.stop_pointer();
             self.stop_input();
             self.stop_audio();
             for (_, track) in self.tracks.drain(..) {
@@ -290,7 +317,29 @@ impl Recorder {
     fn start_camera(&mut self, format: FrameFormat, downstream: Downstream) -> Option<Arc<CameraDesk>> {
         let camera = self.camera.as_mut()?;
         let area = self.source.point_area().size;
-        let desk = Arc::new(CameraDesk::new(camera.look.clone(), area, format.fps, downstream, camera.preview.clone()));
+        let file = match &camera.output {
+            Some(path) => {
+                let (w, h) = camera.source.pixel_size();
+                let size = FrameFormat::new(i64::from(w), i64::from(h), i64::from(format.fps));
+                let real_time = self.source.delivers_in_real_time();
+                match RecordingWriter::create(self.encoders.as_ref(), path, size, real_time, self.bits_per_pixel) {
+                    Ok(writer) => Some(CameraFile {
+                        writer: Arc::new(writer),
+                        blank: crate::source::BgraFrame::packed(
+                            size.width,
+                            size.height,
+                            vec![0u8; size.width as usize * size.height as usize * 4],
+                        ),
+                    }),
+                    Err(e) => {
+                        self.camera_failure = Some(CameraUnavailable::Failed(e.to_string()));
+                        return None;
+                    }
+                }
+            }
+            None => None,
+        };
+        let desk = Arc::new(CameraDesk::new(camera.look.clone(), area, format.fps, downstream, camera.preview.clone(), file));
         let d = desk.clone();
         match camera.source.start(Arc::new(move |picture| d.camera(picture))) {
             Ok(()) => {
@@ -298,10 +347,37 @@ impl Recorder {
                 Some(desk)
             }
             Err(e) => {
+                if let Some(w) = desk.file() {
+                    w.cancel();
+                }
                 self.camera_failure = Some(e);
                 None
             }
         }
+    }
+
+    fn cancel_camera_file(&mut self) {
+        if let Some(w) = self.desk.as_ref().and_then(|d| d.file()) {
+            w.cancel();
+        }
+    }
+
+    /// The pointer is watched before the pictures start, on the pictures' clock.
+    fn start_pointer(&mut self) {
+        let area = self.source.point_area();
+        let Some(pointer) = self.pointer.as_mut() else { return };
+        let track = self.track.clone();
+        pointer.start(area, Arc::new(move |r| track.lock().unwrap_or_else(|e| e.into_inner()).add(r.time, r.x, r.y)));
+        self.pointer_started = true;
+    }
+
+    fn stop_pointer(&mut self) {
+        if self.pointer_started
+            && let Some(pointer) = self.pointer.as_mut()
+        {
+            pointer.stop();
+        }
+        self.pointer_started = false;
     }
 
     fn stop_camera(&mut self) {
@@ -376,6 +452,9 @@ impl Recorder {
         if let Some(w) = self.writer() {
             w.pause();
         }
+        if let Some(w) = self.desk.as_ref().and_then(|d| d.file()) {
+            w.pause();
+        }
         if let Some(c) = &self.compositor {
             c.lock().unwrap_or_else(|e| e.into_inner()).forget();
         }
@@ -383,6 +462,9 @@ impl Recorder {
 
     pub fn resume(&self) {
         if let Some(w) = self.writer() {
+            w.resume();
+        }
+        if let Some(w) = self.desk.as_ref().and_then(|d| d.file()) {
             w.resume();
         }
     }
@@ -395,18 +477,21 @@ impl Recorder {
     /// Stops the source and finishes the file.
     pub fn stop(&mut self) -> Result<RecordingReport, RecordingError> {
         self.source.stop();
+        self.stop_pointer();
         self.stop_camera();
         self.stop_input();
         self.stop_audio();
         let tracks = std::mem::take(&mut self.tracks);
         let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() else {
             tracks.iter().for_each(|(_, t)| t.cancel());
+            self.cancel_camera_file();
             return Err(RecordingError::NoFrames);
         };
         let video = match writer.finish() {
             Ok(v) => v,
             Err(e) => {
                 tracks.iter().for_each(|(_, t)| t.cancel());
+                self.cancel_camera_file();
                 return Err(e);
             }
         };
@@ -423,9 +508,30 @@ impl Recorder {
             }
         }
         let paused: f64 = video.pauses.iter().map(|p| p.to - p.from).sum();
-        let camera = self.desk.as_ref().map(|d| d.report(video.first_frame_time, video.duration + paused, &video.pauses));
+        let pointer = pointer_on_video(
+            &self.track.lock().unwrap_or_else(|e| e.into_inner()),
+            video.first_frame_time,
+            video.duration + paused,
+            &video.pauses,
+        );
         let (clicks, keys) = self.input_events(&video);
-        Ok(RecordingReport { video, area: self.source.point_area(), audio, camera, clicks, keys })
+        let camera = match self.desk.clone() {
+            Some(desk) => {
+                let file = match desk.file() {
+                    Some(w) => match w.finish() {
+                        Ok(made) => Some(Some(made.path)),
+                        Err(e) => {
+                            self.camera_failure = Some(CameraUnavailable::Failed(e.to_string()));
+                            None
+                        }
+                    },
+                    None => Some(None),
+                };
+                file.map(|file| desk.report(video.first_frame_time, video.duration + paused, &video.pauses, file))
+            }
+            None => None,
+        };
+        Ok(RecordingReport { video, area: self.source.point_area(), audio, camera, clicks, keys, pointer })
     }
 
     /// The clicks and keys on the video's timeline: measured from the first frame, a pause's time
@@ -453,7 +559,9 @@ impl Recorder {
     /// Ends the recording and deletes its file.
     pub fn cancel(&mut self) {
         self.source.stop();
+        self.stop_pointer();
         self.stop_camera();
+        self.cancel_camera_file();
         self.stop_input();
         self.stop_audio();
         for (_, track) in self.tracks.drain(..) {
@@ -462,5 +570,51 @@ impl Recorder {
         if let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() {
             writer.cancel();
         }
+    }
+}
+
+/// The pointer track on the video's timeline (Swift `Recorder.stop`): the builder's samples from the
+/// first frame to the end, then a pause's time taken out and a sample inside a pause dropped.
+/// `end` is the video's duration plus the time paused.
+pub fn pointer_on_video(
+    track: &PointerTrackBuilder,
+    first_frame: f64,
+    end: f64,
+    pauses: &[crate::writer::RecordingPause],
+) -> Vec<PointerSample> {
+    track
+        .samples(first_frame, first_frame + end)
+        .into_iter()
+        .filter_map(|s| crate::writer::RecordingPause::video_time(s.t, pauses).map(|t| PointerSample { t, ..s }))
+        .collect()
+}
+
+impl RecordingReport {
+    /// The project that describes this recording (Swift `RecordingReport.project`): every edit at
+    /// its default, Voice cleanup on with a Microphone track, the camera's look as it ended. File
+    /// names are the last parts of the files the report names.
+    pub fn project(&self) -> cornermark_core::project::RecordingProject {
+        use cornermark_core::project::{ProjectEvents, ProjectSource, RecordingProject};
+        let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let v = &self.video;
+        let source = ProjectSource {
+            video: name(&v.path),
+            pixel_width: i64::from(v.format.width),
+            pixel_height: i64::from(v.format.height),
+            point_width: self.area.width(),
+            point_height: self.area.height(),
+            fps: i64::from(v.format.fps),
+            duration: v.duration + 1.0 / f64::from(v.format.fps),
+            microphone: self.track(TrackKind::Microphone).map(|t| name(&t.path)),
+            system_audio: self.track(TrackKind::System).map(|t| name(&t.path)),
+            camera: self.camera.as_ref().and_then(|c| c.file.as_deref()).map(name),
+            ..ProjectSource::default()
+        };
+        let events = ProjectEvents::new(self.pointer.clone(), self.clicks.clone(), self.keys.clone());
+        let mut project = RecordingProject::new_recording(source, events);
+        if let Some(camera) = &self.camera {
+            project.edits.camera = camera.bubble.clone();
+        }
+        project
     }
 }

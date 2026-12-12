@@ -22,6 +22,7 @@ public enum Golden {
         case gif
         case camera
         case ocr
+        case recordingProject = "recording-project"
     }
 
     /// Files by path relative to the fixture root, such as `url-actions/parses.json`.
@@ -46,6 +47,7 @@ public enum Golden {
         case .gif: files = try GifFixtures.files()
         case .camera: files = CameraFixtures.files()
         case .ocr: files = try OCRFixtures.files()
+        case .recordingProject: files = try RecordingProjectFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
     }

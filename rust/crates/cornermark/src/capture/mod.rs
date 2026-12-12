@@ -355,6 +355,17 @@ impl Capturer {
         self.0.panel.lock().unwrap_or_else(|e| e.into_inner()).help = help;
     }
 
+    /// Gives the keyboard back to the overlay pane that last had it, after a window above it (the
+    /// recording help) closes. Any thread.
+    pub fn return_keys(&self) {
+        let id = *self.0.keys_on.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(id) = id
+            && let Some(pane) = self.0.panes.lock().unwrap_or_else(|e| e.into_inner()).get(&id)
+        {
+            pane.request_keys();
+        }
+    }
+
     /// Draws the open overlay again, after something it shows changed outside it (a permission
     /// answer reaching the recording panel; Swift `refreshOverlay`). Any thread.
     pub fn refresh_overlay(&self) {
