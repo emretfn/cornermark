@@ -28,6 +28,7 @@ pub mod media;
 pub mod stream;
 pub mod windows_privacy;
 pub mod windows_screen;
+pub mod windows_text;
 
 /// Prepares this process to be the app's one running instance, before any window or tray icon
 /// exists. `app_id` is the bundle identifier; `schemes` are the URL schemes the app owns.
@@ -336,8 +337,9 @@ pub mod screen {
 }
 
 /// Text and QR codes in a picture, recognized on the device (the Text recognition boundary's
-/// system side): macOS uses Vision, as the Swift app does. Windows' recognizer comes with W5;
-/// until then, and on other systems, [`recognize`](text::recognize) answers `Unsupported`.
+/// system side): macOS uses Vision, as the Swift app does; Windows uses Windows.Media.Ocr and a
+/// pure-Rust QR decoder ([`windows_text`]). On other systems [`recognize`](text::recognize)
+/// answers `Unsupported`.
 ///
 /// Nothing here touches the screen or asks for a permission: the picture is passed in.
 pub mod text {
