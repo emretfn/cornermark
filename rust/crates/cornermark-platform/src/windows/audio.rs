@@ -545,3 +545,96 @@ pub fn open_system_audio(on_packet: OnPacket) -> Result<Capture, CaptureError> {
     };
     open(device, true, on_packet)
 }
+
+// MARK: Output
+
+/// Sound on the default output device through WASAPI shared-mode render, fed from a thread of
+/// its own every 10 ms. Windows converts the stereo float stream to the device's own format.
+pub struct Output {
+    running: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Output {
+    pub fn open(rate: u32, mut render: crate::audio::RenderSound) -> Result<Output, MediaError> {
+        use windows::Win32::Media::Audio::{
+            AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, IAudioRenderClient,
+        };
+        let fail = |e: windows::core::Error| MediaError::Failed(e.to_string());
+        com();
+        let format = WAVEFORMATEX {
+            wFormatTag: windows::Win32::Media::Multimedia::WAVE_FORMAT_IEEE_FLOAT as u16,
+            nChannels: 2,
+            nSamplesPerSec: rate,
+            nAvgBytesPerSec: rate * 8,
+            nBlockAlign: 8,
+            wBitsPerSample: 32,
+            cbSize: 0,
+        };
+        // SAFETY: COM calls on an activated client of the default output; the format outlives
+        // the call that copies it.
+        let client = unsafe {
+            let e = enumerator().map_err(fail)?;
+            let device = e.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|_| MediaError::Failed("no output device".into()))?;
+            let client: IAudioClient = device.Activate(CLSCTX_ALL, None).map_err(fail)?;
+            let flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            // 100 ms of buffer, in 100 ns units.
+            client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1_000_000, 0, &format, None).map_err(fail)?;
+            client
+        };
+        struct Moved(IAudioClient);
+        // SAFETY: the client was made in the multithreaded apartment and is used by one thread at a time.
+        unsafe impl Send for Moved {}
+        let moved = Moved(client);
+        let running = Arc::new(AtomicBool::new(true));
+        let alive = running.clone();
+        let thread = std::thread::spawn(move || {
+            com();
+            let whole = moved;
+            let client = whole.0;
+            // SAFETY: WASAPI calls on this thread; each buffer is written whole before it is released.
+            unsafe {
+                let Ok(out) = client.GetService::<IAudioRenderClient>() else { return };
+                let Ok(size) = client.GetBufferSize() else { return };
+                let mut scratch = vec![0.0f32; size as usize * 2];
+                // The buffer starts full of silence, so the device has something before the first fill.
+                if let Ok(data) = out.GetBuffer(size)
+                    && !data.is_null()
+                {
+                    std::ptr::write_bytes(data, 0, size as usize * 8);
+                    let _ = out.ReleaseBuffer(size, 0);
+                }
+                if client.Start().is_err() {
+                    return;
+                }
+                while alive.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(10));
+                    let Ok(padding) = client.GetCurrentPadding() else { break };
+                    let free = size.saturating_sub(padding);
+                    if free == 0 {
+                        continue;
+                    }
+                    let samples = &mut scratch[..free as usize * 2];
+                    render(samples);
+                    let Ok(data) = out.GetBuffer(free) else { continue };
+                    if data.is_null() {
+                        continue;
+                    }
+                    std::ptr::copy_nonoverlapping(samples.as_ptr() as *const u8, data, samples.len() * 4);
+                    let _ = out.ReleaseBuffer(free, 0);
+                }
+                let _ = client.Stop();
+            }
+        });
+        Ok(Output { running, thread: Some(thread) })
+    }
+}
+
+impl Drop for Output {
+    fn drop(&mut self) {
+        self.running.store(false, Ordering::SeqCst);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
