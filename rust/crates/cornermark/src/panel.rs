@@ -90,6 +90,7 @@ fn show() {
         }
         panel.set_placement(Some(OverlayPlacement::Rect { x, y, width: w, height: h }));
         // Swift opens the panel without animation.
+        cornermark_platform::follow_current_desktop();
         panel.show();
         panel.request_keys();
         with_tray(|t| t.set_highlighted(true));

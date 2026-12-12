@@ -86,6 +86,7 @@ impl Huds {
                 None => rune::displays().iter().find(|d| d.primary).map_or(120.0, |d| d.size.1 as f32 / d.scale as f32 * 0.18),
             };
             placed.set_placement(Some(OverlayPlacement::Edge { edge: ScreenEdge::Bottom, margin, align: rune::Align::Center, inset: 0.0 }));
+            cornermark_platform::follow_current_desktop();
             placed.show();
         });
         let shown = self.shown.clone();
