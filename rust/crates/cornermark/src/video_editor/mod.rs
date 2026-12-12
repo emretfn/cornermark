@@ -18,6 +18,7 @@
 
 pub mod audio;
 pub mod panel;
+pub mod sections;
 pub mod timeline;
 pub mod window;
 
@@ -43,6 +44,20 @@ pub type OnExported = Arc<dyn Fn(&Path, &ExportReport) + Send + Sync>;
 /// Lists a project made from a video file.
 pub type ListedProject = Arc<dyn Fn(&Path, &RecordingProject) + Send + Sync>;
 
+/// A frame exported as a picture (Swift `FrameExportEvent`): the project, and the frame or why
+/// it could not be drawn.
+pub type OnFrameExported = Arc<dyn Fn(&Path, Result<FrameExport, String>) + Send + Sync>;
+
+/// The finished video's frame at the playhead, sharp, at the original size (Swift `FrameExport`).
+#[derive(Clone, Debug)]
+pub struct FrameExport {
+    pub image: cornermark_render::Image,
+    /// Seconds into the finished video.
+    pub output_time: f64,
+    /// Pixels per recorded point, so the picture keeps the recording's density.
+    pub point_scale: f64,
+}
+
 /// What the editor reaches outside its window. [`Services::inert`] reaches nothing (tests).
 #[derive(Clone)]
 pub struct Services {
@@ -65,6 +80,8 @@ pub struct Services {
     pub listed_project: ListedProject,
     /// Where the preview's sound plays: the system's output, or nothing (tests hand a fake sink).
     pub sound_output: cornermark_video::sound::OpenOutput,
+    /// An exported frame becomes a capture (Swift `frameExported` → `handleCaptured`).
+    pub frame_exported: OnFrameExported,
     /// Asks where Save As writes, offering a name (Swift `chooseSaveLocation`).
     pub choose_save_location: ChooseLocation,
     /// Save As wrote a copy and the editor moved to it: the folder it left, the one it edits now
@@ -91,6 +108,7 @@ impl Services {
             save_folder: Arc::new(std::env::temp_dir),
             listed_project: Arc::new(|_, _| {}),
             sound_output: cornermark_video::sound::no_output(),
+            frame_exported: Arc::new(|_, _| {}),
             choose_save_location: Arc::new(|_| None),
             saved_as: Arc::new(|_, _, _| {}),
         }
@@ -369,6 +387,43 @@ impl crate::quick_access::Seams for CardSeam {
     }
 }
 
+/// An exported frame becomes a capture (Swift `frameExported`): copied, saved and listed as the
+/// capture settings say, with the kind of the recording it came from (Area when History does not
+/// list it); a failure shows a HUD. Any thread.
+pub fn frame_to_capture(capturer: crate::capture::Capturer, history: Arc<OnceLock<crate::history::History>>) -> OnFrameExported {
+    Arc::new(move |folder: &Path, result: Result<FrameExport, String>| {
+        let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        match result {
+            Ok(frame) => {
+                let kind = history
+                    .get()
+                    .and_then(|h| {
+                        h.list(&cornermark_core::capture_store::CaptureFilter { recordings: Some(true), ..Default::default() })
+                            .iter()
+                            .find(|r| r.video.as_ref().is_some_and(|v| std::fs::canonicalize(v.path()).ok().as_deref() == Some(folder)))
+                            .map(|r| r.kind)
+                    })
+                    .unwrap_or(cornermark_core::document::CaptureKind::Area);
+                crate::links::log(&format!(
+                    "video frame exported project={name} t={:.3} size={}x{} kind={}",
+                    frame.output_time,
+                    frame.image.width(),
+                    frame.image.height(),
+                    kind.raw()
+                ));
+                let image = cornermark_capture::Bitmap::new(frame.image.width(), frame.image.height(), frame.image.rgba().to_vec());
+                capturer.deliver_picture(crate::capture::session::CaptureOutput { image, kind, point_scale: frame.point_scale });
+            }
+            Err(message) => {
+                eprintln!("cornermark: video frame export failed project={name}: {message}");
+                capturer.huds().show(Hud::warning(&tr(
+                    "Could not export the frame. Check that the recording's video is still in its project, then try again.",
+                )));
+            }
+        }
+    })
+}
+
 /// The live app's services: HUDs, History's incoming folder, History and a card for a finished
 /// export, the system's open panel and colour picker. History and the cards are made after the
 /// editors, so they arrive through `history` and `cards` once they exist.
@@ -401,6 +456,8 @@ pub fn live_services(
             }
         }),
         sound_output: cornermark_video::sound::system_output(),
+        // Set by the app once the capturer exists (`frame_to_capture`).
+        frame_exported: Arc::new(|_, _| {}),
         choose_save_location: Arc::new(cornermark_platform::save_video_project_file),
         // The copy joins History as the kind of recording it was copied from (Swift `onSaveAs`).
         saved_as: Arc::new(move |from, to, project| {

@@ -93,12 +93,15 @@ fn world(system: bool, cleanup_on: bool) -> Option<World> {
     });
     let services = Services { sound_output, ..Services::inert() };
     let app = window::app(folder.clone(), project, services, None, false);
-    // Tall enough that the whole settings column shows without scrolling.
-    let mut rt = app.headless_runtime((1200.0, 2200.0), Env::new(false, 1.0));
+    // Tall enough that the whole Audio panel shows without scrolling.
+    let mut rt = app.headless_runtime((1200.0, 1400.0), Env::new(false, 1.0));
     rt.frame(0.0);
     rt.frame(1.0 / 60.0);
     let mut w = World { rt, sink, folder, _dir: dir };
     w.until("the first mix", |s| s.sound.as_ref().is_some_and(|p| p.has_sound()));
+    // The Audio panel is a section of the settings rail (Swift `EditorSection.audio`).
+    w.click("video.rail.audio");
+    assert_eq!(w.find("video.panel.title").text.as_deref(), Some("Audio"));
     Some(w)
 }
 
@@ -243,8 +246,13 @@ fn a_recording_without_sound_says_how_to_record_it() {
     let Some(mut project) = project(&folder, false) else { return };
     project.source.microphone = None;
     let app = window::app(folder, project, Services::inert(), None, false);
-    let mut rt = app.headless_runtime((1200.0, 2200.0), Env::new(false, 1.0));
+    let mut rt = app.headless_runtime((1200.0, 1400.0), Env::new(false, 1.0));
     rt.frame(0.0);
+    rt.frame(1.0 / 60.0);
+    let [x, y, w, h] = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("video.rail.audio")).expect("an Audio rail button").rect;
+    rt.pointer_down(x + w / 2.0, y + h / 2.0);
+    rt.pointer_up(x + w / 2.0, y + h / 2.0);
+    rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     let note = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("video.audio.note")).expect("a note");
     assert!(note.text.as_deref().unwrap_or_default().starts_with("This recording has no sound."), "{:?}", note.text);

@@ -26,7 +26,8 @@ use cornermark_video::sound::{Mixed, Preparer, SoundPlayer};
 use cornermark_video::transport::{Transport, timecode};
 use rune::{App, AppHandle, AppSpec, Cx, El, ImageFilter, Key, KeyEvent, Pixels, Tx, col, el, row, text};
 
-use super::Services;
+use super::sections::Section;
+use super::{FrameExport, Services};
 use crate::capture::output::Hud;
 use crate::language;
 
@@ -107,6 +108,10 @@ pub struct VideoEditorWindow {
     pub noise_removal_available: bool,
     /// The video file has sound of its own (a video opened from a file).
     pub has_own_sound: bool,
+    /// The settings column's section (Swift `VideoEditorState.section`).
+    pub section: Section,
+    /// How the last Export Frame ended: the output time and the picture's size (tests read it).
+    pub last_frame_export: Option<Result<(f64, u32, u32), String>>,
     /// The timeline's picked clip, drag and pictures (V2).
     pub timeline: super::timeline::TimelineState,
     /// Volume, mute and the full-screen preview (Swift `VideoEditorState`).
@@ -191,6 +196,8 @@ impl VideoEditorWindow {
             plays_recorded_microphone: true,
             noise_removal_available: true,
             has_own_sound: false,
+            section: Section::Cursor,
+            last_frame_export: None,
             timeline: Default::default(),
             playback: Playback::default(),
             ratio_edits: Default::default(),
@@ -734,6 +741,29 @@ impl VideoEditorWindow {
         self.last_export = Some(result);
     }
 
+    /// Draws the frame at the playhead the way export would, sharp and at the original size, on
+    /// a thread of its own, and hands it to the app as a capture (Swift `exportFrame`).
+    pub fn export_frame(&mut self) {
+        let t = self.playhead();
+        let source = &self.project.source;
+        let point_scale = if source.pixel_width > 0 { source.pixel_width as f64 / source.point_width.max(1.0) } else { 1.0 };
+        let (project, folder, services, handle) = (self.project.clone(), self.folder.clone(), self.services.clone(), self.handle.clone());
+        std::thread::Builder::new()
+            .name("video.frame".into())
+            .spawn(move || {
+                let result = (services.gpu)()
+                    .map_err(|e| e.to_string())
+                    .and_then(|gpu| cornermark_video::export::frame(&gpu, &project, &folder, t).map_err(|e| e.to_string()))
+                    .map(|image| FrameExport { image, output_time: t, point_scale });
+                let seen = result.as_ref().map(|f| (f.output_time, f.image.width(), f.image.height())).map_err(Clone::clone);
+                (services.frame_exported)(&folder, result);
+                if let Some(h) = handle {
+                    h.update(move |s, _| s.last_frame_export = Some(seen));
+                }
+            })
+            .expect("a frame export thread");
+    }
+
     // MARK: Keys
 
     pub fn key(&mut self, e: &KeyEvent) -> bool {
@@ -766,7 +796,11 @@ impl VideoEditorWindow {
             return true;
         }
         if e.is_command('e') {
-            self.open_export();
+            if m.shift {
+                self.export_frame();
+            } else {
+                self.open_export();
+            }
             return true;
         }
         if m.cmd || m.ctrl || m.alt {
@@ -942,7 +976,7 @@ fn view(s: &VideoEditorWindow, cx: &mut Cx<VideoEditorWindow>) -> El {
         .grow(1.0)
         .w_full()
         .min_h(0.0)
-        .child(super::panel::panel(s, cx, t))
+        .child(super::sections::column(s, cx, t))
         .child(el().w(1.0).h_full().fill(t.c(Role::Separator)))
         .child(preview);
     let mut window = col()

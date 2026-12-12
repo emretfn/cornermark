@@ -16,7 +16,7 @@ use cornermark_core::project::RecordingProject;
 use cornermark_render::Image;
 
 use crate::compositor::{Compositor, PixelOrder};
-use crate::frames::FrameReader;
+use crate::frames::{CameraFeed, FrameReader};
 use crate::gpu::Gpu;
 
 /// A drawn frame: straight RGBA rows, `width × 4` bytes each.
@@ -57,6 +57,7 @@ impl Preview {
     ) -> Preview {
         let (tx, rx) = mpsc::channel();
         let latest = Arc::new(Mutex::new(None));
+        let camera = CameraFeed::new(&project, video.parent().unwrap_or(std::path::Path::new(".")));
         let worker = Worker {
             gpu,
             video,
@@ -64,6 +65,7 @@ impl Preview {
             picture,
             size: (size.0.max(2), size.1.max(2)),
             compositor: None,
+            camera,
             reader: None,
             shown: None,
             latest: latest.clone(),
@@ -112,6 +114,7 @@ struct Worker {
     picture: Option<Image>,
     size: (u32, u32),
     compositor: Option<Compositor>,
+    camera: CameraFeed,
     /// The decoder and the clip it reads.
     reader: Option<(usize, FrameReader, f64)>,
     /// The picture on the GPU: (clip, its time).
@@ -182,6 +185,7 @@ impl Worker {
                     self.size = (w, h);
                     self.compositor = None;
                     self.shown = None;
+                    self.camera = CameraFeed::new(&self.project, self.video.parent().unwrap_or(std::path::Path::new(".")));
                 }
             }
             Command::Pause(t) => *mode = Mode::Paused(t),
@@ -219,6 +223,7 @@ impl Worker {
                 compositor.set_source(p.source());
             }
         }
+        self.camera.feed(compositor, &state, clip, timeline.clips[clip].start);
         compositor.draw(&state);
         let mut rgba = Vec::new();
         compositor.read_into(&mut rgba);

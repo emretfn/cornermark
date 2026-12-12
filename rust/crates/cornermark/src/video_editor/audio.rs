@@ -62,10 +62,10 @@ pub fn noise_removal_runs(s: &VideoEditorWindow) -> bool {
     s.noise_removal_available && cornermark_record::voice::noise_removal_available()
 }
 
-/// The Audio section of the settings column.
+/// The Audio section's panel, under the section's title (Swift `AudioPanel`, or the inspector's
+/// note when the recording has no sound).
 pub fn section(s: &VideoEditorWindow, t: Theme) -> El {
-    let mut out =
-        col().key("video.audio").w(INNER).gap(space::S4).child(text(tr("Audio")).font(type_::LABEL).color(t.c(Role::TextPrimary)));
+    let mut out = col().key("video.audio").w(INNER).gap(space::S4);
     let tracks = tracks(s);
     if tracks.is_empty() {
         // Swift `InspectorView.note(.audio, …)`.
