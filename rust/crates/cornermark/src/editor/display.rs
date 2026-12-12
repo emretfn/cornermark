@@ -11,7 +11,7 @@
 //! the new one, and uploads only their union (`Pixels::update_rects`), so a drag costs the
 //! arrow's area, not the picture's.
 
-use cornermark_core::document::{Annotation, Document, Uuid};
+use cornermark_core::document::{Annotation, AnnotationKind, Document, Uuid};
 use cornermark_core::geometry::Rect;
 use cornermark_render::{Assets, Canvas, Composite, FontText, RenderPlan, plan, source_composite};
 use rune::Pixels;
@@ -67,9 +67,19 @@ impl Display {
             shown.restore(base, &d);
         }
         if let Some(live) = live {
-            let area = self.plan.source_to_canvas.apply_rect(&live.bounds(&FontText).inflated(8.0));
-            shown.overlay(live, doc, assets, &self.plan, &area);
-            dirty = Some(dirty.map_or(area, |d| d.union(&area)));
+            // Plus 14 canvas pixels, as Swift's `invalidate(source:)` pads: a stroke's curve can
+            // bulge past its points. Whole pixels: what is restored is exactly what is repainted.
+            let area = self.plan.source_to_canvas.apply_rect(&dirty_region(live)).inflated(14.0);
+            let area =
+                shown.whole_pixels(&area).map_or(area, |[x, y, w, h]| Rect::new(f64::from(x), f64::from(y), f64::from(w), f64::from(h)));
+            // Repaint the live annotation over everything restored, not just its new area: a
+            // freehand stroke's earlier tail lies outside it.
+            // The union is a box that can reach past both areas: restore all of it, so nothing is
+            // drawn twice (the highlighter multiplies).
+            let paint = dirty.map_or(area, |d| d.union(&area));
+            shown.restore(base, &paint);
+            shown.overlay(live, doc, assets, &self.plan, &paint);
+            dirty = Some(paint);
             self.last_dirty = Some(area);
         }
         if !base_fresh {
@@ -106,5 +116,21 @@ impl Display {
     /// The picture as shown, straight alpha (tests).
     pub fn shown_rgba(&self) -> &[u8] {
         &self.rgba
+    }
+}
+
+/// The source area a live annotation's move repaints (Swift `CanvasView.dirtyRegion`): a freehand
+/// stroke only grows at its tail, so only its last points' area; anything else its whole bounds.
+pub fn dirty_region(live: &Annotation) -> Rect {
+    match &live.kind {
+        AnnotationKind::Pencil { points } | AnnotationKind::Highlighter { points } if !points.is_empty() => {
+            let tail = &points[points.len().saturating_sub(5)..];
+            let mut r = Rect::new(tail[0].x, tail[0].y, 0.0, 0.0);
+            for p in tail {
+                r = r.union(&Rect::new(p.x, p.y, 0.0, 0.0));
+            }
+            r.inflated(live.stroke.width / 2.0 + 6.0)
+        }
+        _ => live.bounds(&FontText).inflated(8.0),
     }
 }

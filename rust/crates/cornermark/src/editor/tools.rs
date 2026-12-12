@@ -1,7 +1,8 @@
 //! The editor's tools (Swift `EditorTool`, `ToolRegistry`, `ToolStyle`, `Palette`).
 //!
-//! **Seam for E2–E4.** Every Swift tool is listed here in Swift's order, with its title, icon,
-//! key, input model, base style and the function that builds its annotation from a gesture.
+//! **Seam for E3–E4.** Every Swift tool is listed here in Swift's order, with its title, icon,
+//! key, input model, property-bar controls, base style and the function that builds its
+//! annotation from a gesture.
 //! [`Tool::available`] says which ones this port offers yet: the toolbar shows only those, and
 //! their keys are the only ones that answer. A new tool is one `spec` entry (its `build`), one
 //! `available` line, and, for an input model other than `Drag`, a branch in
@@ -112,8 +113,24 @@ pub struct ToolSpec {
     pub symbol: &'static str,
     pub key: char,
     pub input: InputModel,
+    /// The property bar's controls for the tool, in order (Swift `ToolSpec.properties`).
+    pub properties: &'static [PropertyKind],
     pub base_style: ToolStyle,
+    /// What the property bar says when the tool has no controls.
+    pub hint: Option<LocalizedText>,
     pub build: Build,
+}
+
+/// One property-bar control (Swift `PropertyKind`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PropertyKind {
+    Color,
+    Width,
+    ArrowStyle,
+    TextStyle,
+    FontSize,
+    BlurMode,
+    PixelBlock,
 }
 
 fn snapped45(a: Point, b: Point) -> Point {
@@ -169,9 +186,23 @@ impl Tool {
         Tool::Background,
     ];
 
-    /// Whether this port offers the tool yet (E1: Select and Arrow).
+    /// Whether this port offers the tool yet (E1: Select and Arrow; E2: shapes, text, counter,
+    /// pencil and highlighter).
     pub fn available(self) -> bool {
-        matches!(self, Tool::Select | Tool::Arrow)
+        matches!(
+            self,
+            Tool::Select
+                | Tool::Arrow
+                | Tool::Line
+                | Tool::Rect
+                | Tool::FilledRect
+                | Tool::Ellipse
+                | Tool::FilledEllipse
+                | Tool::Text
+                | Tool::Counter
+                | Tool::Pencil
+                | Tool::Highlighter
+        )
     }
 
     /// Swift's name for the tool (`String(describing:)`), for logs and automation keys.
@@ -198,8 +229,18 @@ impl Tool {
 
     pub fn spec(self) -> ToolSpec {
         let style = |c: Rgba, w: f64, f: f64| ToolStyle::base(c, w, f);
-        let s = |title, symbol, key, input, base_style, build: Build| ToolSpec { title, symbol, key, input, base_style, build };
-        match self {
+        let s = |title, symbol, key, input, base_style, build: Build| ToolSpec {
+            title,
+            symbol,
+            key,
+            input,
+            properties: &[],
+            base_style,
+            hint: None,
+            build,
+        };
+        use PropertyKind as P;
+        let mut spec = match self {
             Tool::Select => s(tr_key("Select"), "cursorarrow", 'v', InputModel::Select, style(red(), 5.0, 32.0), none),
             Tool::Arrow => s(tr_key("Arrow"), "arrow.up.right", 'a', InputModel::Drag, style(red(), 6.0, 32.0), |i, st, _| {
                 Some(AnnotationKind::Arrow { from: i.start, to: endpoint(i, true), control: None, style: st.arrow_style })
@@ -246,7 +287,20 @@ impl Tool {
             }),
             Tool::Crop => s(tr_key("Crop"), "crop", 'c', InputModel::Crop, style(red(), 5.0, 32.0), none),
             Tool::Background => s(tr_key("Background"), "photo.artframe", 'g', InputModel::Inert, style(red(), 5.0, 32.0), none),
+        };
+        spec.properties = match self {
+            Tool::Arrow => &[P::Color, P::Width, P::ArrowStyle],
+            Tool::Line | Tool::Rect | Tool::Ellipse | Tool::Counter | Tool::Pencil | Tool::Highlighter => &[P::Color, P::Width],
+            Tool::FilledRect | Tool::FilledEllipse => &[P::Color],
+            Tool::Text => &[P::Color, P::TextStyle, P::FontSize],
+            Tool::Blur => &[P::BlurMode],
+            Tool::Pixelate => &[P::PixelBlock],
+            Tool::Select | Tool::Spotlight | Tool::Crop | Tool::Background => &[],
+        };
+        if self == Tool::Spotlight {
+            spec.hint = Some(tr_key("Drag to light up an area and dim the rest"));
         }
+        spec
     }
 
     /// The tool a key picks (Swift `ToolRegistry.tool(forKey:shift:)`): keys shared by two tools

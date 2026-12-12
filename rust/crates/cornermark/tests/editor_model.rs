@@ -181,5 +181,6 @@ fn tool_keys_follow_swift_and_only_ported_tools_answer() {
     assert_eq!(Tool::for_key('r', false), Some(Tool::Rect));
     assert_eq!(Tool::for_key('q', false), None);
     assert!(Tool::Arrow.available() && Tool::Select.available());
-    assert!(!Tool::Text.available(), "E2 brings the other tools");
+    assert!(Tool::Text.available() && Tool::Highlighter.available(), "E2 brings shapes, text, counter, pencil, highlighter");
+    assert!(!Tool::Blur.available() && !Tool::Crop.available(), "E3 brings redactions, crop and backgrounds");
 }

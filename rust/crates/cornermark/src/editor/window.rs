@@ -5,17 +5,19 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cornermark_core::document::Document;
+use cornermark_core::document::{Document, TextStylePreset};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, Theme, space};
+use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, space};
 use cornermark_l10n::{Subscription, tr, tr_args};
 use cornermark_render::{Assets, FontText, Image, dpi, render};
-use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, Tx, col, el, row};
+use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, TextStyle, Tx, col, el, row, text_input};
 
 use super::display::Display;
+use super::handles::{self, HandleKind};
 use super::model::EditorModel;
-use super::tools::Tool;
+use super::property_bar::{self, property_bar};
+use super::tools::{InputModel, Tool, ToolStyle};
 use crate::capture::output::{Hud, Outputs};
 use crate::language;
 
@@ -26,6 +28,9 @@ pub const MIN_SIZE: (f32, f32) = (1080.0, 600.0);
 pub const MARGIN: f32 = 40.0;
 /// The toolbar row's height under the title bar.
 const TOOLBAR: f32 = 52.0;
+
+/// Runs when an editor window closes, with the document it ended on (Swift `onClose`).
+pub type OnClose = Arc<dyn Fn(&Document, &Assets) + Send + Sync>;
 
 /// Asks where to save, the file name filled in; `None` when cancelled.
 pub type SavePanel = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
@@ -75,6 +80,10 @@ pub struct EditorWindow {
     pub viewport: [f32; 4],
     /// [`cornermark_l10n::revision`] the view last saw.
     pub language_revision: u64,
+    /// The property bar's Look menu.
+    pub text_style_menu: SelectState,
+    /// What closing the window does with the document.
+    pub on_close: Option<OnClose>,
     language: Option<Subscription>,
 }
 
@@ -85,14 +94,21 @@ impl EditorWindow {
         let doc =
             Document::new("base", cornermark_core::geometry::Size::new(f64::from(image.width()), f64::from(image.height())), point_scale);
         assets.insert("base", image);
+        EditorWindow::with_document(doc, assets, services)
+    }
+
+    /// A window on a document and its assets (a capture's saved edit).
+    pub fn with_document(doc: Document, assets: Assets, services: Services) -> EditorWindow {
         let display = Display::new(&doc, &assets);
         let mut w = EditorWindow {
             model: EditorModel::new(doc),
             assets,
             display,
             services,
-            viewport: [0.0, TOOLBAR, SIZE.0, SIZE.1 - TOOLBAR],
+            viewport: [0.0, TOOLBAR + property_bar::HEIGHT, SIZE.0, SIZE.1 - TOOLBAR - property_bar::HEIGHT],
             language_revision: cornermark_l10n::revision(),
+            text_style_menu: SelectState::default(),
+            on_close: None,
             language: None,
         };
         w.refresh();
@@ -124,8 +140,25 @@ impl EditorWindow {
     }
 
     pub fn press(&mut self, x: f32, y: f32, shift: bool) {
+        self.press_clicks(x, y, shift, 1);
+    }
+
+    /// A press that is the `clicks`th of a run (2 = double click).
+    pub fn press_clicks(&mut self, x: f32, y: f32, shift: bool, clicks: u32) {
         let at = self.source_point(x, y);
-        self.model.press(at, self.screen_scale(), shift);
+        self.model.press_clicks(at, self.screen_scale(), shift, clicks);
+        self.refresh();
+    }
+
+    /// A property-bar edit (see [`EditorModel::edit_style`]).
+    pub fn edit_style(&mut self, edit: impl FnOnce(&mut ToolStyle), key: &str) {
+        self.model.edit_style(edit, key);
+        self.refresh();
+    }
+
+    /// Closes the inline text editor, writing its text (Swift `commitText`).
+    pub fn commit_text(&mut self) {
+        self.model.commit_text();
         self.refresh();
     }
 
@@ -214,6 +247,14 @@ impl EditorWindow {
     /// ⌘C, ⌘S, Esc, Delete, the arrows (Shift: ×10) and the tools' letters. True when used.
     pub fn key(&mut self, e: &KeyEvent) -> bool {
         let m = e.mods;
+        // The inline text editor has the keys; Esc closes it.
+        if self.model.text_session().is_some() {
+            if e.key == Key::Escape {
+                self.commit_text();
+                return true;
+            }
+            return false;
+        }
         if m.alt || (m.ctrl && !m.cmd) {
             return false;
         }
@@ -265,18 +306,6 @@ impl EditorWindow {
         }
         true
     }
-
-    /// The selected annotation's frame in canvas pixels, for the selection outline.
-    fn selection_frame(&self) -> Option<Rect> {
-        if self.model.tool() != Tool::Select {
-            return None;
-        }
-        let a = match self.model.live() {
-            (Some(live), Some(_)) => live,
-            _ => self.model.selected_annotation()?.clone(),
-        };
-        Some(self.display.plan.source_to_canvas.apply_rect(&a.bounds(&FontText)))
-    }
 }
 
 fn view(s: &EditorWindow, cx: &mut Cx<EditorWindow>) -> El {
@@ -289,7 +318,10 @@ fn view(s: &EditorWindow, cx: &mut Cx<EditorWindow>) -> El {
         .dir(language::direction())
         .child(toolbar(s, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(property_bar(s, cx, t))
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
         .child(canvas_area(s, t))
+        .child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(property_bar::MENU_LAYER))
 }
 
 fn toolbar(s: &EditorWindow, t: Theme) -> El {
@@ -360,13 +392,17 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
         .pixels(&s.display.pixels)
         .image_filter(if z < 1.0 { ImageFilter::Linear } else { ImageFilter::Nearest })
         .border(1.0, t.c(Role::ImageOutline))
-        .cursor(if s.model.tool() == Tool::Select { Cursor::Default } else { Cursor::Crosshair })
+        .cursor(match s.model.tool().spec().input {
+            InputModel::Select | InputModel::Inert => Cursor::Default,
+            InputModel::Text => Cursor::Text,
+            _ => Cursor::Crosshair,
+        })
         .hit()
         .on_drag(|s: &mut EditorWindow, drag, tx: &mut Tx| {
             tx.instant();
             let shift = tx.mods().shift;
             match drag.phase {
-                Phase::Down => s.press(drag.x, drag.y, shift),
+                Phase::Down => s.press_clicks(drag.x, drag.y, shift, drag.clicks),
                 Phase::Move => s.drag(drag.x, drag.y, shift),
                 Phase::Up if drag.cancelled() || drag.escaped() => {
                     s.model.escape();
@@ -378,7 +414,12 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
                 }
             }
         });
-    if let Some(r) = s.selection_frame() {
+    if let Some(a) = s.model.displayed_selection() {
+        let to_view = |p: Point| {
+            let c = s.display.plan.source_to_canvas.apply(p);
+            (c.x as f32 * z, c.y as f32 * z)
+        };
+        let r: Rect = s.display.plan.source_to_canvas.apply_rect(&a.bounds(&FontText));
         let (x, y) = (r.min_x() as f32 * z, r.min_y() as f32 * z);
         canvas = canvas.child(
             el().key("editor.selection")
@@ -386,6 +427,13 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
                 .pin(Some(x - 1.0), Some(y - 1.0), None, None)
                 .border(1.5, t.c(Role::SelectionStroke)),
         );
+        for (i, h) in handles::handles(&a).into_iter().enumerate() {
+            let (cx, cy) = to_view(h.position);
+            canvas = canvas.child(handle(t, h.kind, cx, cy).key(format!("editor.handle.{i}")));
+        }
+    }
+    if let Some(field) = text_editor(s, t, z) {
+        canvas = canvas.child(field);
     }
     el().key("editor.canvasArea")
         .grow(1.0)
@@ -397,6 +445,84 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
         .dir(Direction::Ltr)
         .on_layout(|s: &mut EditorWindow, r| s.viewport = r)
         .child(canvas)
+}
+
+/// A selection handle centred on (`x`, `y`) in canvas points (Swift `drawSelection`): squares on
+/// a rect's edges, dots on line ends and a counter's size, an accent dot for a curve's bend.
+fn handle(t: Theme, kind: HandleKind, x: f32, y: f32) -> El {
+    let (side, fill, round) = match kind {
+        HandleKind::Edge { .. } => (9.0, Role::SelectionStroke, false),
+        HandleKind::Endpoint(_) | HandleKind::Radius => (9.0, Role::SelectionStroke, true),
+        HandleKind::Control => (11.0, Role::AccentSolid, true),
+    };
+    el().size(side, side)
+        .pin(Some(x - side / 2.0), Some(y - side / 2.0), None, None)
+        .radius(if round { side / 2.0 } else { 0.0 })
+        .fill(t.c(fill))
+        .border(1.0, t.c(Role::SelectionHalo))
+}
+
+/// Swift `CanvasView.padding`: the room a pill or banner keeps around its text.
+fn text_padding(style: TextStylePreset, size: f32) -> (f32, f32) {
+    match style {
+        TextStylePreset::Pill => (size * 0.55, size * 0.28),
+        TextStylePreset::Banner => (size * 0.7, size * 0.4),
+        _ => (0.0, 0.0),
+    }
+}
+
+/// The inline text editor over the canvas (Swift `InlineTextView`): at the text's origin, in the
+/// Text tool's look at the zoomed size, multi-line; Return breaks a line, ⌘Return and Esc commit.
+fn text_editor(s: &EditorWindow, t: Theme, z: f32) -> Option<El> {
+    let session = s.model.text_session()?;
+    let style = s.model.style(Tool::Text);
+    let size = (style.font_size * s.screen_scale()) as f32;
+    let font = match style.text_style {
+        TextStylePreset::Mono => TextStyle::new(size, 400.0).mono(),
+        TextStylePreset::Plain => TextStyle::new(size, 400.0),
+        _ => TextStyle::new(size, 600.0),
+    }
+    .lh(size * 1.2);
+    let filled = matches!(style.text_style, TextStylePreset::Pill | TextStylePreset::Banner);
+    let rgba = |c: cornermark_core::document::Rgba| Srgb { r: c.r, g: c.g, b: c.b, a: c.a }.to_rune();
+    let ink = if filled { rgba(style.color.contrasting()) } else { rgba(style.color) };
+    let (px, py) = text_padding(style.text_style, size);
+    let origin = s.display.plan.source_to_canvas.apply(session.origin);
+    let (x, y) = (origin.x as f32 * z, origin.y as f32 * z);
+    let field = text_input(&session.edit, font)
+        .color(ink)
+        .caret(ink, t.c(Role::SelectionStroke).alpha(0.35))
+        .return_inserts_newline(true)
+        .min_w(size * 0.5)
+        .label(tr("Text"))
+        .on_edit(|s: &mut EditorWindow| s.model.text_edit_mut())
+        .on_submit(|s: &mut EditorWindow, tx: &mut Tx| {
+            s.commit_text();
+            tx.instant();
+        })
+        // Esc commits (Swift `InlineTextView.keyDown`), before the field would take it.
+        .on_key_preview(|s: &mut EditorWindow, e: &KeyEvent, tx: &mut Tx| {
+            if e.key != Key::Escape {
+                return false;
+            }
+            s.commit_text();
+            tx.instant();
+            true
+        });
+    let mut frame = el()
+        .key("canvas.textEditor")
+        .pin(Some(x), Some(y), None, None)
+        .px(px + 1.0)
+        .py(py)
+        .border(1.0, t.c(Role::SelectionStroke))
+        .child(field.key("canvas.textEditor.field"));
+    if filled {
+        frame = frame.fill(rgba(style.color));
+    }
+    if style.text_style == TextStylePreset::Pill {
+        frame = frame.radius((size * 1.2 + py * 2.0) / 2.0);
+    }
+    Some(frame)
 }
 
 /// Escape and the editor's keys.
@@ -412,9 +538,26 @@ fn init() -> EditorWindow {
     EditorWindow::new(Image::filled(1, 1, [0, 0, 0, 0]), 1.0, Services::inert())
 }
 
+/// The window closes: an open text editor commits, then the document goes to `on_close`.
+fn on_window_close(s: &mut EditorWindow, _: &mut Tx) {
+    s.model.commit_text();
+    if let Some(f) = s.on_close.take() {
+        f(s.model.document(), &s.assets);
+    }
+}
+
 /// An editor on `image` as an app of its own: what [`super::open`] wraps for the running app,
 /// and what headless tests and tools render.
 pub fn app(image: Image, point_scale: f64, services: Services) -> App<EditorWindow> {
+    let assets = Assets::new();
+    let doc = Document::new("base", cornermark_core::geometry::Size::new(f64::from(image.width()), f64::from(image.height())), point_scale);
+    assets.insert("base", image);
+    document_app(doc, assets, services, None)
+}
+
+/// An editor on a document (a capture's saved edit); `on_close` gets the document when the
+/// window closes.
+pub fn document_app(doc: Document, assets: Assets, services: Services, on_close: Option<OnClose>) -> App<EditorWindow> {
     cornermark_design::register_fonts();
     let app = App::new(AppSpec {
         families: cornermark_design::FAMILIES,
@@ -422,11 +565,13 @@ pub fn app(image: Image, point_scale: f64, services: Services) -> App<EditorWind
         min_size: Some(MIN_SIZE),
         ..AppSpec::new("Cornermark", SIZE, init, view)
     })
-    .chrome(rune::Chrome { full_size_content: true, traffic_lights: None, drag_regions: true });
+    .chrome(rune::Chrome { full_size_content: true, traffic_lights: None, drag_regions: true })
+    .on_close(on_window_close);
     let handle = app.handle();
     let follow = handle.clone();
     handle.update(move |s, _| {
-        *s = EditorWindow::new(image, point_scale, services);
+        *s = EditorWindow::with_document(doc, assets, services);
+        s.on_close = on_close;
         s.language = Some(cornermark_l10n::on_change(move |_| {
             let revision = cornermark_l10n::revision();
             follow.update(move |s, _| s.language_revision = revision);
