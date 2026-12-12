@@ -27,6 +27,7 @@ pub mod mix;
 pub mod options;
 pub mod pointer;
 pub mod recorder;
+pub mod rnnoise;
 pub mod screen;
 pub mod source;
 pub mod synthetic;
