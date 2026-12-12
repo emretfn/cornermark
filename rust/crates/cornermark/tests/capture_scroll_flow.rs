@@ -71,6 +71,7 @@ fn run(name: &str, events: &str) -> Run {
         screen_permission: Arc::new(|| true),
         pointer: Arc::new(|| Some(Point::new(50.0, 350.0))),
         ask_permission: Arc::new(|| panic!("the permission is granted")),
+        desktop: Arc::new(Arc::new(cornermark::capture::desktop::FakeDesktop::default())),
     };
     let capturer = capture::install(&mut app, store, services);
     let delivered = Arc::new(Mutex::new(Vec::new()));

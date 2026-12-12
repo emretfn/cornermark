@@ -85,17 +85,22 @@ pub fn view(s: &PermissionWindow, cx: &mut Cx<PermissionWindow>) -> El {
                 }
             },
         ))
-        .child(Button::new(tr("Open System Settings")).variant(ButtonVariant::Primary).build(t).key("permission.open").on_press(
-            |s: &mut PermissionWindow, _: &mut Tx| {
-                s.pressed.push("open");
-                if live() {
-                    crate::settings::system::System::open_privacy_pane(
-                        &crate::settings::system::Live,
-                        crate::settings::system::PrivacyPane::ScreenRecording,
-                    );
-                }
-            },
-        ));
+        .child(
+            Button::new(tr("Open System Settings"))
+                .variant(ButtonVariant::Primary)
+                .build(t)
+                .key("permission.open")
+                .default_button()
+                .on_press(|s: &mut PermissionWindow, _: &mut Tx| {
+                    s.pressed.push("open");
+                    if live() {
+                        crate::settings::system::System::open_privacy_pane(
+                            &crate::settings::system::Live,
+                            crate::settings::system::PrivacyPane::ScreenRecording,
+                        );
+                    }
+                }),
+        );
     col()
         .key("permission")
         .dir(if rtl { Direction::Rtl } else { Direction::Ltr })

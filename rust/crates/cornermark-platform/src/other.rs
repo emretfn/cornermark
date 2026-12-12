@@ -165,3 +165,19 @@ pub mod stream {
 pub fn process_cpu_time() -> Option<std::time::Duration> {
     None
 }
+
+pub fn activate_app() -> Option<i32> {
+    None
+}
+
+pub fn reactivate_app(_pid: i32) {}
+
+pub struct KeyWatch;
+
+pub fn watch_escape(_on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> {
+    None
+}
+
+pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    None
+}

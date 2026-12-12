@@ -53,6 +53,7 @@ fn run(name: &str, countdown: i64, permission: bool, events: &str) -> Run {
         screen_permission: Arc::new(move || permission),
         pointer: Arc::new(|| Some(Point::new(50.0, 350.0))),
         ask_permission: Arc::new(|| {}),
+        desktop: Arc::new(Arc::new(cornermark::capture::desktop::FakeDesktop::default())),
     };
     let capturer = capture::install(&mut app, store.clone(), capture_services);
     let huds = Arc::new(Mutex::new(Vec::new()));
