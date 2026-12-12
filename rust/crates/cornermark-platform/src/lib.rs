@@ -28,6 +28,7 @@ pub mod input;
 pub mod media;
 pub mod stream;
 pub mod windows_privacy;
+pub mod windows_record;
 pub mod windows_screen;
 pub mod windows_text;
 

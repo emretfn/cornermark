@@ -4,8 +4,9 @@
 //! prompt on Windows: the privacy switch is read first (`crate::audio::open_microphone`).
 //!
 //! Deviations (docs/windows-deviations.md): loopback records everything the default output plays,
-//! Cornermark's own sounds included; no fragments are written.
+//! Cornermark's own sounds included; sound tracks are written without fragments.
 
+use std::io::{Read, Seek};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,10 +21,10 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::Media::MediaFoundation::{
     IMFAttributes, IMFMediaType, IMFSinkWriter, IMFSourceReader, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, MF_MT_AUDIO_BITS_PER_SAMPLE,
     MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
-    MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM,
-    MF_TRANSCODE_CONTAINERTYPE, MFAudioFormat_AAC, MFAudioFormat_Float, MFAudioFormat_PCM, MFCreateAttributes, MFCreateMediaType,
-    MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL, MFMediaType_Audio,
-    MFTranscodeContainerType_MPEG4,
+    MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ANY_STREAM, MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+    MF_SOURCE_READERF_ENDOFSTREAM, MF_TRANSCODE_CONTAINERTYPE, MFAudioFormat_AAC, MFAudioFormat_Float, MFAudioFormat_PCM,
+    MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL, MFCreateSourceReaderFromURL,
+    MFMediaType_Audio, MFTranscodeContainerType_MPEG4,
 };
 use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
@@ -33,6 +34,7 @@ use windows::core::{HSTRING, PCWSTR};
 
 use super::media::start;
 use crate::audio::{AudioSettings, CaptureError, DecodedAudio, Device, MediaError, OnPacket, PcmPacket};
+use crate::windows_record::{PcmFormat, fragments, planar, readable};
 
 fn failed(what: &str, e: windows::core::Error) -> MediaError {
     MediaError::Failed(format!("{what}: {e}"))
@@ -208,11 +210,90 @@ pub fn read_audio(path: &Path) -> Result<DecodedAudio, MediaError> {
     }
 }
 
-/// The Media Foundation sink writer writes no fragments: a file it did not finish has no index and
-/// does not open, and one that opens is complete. So a readable file is copied as it is.
+/// Copies every track of `input` as it is (no re-encoding) into a new plain MP4 at `output`:
+/// the counterpart of AVFoundation's passthrough export.
+pub(super) fn passthrough(input: &Path, output: &Path) -> Result<(), MediaError> {
+    start()?;
+    // SAFETY: Media Foundation calls with valid interfaces; samples are passed on as read.
+    unsafe {
+        let reader = reader(input)?;
+        reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false).map_err(|e| failed("SetStreamSelection", e))?;
+        let writer = mp4_writer(output)?;
+        let mut tracks: Vec<Option<u32>> = Vec::new();
+        for i in 0u32.. {
+            let Ok(native) = reader.GetNativeMediaType(i, 0) else { break };
+            let added = reader.SetStreamSelection(i, true).and_then(|()| reader.SetCurrentMediaType(i, None, &native)).and_then(|()| {
+                let out = writer.AddStream(&native)?;
+                writer.SetInputMediaType(out, &native, None).map(|()| out)
+            });
+            if added.is_err() {
+                let _ = reader.SetStreamSelection(i, false);
+            }
+            tracks.push(added.ok());
+        }
+        let open = tracks.iter().filter(|t| t.is_some()).count();
+        if open == 0 {
+            drop(writer);
+            let _ = std::fs::remove_file(output);
+            return Err(MediaError::Failed("No track can be copied".into()));
+        }
+        writer.BeginWriting().map_err(|e| failed("BeginWriting", e))?;
+        let mut ended = 0;
+        while ended < open {
+            let (mut index, mut flags, mut sample) = (0u32, 0u32, None);
+            reader
+                .ReadSample(MF_SOURCE_READER_ANY_STREAM.0 as u32, 0, Some(&mut index), Some(&mut flags), None, Some(&mut sample))
+                .map_err(|e| failed("ReadSample", e))?;
+            if let (Some(sample), Some(Some(out))) = (sample, tracks.get(index as usize)) {
+                writer.WriteSample(*out, &sample).map_err(|e| failed("WriteSample", e))?;
+            }
+            if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                ended += 1;
+            }
+        }
+        writer.Finalize().map_err(|e| failed("Finalize", e))
+    }
+}
+
+/// A sibling of `path` hidden by its leading dot, for a file being rewritten.
+fn beside(path: &Path, what: &str) -> std::path::PathBuf {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    path.with_file_name(format!(".{name}.{what}.mp4"))
+}
+
+/// Rewrites a fragmented MP4 in place as a plain one.
+pub(super) fn plain(path: &Path) -> Result<(), MediaError> {
+    let temp = beside(path, "plain");
+    let done = passthrough(path, &temp).and_then(|()| std::fs::rename(&temp, path).map_err(|e| MediaError::Failed(e.to_string())));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    done
+}
+
+/// A recording cut off by a crash: its whole fragments ([`fragments`]) are copied into a plain
+/// `output`. A file without fragments is complete when it opens, and is copied as it is.
 pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
-    crate::media::video_info(input)?;
-    std::fs::copy(input, output).map(|_| ()).map_err(|e| MediaError::Failed(e.to_string()))
+    let io = |e: std::io::Error| MediaError::Failed(e.to_string());
+    let mut file = std::fs::File::open(input).map_err(io)?;
+    let found = fragments(&mut file).map_err(io)?;
+    if found.fragments == 0 {
+        drop(file);
+        crate::media::video_info(input)?;
+        return std::fs::copy(input, output).map(|_| ()).map_err(io);
+    }
+    if !found.has_moov {
+        return Err(MediaError::Failed("The file has no movie header".into()));
+    }
+    let whole = beside(input, "whole");
+    let copied = file
+        .seek(std::io::SeekFrom::Start(0))
+        .and_then(|_| std::fs::File::create(&whole))
+        .and_then(|mut out| std::io::copy(&mut (&mut file).take(found.complete), &mut out));
+    drop(file);
+    let done = copied.map_err(io).and_then(|_| passthrough(&whole, output));
+    let _ = std::fs::remove_file(&whole);
+    done
 }
 
 pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError> {
@@ -358,16 +439,7 @@ impl Drop for Capture {
     }
 }
 
-/// How the mix format's samples read.
-#[derive(Clone, Copy)]
-struct Format {
-    rate: u32,
-    channels: usize,
-    float: bool,
-    bits: u16,
-}
-
-unsafe fn format_of(f: *const WAVEFORMATEX) -> Format {
+unsafe fn format_of(f: *const WAVEFORMATEX) -> PcmFormat {
     // SAFETY: (caller) the mix format WASAPI handed out; an extensible one is read as such.
     unsafe {
         let base = std::ptr::read_unaligned(f);
@@ -380,44 +452,27 @@ unsafe fn format_of(f: *const WAVEFORMATEX) -> Format {
             }
             _ => false,
         };
-        Format { rate: base.nSamplesPerSec, channels: usize::from(base.nChannels.max(1)), float, bits: base.wBitsPerSample }
+        PcmFormat { channels: usize::from(base.nChannels.max(1)), float, bits: base.wBitsPerSample }
     }
-}
-
-fn planar(data: &[u8], f: Format, frames: usize) -> Vec<Vec<f32>> {
-    let mut out = vec![Vec::with_capacity(frames); f.channels];
-    let width = usize::from(f.bits / 8).max(1);
-    for i in 0..frames * f.channels {
-        let at = i * width;
-        let Some(bytes) = data.get(at..at + width) else { break };
-        let v = match (f.float, f.bits) {
-            (true, 32) => f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
-            (false, 16) => f32::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32768.0,
-            (false, 24) => (i32::from_le_bytes([0, bytes[0], bytes[1], bytes[2]]) >> 8) as f32 / 8_388_608.0,
-            (false, 32) => i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f32 / 2_147_483_648.0,
-            _ => 0.0,
-        };
-        out[i % f.channels].push(v);
-    }
-    out
 }
 
 /// Opens `device` in shared mode (loopback for an output) and reads it on a thread of its own.
 fn open(device: IMMDevice, loopback: bool, on_packet: OnPacket) -> Result<Capture, CaptureError> {
     let fail = |e: windows::core::Error| CaptureError::Failed(e.to_string());
     // SAFETY: WASAPI calls on an activated client; the mix format is freed after it is read.
-    let (client, format, name) = unsafe {
+    let (client, format, rate, name) = unsafe {
         let name = device_name(&device).unwrap_or_default();
         let client: IAudioClient = device.Activate(CLSCTX_ALL, None).map_err(fail)?;
         let mix = client.GetMixFormat().map_err(fail)?;
         let format = format_of(mix);
+        let rate = std::ptr::read_unaligned(mix).nSamplesPerSec;
         let flags = if loopback { AUDCLNT_STREAMFLAGS_LOOPBACK } else { 0 };
         let initialized = client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1_000_000, 0, mix, None);
         CoTaskMemFree(Some(mix as *const _));
         initialized.map_err(fail)?;
-        (client, format, name)
+        (client, format, rate, name)
     };
-    if !(format.float && format.bits == 32 || !format.float && matches!(format.bits, 16 | 24 | 32)) {
+    if !readable(format) {
         return Err(CaptureError::Failed(format!("the device's format ({} bits) cannot be read", format.bits)));
     }
     struct Moved(IAudioClient);
@@ -457,7 +512,7 @@ fn open(device: IMMDevice, loopback: bool, on_packet: OnPacket) -> Result<Captur
                     let _ = capture.ReleaseBuffer(frames);
                     if count > 0 {
                         // The QPC position is in 100 ns units, on the host clock.
-                        on_packet(PcmPacket { time_ns: qpc as i64 * 100, rate: f64::from(format.rate), channels });
+                        on_packet(PcmPacket { time_ns: qpc as i64 * 100, rate: f64::from(rate), channels });
                     }
                 }
             }

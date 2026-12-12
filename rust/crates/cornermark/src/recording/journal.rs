@@ -3,7 +3,7 @@
 //! One small file per recording in progress, `<id>.json` in the journal folder, written as soon as
 //! the recorder has started and removed when it ends. A file still there at launch belongs to a
 //! recording the app never finished, because it crashed or was killed: [`recover`] turns what it
-//! filmed into a finished recording. The writer closes a fragment every second (macOS), so the file
+//! filmed into a finished recording. The writer closes a fragment every second, so the file
 //! holds every frame up to its last full second; rewriting it without fragments gives a file any
 //! player reads. A project gets its `project.json` back with an empty pointer track (the track was
 //! only in memory), a GIF is made from the rewritten video, and a video gets back the sound still
@@ -11,8 +11,8 @@
 //! or unreadable, so the entry is dropped with a log line.
 //!
 //! The Swift app and the port read each other's journal: the same folder, the same keys
-//! (`fixtures/golden/recording-project/journal.json`). Windows writes no fragments, so a recording
-//! cut off there is unreadable and dropped (docs/windows-deviations.md).
+//! (`fixtures/golden/recording-project/journal.json`). Windows keeps the whole fragments of a cut-off
+//! file too, unless its Media Foundation has no fragmented writer (docs/windows-deviations.md).
 
 use std::path::{Path, PathBuf};
 

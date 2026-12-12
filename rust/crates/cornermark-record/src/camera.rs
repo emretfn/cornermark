@@ -510,9 +510,9 @@ impl LiveCameraSource {
     /// Swift's fixed size, steady whichever camera is used.
     pub const SIZE: (u32, u32) = (1280, 720);
 
-    /// `None` on a system with no live camera yet (Windows until W3).
+    /// `None` on a system with no live camera (macOS and Windows have one).
     pub fn new() -> Option<LiveCameraSource> {
-        cfg!(target_os = "macos").then_some(LiveCameraSource { stream: None })
+        cfg!(any(target_os = "macos", windows)).then_some(LiveCameraSource { stream: None })
     }
 }
 
