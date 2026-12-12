@@ -1,6 +1,6 @@
 //! The system's camera for recordings (Recording sources' system side; Swift `LiveCameraSource`,
-//! `CameraAccess`). macOS: an `AVCaptureSession` on the default video device. Windows: arrives with
-//! W3, as the live screen stream does.
+//! `CameraAccess`). macOS: an `AVCaptureSession` on the default video device. Windows: the first
+//! video capture device through a Media Foundation source reader (W3).
 //!
 //! [`CameraStream::start`] never asks for access: without it, it fails with
 //! [`CameraError::NotPermitted`] and opens nothing. Only [`request_access`] shows the system's
@@ -49,7 +49,7 @@ pub fn requests() -> u32 {
 }
 
 /// Nanoseconds on the clock live screen frames are stamped with (macOS: the host time clock,
-/// `CMClockGetHostTimeClock`).
+/// `CMClockGetHostTimeClock`; Windows: the performance counter).
 pub fn host_clock_ns() -> i64 {
     super::os::camera::host_clock_ns()
 }

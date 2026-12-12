@@ -190,8 +190,8 @@ pub fn video_info(path: &Path) -> Result<VideoInfo, MediaError> {
 
 /// Copies the pictures of `input` as they are into a new, complete `output` (Swift
 /// `RecordingRecovery`'s passthrough export): a file cut off after its last one-second fragment
-/// becomes one any player reads. Windows writes no fragments, so a readable file there is already
-/// complete and is copied as it is.
+/// becomes one any player reads (Windows: its whole fragments are copied through Media
+/// Foundation; a file without fragments is complete when it opens, and is copied as it is).
 pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
     if !input.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", input.display())));

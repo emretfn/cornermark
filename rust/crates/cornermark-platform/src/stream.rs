@@ -1,5 +1,5 @@
 //! A live stream of the screen for recordings (Recording sources' system side; Swift
-//! `StreamFrameSource`). macOS: an `SCStream`. Windows: Windows.Graphics.Capture arrives with W3.
+//! `StreamFrameSource`). macOS: an `SCStream`. Windows: Windows.Graphics.Capture (W3).
 //!
 //! Every call here needs Screen Recording. The caller reads [`crate::screen_capture_allowed`]
 //! (which never prompts) first and does not come here without it, so no path opens the prompt.
