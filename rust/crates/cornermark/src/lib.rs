@@ -15,6 +15,7 @@ mod links;
 pub mod menu;
 mod panel;
 pub mod permission;
+pub mod pins;
 pub mod quick_access;
 pub mod settings;
 pub mod tray;
@@ -50,6 +51,8 @@ pub struct Shell {
     pub settings: settings::SharedStore,
     /// The update check and what it found.
     pub updates: updates::Updates,
+    /// The pinned screenshots (`pins::install`).
+    pub pins: Option<pins::Pins>,
 }
 
 impl Shell {
@@ -59,6 +62,7 @@ impl Shell {
         PanelInputs {
             shortcuts: settings::lock(&self.settings).value().shortcuts(),
             update: self.updates.state.panel(),
+            pins: self.pins.as_ref().map(pins::Pins::summaries).unwrap_or_default(),
             ..PanelInputs::default()
         }
     }
@@ -75,6 +79,11 @@ impl Shell {
         match item {
             PanelItem::Action(ActionId::Quit) => tx.quit(),
             PanelItem::Action(id) => self.run_action(id, tx),
+            PanelItem::TogglePinLock(_) | PanelItem::ClosePin(_) | PanelItem::UnlockAllPins | PanelItem::CloseAllPins => {
+                if let Some(pins) = &self.pins {
+                    pins.perform(item);
+                }
+            }
             _ => {}
         }
     }
@@ -158,8 +167,11 @@ pub fn run() {
     let capture_services = capture::Services::live(std::sync::Arc::new(|| {
         permission::open();
     }));
-    let card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let pin_services = pins::Services::live(capture_services.outputs.clone());
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
+    let pinned = pins::install(&mut app, capturer.huds(), pin_services);
+    card_services.seams = std::sync::Arc::new(pins::PinSeam(pinned));
     quick_access::install(&mut app, store_for_capture, &capturer, card_services);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {

@@ -33,3 +33,5 @@ Windows hardware before the acceptance pass).
 | Area capture | untested | ScreenCaptureKit pictures every display, leaving Cornermark's own windows out. | No Windows screen source until W2 (Windows.Graphics.Capture): the shortcut and link answer "Capture failed". The overlay panes open on the primary display only until W2 maps displays to HMONITORs. | C1 |
 | Capture sound | platform | "Grab" (or the alert sound) after a capture when Play a sound is on. | No sound yet; W2 picks the Windows equivalent. | C1 |
 | Capture overlay keys and cursor | untested | | The overlay takes keys without activating the app (`WS_EX_NOACTIVATE` off, `request_keys`); never run on real Windows. | C1 |
+| Pins: fade by scrolling | convention | Option-scroll over a pin changes its opacity. | Alt-scroll (Windows has no Option key). | C7 |
+| Pins | untested | A floating (level 3) non-activating panel on every Space. | A topmost tool window (`WS_EX_NOACTIVATE`) that takes keys when clicked; Lock Mode makes it click-through (`WS_EX_TRANSPARENT`). Virtual desktops are not handled (Rune). Not run on real Windows. | C7 |
