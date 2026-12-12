@@ -96,6 +96,81 @@ pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<(
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
+/// No encoder or decoder on this system.
+pub mod media {
+    use std::path::Path;
+
+    use crate::media::{BgraFrame, MediaError, Pixels, VideoInfo, VideoSettings};
+
+    #[derive(Clone)]
+    pub enum Native {}
+
+    impl Native {
+        pub fn size(&self) -> (u32, u32) {
+            match *self {}
+        }
+        pub fn to_bgra(&self) -> BgraFrame {
+            match *self {}
+        }
+    }
+
+    pub enum Writer {}
+
+    impl Writer {
+        pub fn create(_path: &Path, _settings: &VideoSettings) -> Result<Writer, MediaError> {
+            Err(MediaError::Unsupported)
+        }
+        pub fn is_ready(&self) -> bool {
+            match *self {}
+        }
+        pub fn append(&mut self, _pixels: &Pixels, _time_ns: i64) -> Result<(), MediaError> {
+            match *self {}
+        }
+        pub fn finish(self, _end_ns: i64) -> Result<(), MediaError> {
+            match self {}
+        }
+        pub fn cancel(self) {
+            match self {}
+        }
+    }
+
+    pub fn read_video(_path: &Path, _each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<VideoInfo, MediaError> {
+        Err(MediaError::Unsupported)
+    }
+}
+
+/// No live stream on this system yet.
+pub mod stream {
+    use crate::screen::ScreenError;
+    use crate::stream::{App, Filter, OnFrame, OnStop, StreamConfig, StreamTarget, Window, WindowGeometry};
+
+    pub fn content() -> Result<(Vec<App>, Vec<Window>), ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub fn window_geometry(_id: u32) -> Result<WindowGeometry, ScreenError> {
+        Err(ScreenError::Unsupported)
+    }
+
+    pub enum Stream {}
+
+    impl Stream {
+        pub fn start(_: StreamTarget, _: StreamConfig, _: &Filter, _: OnFrame, _: OnStop) -> Result<Stream, ScreenError> {
+            Err(ScreenError::Unsupported)
+        }
+        pub fn update_filter(&self, _: &Filter) -> Result<(), ScreenError> {
+            match *self {}
+        }
+        pub fn stop(self) {
+            match self {}
+        }
+    }
+}
+
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    None
+}
+
 pub fn activate_app() -> Option<i32> {
     None
 }

@@ -20,6 +20,7 @@ cornermark-core = { path = "crates/cornermark-core" }
 cornermark-design = { path = "crates/cornermark-design" }
 cornermark-capture = { path = "crates/cornermark-capture" }
 cornermark-render = { path = "crates/cornermark-render" }
+cornermark-record = { path = "crates/cornermark-record" }
 # CLDR number formatting (ICU4X) for placeholders; plural rules are Cornermark's own (Swift parity).
 rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "741829336b4fc71cc77e62ea8c88ac7074cdbec9" }
 serde_json = "1"

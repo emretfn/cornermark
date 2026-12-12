@@ -140,7 +140,9 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
     let _ = on_change;
 }
 
+pub mod media;
 pub mod screen;
+pub mod stream;
 
 #[repr(C)]
 struct Tm {
@@ -196,6 +198,19 @@ pub fn swap_paths(a: &std::path::Path, b: &std::path::Path) -> std::io::Result<(
     let (a, b) = (c(a)?, c(b)?);
     // SAFETY: both are valid NUL-terminated paths that outlive the call.
     if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    // SAFETY: getrusage fills the zeroed struct it is handed.
+    let usage = unsafe {
+        let mut usage: libc::rusage = std::mem::zeroed();
+        if libc::getrusage(libc::RUSAGE_SELF, &mut usage) != 0 {
+            return None;
+        }
+        usage
+    };
+    let time = |t: libc::timeval| std::time::Duration::from_secs(t.tv_sec as u64) + std::time::Duration::from_micros(t.tv_usec as u64);
+    Some(time(usage.ru_utime) + time(usage.ru_stime))
 }
 
 // Activation and the global Escape monitor (Swift `CaptureSession.start`).

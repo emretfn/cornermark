@@ -22,6 +22,8 @@ mod other;
 #[cfg(not(any(target_os = "macos", windows)))]
 use other as os;
 
+pub mod media;
+pub mod stream;
 pub mod windows_privacy;
 
 /// Prepares this process to be the app's one running instance, before any window or tray icon
@@ -149,6 +151,12 @@ pub fn local_now() -> [i32; 6] {
 /// (Windows: W2). A read; no permission involved.
 pub fn pointer_location() -> Option<(f64, f64)> {
     os::pointer_location()
+}
+
+/// The CPU time this process has used so far, user and system together, for the recording CPU
+/// budget. `None` where it cannot be read.
+pub fn process_cpu_time() -> Option<std::time::Duration> {
+    os::process_cpu_time()
 }
 
 /// The sound after a capture: macOS plays "Grab" (or the alert sound when the system has no
