@@ -110,13 +110,13 @@ fn panel(s: &MenuPanel, t: Theme) -> El {
                 body = body.child(el().w_full().py(SEPARATOR_INSET).child(Separator::horizontal().build(t)));
             }
         }
-        body = body.child(section_view(section, t, focus, rtl));
+        body = body.child(section_view(section, t, focus, rtl, s.thumbnail));
         previous = Some(section);
     }
     body
 }
 
-fn section_view(section: &Section, t: Theme, focus: Option<PanelItem>, rtl: bool) -> El {
+fn section_view(section: &Section, t: Theme, focus: Option<PanelItem>, rtl: bool, thumbnail: super::Thumbnails) -> El {
     match section {
         Section::Update(banner) => banner_view(banner, t, focus),
         Section::Captures(tiles) => {
@@ -145,7 +145,7 @@ fn section_view(section: &Section, t: Theme, focus: Option<PanelItem>, rtl: bool
             ));
             let mut thumbs = row().gap(THUMB_GAP).mt(space::S2);
             for recent in items {
-                thumbs = thumbs.child(ringed(thumb_view(recent, t), t, focus == Some(recent.item)));
+                thumbs = thumbs.child(ringed(thumb_view(recent, thumbnail(recent.capture.id), t), t, focus == Some(recent.item)));
             }
             col().w_full().child(head).child(thumbs)
         }
@@ -247,10 +247,13 @@ fn row_view(r: &Row, t: Theme, rtl: bool) -> El {
         .child(rune::text(r.title.clone()).font(text::BODY).color(t.c(ink)).truncate().grow(1.0).a11y_hidden())
 }
 
-fn thumb_view(recent: &Recent, t: Theme) -> El {
-    // The picture arrives with the history (C8); until then the well is empty, as Swift's is
-    // while a thumbnail decodes.
-    let well = ImageWell::new(None).radius(RADIUS).build(t).w_full().h_full();
+fn thumb_view(recent: &Recent, thumbnail: Option<crate::history::Thumbnail>, t: Theme) -> El {
+    // The well is empty while the thumbnail decodes, as Swift's is.
+    let picture = thumbnail.map(|th| {
+        let f = crate::quick_access::model::fit(th.size, [0.0, 0.0, f64::from(THUMB_WIDTH), f64::from(THUMB_HEIGHT)]);
+        el().size(f[2] as f32, f[3] as f32).pixels(&th.pixels)
+    });
+    let well = ImageWell::new(picture).radius(RADIUS).build(t).w_full().h_full();
     pressable(el(), recent.item, recent.accessibility_label.clone(), true)
         .size(THUMB_WIDTH, THUMB_HEIGHT)
         .radius(RADIUS)

@@ -51,6 +51,23 @@ pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     os::long_date(seconds, locale, utc)
 }
 
+/// A date written from a date-format template (`HH:mm:ss`, `d MMM HH:mm`, `yMMMdjmm`), the way
+/// macOS lays the template out for `locale` (`NSDateFormatter.setLocalizedDateFormatFromTemplate`).
+/// `user_calendar` writes it in the user's calendar, as Swift's `Date.FormatStyle` does; otherwise
+/// in the locale's own (a Persian interface writes Persian months, as a `DateFormatter` does).
+/// Windows writes the same fields in the user's date and time pictures for `locale`; elsewhere ISO
+/// `2026-11-03 14:05:09`. `seconds` counts from 1970; `utc` writes it in UTC instead of the system's
+/// time zone (tests).
+pub fn format_date(seconds: f64, template: &str, locale: &str, user_calendar: bool, utc: bool) -> String {
+    os::format_date(seconds, template, locale, user_calendar, utc)
+}
+
+/// The local time of `seconds` after 1970: `[year, month, day, hour, minute, second]` and the
+/// zone's offset from UTC in seconds then (east positive). UTC where the zone is not read.
+pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
+    os::local_time(seconds)
+}
+
 /// Whether the app may use a camera or microphone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceAccess {
@@ -236,8 +253,19 @@ fn utc_now() -> [i32; 6] {
     civil(secs)
 }
 
+/// Days from 1970-01-01 to `year-month-day` (Howard Hinnant's days-from-civil).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn days_from_civil(year: i32, month: i32, day: i32) -> i64 {
+    let y = i64::from(year) - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// `[year, month, day, hour, minute, second]` of `secs` after 1970-01-01 00:00:00.
-#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
 fn civil(secs: i64) -> [i32; 6] {
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Howard Hinnant's days-to-civil.
