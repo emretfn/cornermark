@@ -151,3 +151,30 @@ fn a_clip_starting_in_a_still_stretch_shows_the_frame_before_it() {
     assert!((shown[11] - 80).abs() <= 4, "source 0.867 s is still the 0.1 s frame: {shown:?}");
     assert!((shown[12] - 160).abs() <= 4, "source 0.9 s is the new frame: {shown:?}");
 }
+
+/// Swift `VideoImport`: a video file becomes a project beside nothing it changes, and exports.
+#[test]
+fn a_video_file_becomes_a_project_that_exports() {
+    use cornermark_core::project::{Origin, ProjectFile};
+    use cornermark_video::import::{ImportError, make_project};
+    let dir = tempfile::tempdir().unwrap();
+    let made = dir.path().join("made.cornermarkvideo");
+    if support::project(&made, 320, 180, 30, 15, &[]).is_none() {
+        return;
+    }
+    let movie = dir.path().join("Clip.mp4");
+    std::fs::copy(made.join(ProjectFile::VIDEO), &movie).unwrap();
+    let saves = dir.path().join("saves");
+    let (folder, project) = make_project(&movie, &saves).expect("imported");
+    assert_eq!(folder, saves.join("Clip.cornermarkvideo"));
+    assert_eq!(project.source.origin, Origin::File);
+    assert_eq!((project.source.pixel_width, project.source.pixel_height, project.source.fps), (320, 180, 30));
+    assert!((project.source.duration - 0.5).abs() < 0.02, "{}", project.source.duration);
+    assert_eq!(ProjectFile::read(&folder).unwrap(), project);
+    assert!(movie.exists(), "the original stays");
+    let (second, _) = make_project(&movie, &saves).unwrap();
+    assert_eq!(second, saves.join("Clip 2.cornermarkvideo"));
+    let out = dir.path().join("clip-export.mp4");
+    export(&gpu(), &project, &folder, ExportSettings::default(), &out, &|_| {}, &AtomicBool::new(false)).expect("exported");
+    assert_eq!(make_project(&dir.path().join("notes.txt"), &saves), Err(ImportError::NotAVideo));
+}
