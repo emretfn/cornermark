@@ -196,6 +196,28 @@ impl Canvas {
         }
     }
 
+    /// Draws the stand-in for a redaction too big to redo on every pointer move (Swift
+    /// `PreviewStrategy.frosted`): `rect` (canvas pixels) washed white at 28% and outlined with a
+    /// dashed white line `line` wide, dashes `dash` long with gaps `gap`, inside the content.
+    pub fn frost(&mut self, rect: &Rect, plan: &RenderPlan, line: f64, dash: f64, gap: f64) {
+        let Some(mut mask) = Mask::new(self.pix.width(), self.pix.height()) else { return };
+        if let Some(p) = paint::rect_path(&plan.content_rect) {
+            mask.fill_path(&p, FillRule::Winding, false, Transform::identity());
+        }
+        let Some(path) = paint::rect_path(&rect.standardized()) else { return };
+        let mut fill = tiny_skia::Paint::default();
+        fill.set_color(tiny_skia::Color::from_rgba(1.0, 1.0, 1.0, 0.28).unwrap_or(tiny_skia::Color::WHITE));
+        self.pix.fill_path(&path, &fill, FillRule::Winding, Transform::identity(), Some(&mask));
+        let mut edge = tiny_skia::Paint { anti_alias: true, ..tiny_skia::Paint::default() };
+        edge.set_color(tiny_skia::Color::from_rgba(1.0, 1.0, 1.0, 0.9).unwrap_or(tiny_skia::Color::WHITE));
+        let stroke = tiny_skia::Stroke {
+            width: line as f32,
+            dash: tiny_skia::StrokeDash::new(vec![dash as f32, gap as f32], 0.0),
+            ..tiny_skia::Stroke::default()
+        };
+        self.pix.stroke_path(&path, &edge, &stroke, Transform::identity(), Some(&mask));
+    }
+
     /// Copies `rect` (canvas pixels, clamped) from `other`, which must be the same size.
     pub fn restore(&mut self, other: &Canvas, rect: &Rect) {
         let Some((x0, y0, x1, y1)) = self.pixel_rect(rect) else { return };
