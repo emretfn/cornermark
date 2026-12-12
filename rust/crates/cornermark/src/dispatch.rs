@@ -169,6 +169,8 @@ pub struct ShellFeatures {
     pub capture: Option<crate::capture::Capturer>,
     /// The Quick Access cards `quick_access::install` puts here (C2).
     pub quick_access: Option<crate::quick_access::QuickAccess>,
+    /// Capture Text, which `text_recognition::install` puts here (C6).
+    pub text: Option<crate::text_recognition::TextRecognition>,
 }
 
 impl ShellFeatures {
@@ -183,6 +185,7 @@ impl std::fmt::Debug for ShellFeatures {
             .field("shell", &self.shell.is_some())
             .field("capture", &self.capture.is_some())
             .field("quick_access", &self.quick_access.is_some())
+            .field("text", &self.text.is_some())
             .finish()
     }
 }
@@ -192,6 +195,13 @@ impl Features for ShellFeatures {
         match &self.capture {
             Some(capturer) => capturer.begin(mode),
             None => Outcome::NotAvailableYet(Feature::Capture),
+        }
+    }
+
+    fn capture_text(&mut self) -> Outcome {
+        match (&self.text, &self.capture) {
+            (Some(text), Some(capturer)) => text.capture(capturer),
+            _ => Outcome::NotAvailableYet(Feature::TextRecognition),
         }
     }
 

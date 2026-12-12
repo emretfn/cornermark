@@ -225,3 +225,14 @@ pub mod screen {
 pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
+
+pub mod text {
+    use crate::text::{RecognizeError, Recognized};
+
+    /// Windows' OCR arrives with W5.
+    pub const AVAILABLE: bool = false;
+
+    pub fn recognize(_width: u32, _height: u32, _rgba: &[u8]) -> Result<Recognized, RecognizeError> {
+        Err(RecognizeError::Unsupported)
+    }
+}

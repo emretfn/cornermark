@@ -17,6 +17,7 @@ mod panel;
 pub mod permission;
 pub mod quick_access;
 pub mod settings;
+pub mod text_recognition;
 pub mod tray;
 pub mod updates;
 pub mod url_action;
@@ -158,9 +159,12 @@ pub fn run() {
     let capture_services = capture::Services::live(std::sync::Arc::new(|| {
         permission::open();
     }));
-    let card_services = quick_access::Services::live(capture_services.outputs.clone());
+    let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
-    quick_access::install(&mut app, store_for_capture, &capturer, card_services);
+    let text = text_recognition::TextRecognition::new(text_recognition::Services::live(), capturer.huds());
+    card_services.seams = std::sync::Arc::new(text_recognition::TextSeams { text: text.clone(), inner: card_services.seams.clone() });
+    let cards = quick_access::install(&mut app, store_for_capture, &capturer, card_services);
+    text_recognition::install(&mut app, &capturer, &cards, text);
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),

@@ -138,8 +138,13 @@ struct Inner {
     huds: Huds,
     last_selection: Mutex<Option<Rect>>,
     delivered: Mutex<Vec<Delivered>>,
+    /// What the capture under way does with its picture instead of delivering it ([`Capturer::begin_with`]).
+    completion: Mutex<Option<Completion>>,
     me: OnceLock<Weak<Inner>>,
 }
+
+/// Takes a capture's picture instead of [`output::deliver`]. Runs on the capture's worker thread.
+type Completion = Box<dyn FnOnce(session::CaptureOutput) + Send>;
 
 /// Hears a capture after [`output::deliver`] handled it: the picture and what was done. Runs on
 /// the capture's worker thread.
@@ -174,6 +179,7 @@ impl Capturer {
             keys_on: Mutex::default(),
             last_selection: Mutex::default(),
             delivered: Mutex::default(),
+            completion: Mutex::default(),
             me: OnceLock::new(),
         });
         inner.me.set(Arc::downgrade(&inner)).ok();
@@ -184,6 +190,16 @@ impl Capturer {
     /// overlay, a full-display capture takes the display under the pointer at once. The other
     /// modes arrive with C3, C5 and R1 and report not available.
     pub fn begin(&self, mode: CaptureMode) -> Dispatched {
+        self.start(mode, None)
+    }
+
+    /// Starts a capture in `mode` whose picture goes to `then` instead of being delivered: no
+    /// sound, copy, save, card or listener (Swift `beginCapture(_:then:)`, as Capture Text uses it).
+    pub fn begin_with(&self, mode: CaptureMode, then: impl FnOnce(session::CaptureOutput) + Send + 'static) -> Dispatched {
+        self.start(mode, Some(Box::new(then)))
+    }
+
+    fn start(&self, mode: CaptureMode, completion: Option<Completion>) -> Dispatched {
         if !matches!(mode, CaptureMode::Area | CaptureMode::Window | CaptureMode::Fullscreen) {
             return Dispatched::NotAvailableYet(Feature::Capture);
         }
@@ -193,6 +209,7 @@ impl Capturer {
             return Dispatched::Done;
         }
         inner.end_session();
+        *inner.completion.lock().unwrap_or_else(|e| e.into_inner()) = completion;
         let serial = inner.serial.fetch_add(1, Ordering::SeqCst) + 1;
         let me = self.0.clone();
         std::thread::spawn(move || {
@@ -418,6 +435,10 @@ impl Inner {
     fn deliver(&self, serial: u64, outcome: Outcome) {
         match outcome {
             Outcome::Captured(shot) => {
+                if let Some(then) = self.completion.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    then(shot);
+                    return;
+                }
                 let settings = lock(&self.settings).value().clone();
                 let done = output::deliver(&shot.image, &settings, self.services.outputs.as_ref());
                 if let Some(hud) = done.hud.clone() {

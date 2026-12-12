@@ -785,6 +785,7 @@ dependencies = [
  "rune",
  "rune-i18n",
  "serde_json",
+ "unicode-segmentation",
  "ureq",
 ]
 
