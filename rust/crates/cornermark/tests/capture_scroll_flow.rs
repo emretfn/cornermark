@@ -110,7 +110,7 @@ fn a_scrolling_capture_of_a_test_owned_window_saves_one_stitched_png() {
     }
     // Six polls (0.15 s apart) bring the page's end into view; Done comes well after, with room
     // for a slow machine (CI's software renderer) that opens the overlay late.
-    let events = format!(r#"[{}, {{"t": 6.0, "window": "{HUD_NAME}", "key": "scroll.done", "type": "click", "wait_s": 5}}]"#, opening());
+    let events = format!(r#"[{}, {{"t": 15.0, "window": "{HUD_NAME}", "key": "scroll.done", "type": "click", "wait_s": 5}}]"#, opening());
     let run = run("done", &events);
     let saved = run.dir.join("Desktop").join("Cornermark 2026-12-12 at 09.30.00.png");
     assert!(wait_for(&saved), "no capture saved at {}", saved.display());

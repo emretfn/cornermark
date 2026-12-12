@@ -103,18 +103,25 @@ fn pause_and_resume_make_one_continuous_file_without_the_paused_time() {
     let (dir, r, phases, _) = controller("pause");
     assert_eq!(r.start(area(), RecordingStyle::Video), Outcome::Done);
     wait_for(&r, Phase::Recording);
+    // What really passed, since a busy machine (CI) oversleeps.
+    let filming = Instant::now();
     std::thread::sleep(Duration::from_millis(500));
     r.pause();
+    let first = filming.elapsed();
     assert_eq!(r.status().phase, Phase::Paused);
     let held = r.status().seconds;
+    let pausing = Instant::now();
     std::thread::sleep(Duration::from_millis(700));
     assert!((r.status().seconds - held).abs() < 0.05, "a pause does not grow the video: {held} → {}", r.status().seconds);
     r.pause();
     assert_eq!(r.status().phase, Phase::Paused, "a second pause does nothing");
     r.resume();
+    let paused = pausing.elapsed();
     assert_eq!(r.status().phase, Phase::Recording);
+    let filming = Instant::now();
     std::thread::sleep(Duration::from_millis(500));
     r.stop();
+    let filmed = (first + filming.elapsed()).as_secs_f64();
     wait_for(&r, Phase::Idle);
     let files = mp4s(&dir.join("Desktop"));
     assert_eq!(files.len(), 1, "one file");
@@ -127,7 +134,14 @@ fn pause_and_resume_make_one_continuous_file_without_the_paused_time() {
     assert!(jump >= 15, "the frames filmed while paused are not in the file (largest jump {jump}): {numbers:?}");
     assert!(numbers.windows(2).all(|w| w[0] < w[1]), "in order: {numbers:?}");
     let seconds = info.duration_ns as f64 / 1e9;
-    assert!((0.8..1.4).contains(&seconds), "about one second filmed, not 1.7: {seconds}");
+    // As long as the time filmed (about a second), give or take a frame or two of start and stop,
+    // and nowhere near that plus the pause.
+    let paused = paused.as_secs_f64();
+    assert!(
+        (seconds - filmed).abs() < 0.25 && seconds < filmed + paused / 2.0,
+        "about the {filmed:.3} s filmed, not {:.3} with the pause: {seconds}",
+        filmed + paused
+    );
     assert_eq!(*phases.lock().unwrap(), [Phase::Starting, Phase::Recording, Phase::Paused, Phase::Recording, Phase::Stopping, Phase::Idle]);
     std::fs::remove_dir_all(&dir).unwrap();
 }

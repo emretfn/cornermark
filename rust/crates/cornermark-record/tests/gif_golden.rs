@@ -154,7 +154,7 @@ fn gifs_match_the_swift_converter() {
                             })
                             .collect::<Vec<_>>()
                     };
-                    // And the shown video frame as an 8 × 6 map of labels, first letters.
+                    // And the shown video frame as an 8 × 6 map of labels, first three letters.
                     let map = || {
                         let at = n as f64 / f64::from(options.fps) + 1e-6;
                         let f = &decoded.iter().rev().find(|(t, _)| *t <= at).unwrap_or(&decoded[0]).1;
@@ -163,7 +163,7 @@ fn gifs_match_the_swift_converter() {
                                 (0..8)
                                     .map(|gx| {
                                         let [b, g, r, a] = f.pixel((gx * 2 + 1) * f.width / 16, (gy * 2 + 1) * f.height / 12);
-                                        &label(&[r, g, b, a])[..2]
+                                        &label(&[r, g, b, a])[..3]
                                     })
                                     .collect::<String>()
                             })

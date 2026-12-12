@@ -105,7 +105,14 @@ pub(super) unsafe fn sample_bgra(sample: &IMFSample, w: u32, h: u32, default_str
     // SAFETY: (caller) a valid RGB32 sample of `w` × `h`; buffers are read only while locked,
     // row by row within the pitch Media Foundation reports.
     unsafe {
-        let buffer = sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?;
+        // The sample's own buffer when it has one: it knows its row pitch (`IMF2DBuffer`), which
+        // for a width the decoder rounds up (1000 → 1008) is longer than a row. A contiguous copy
+        // forgets it, and reading that copy row by row shears the picture.
+        let own = if sample.GetBufferCount().is_ok_and(|n| n == 1) { sample.GetBufferByIndex(0).ok() } else { None };
+        let buffer = match own {
+            Some(b) => b,
+            None => sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?,
+        };
         if let Ok(two_d) = buffer.cast::<IMF2DBuffer>() {
             let (mut scan0, mut pitch): (*mut u8, i32) = (std::ptr::null_mut(), 0);
             two_d.Lock2D(&mut scan0, &mut pitch).map_err(|e| failed("Lock2D", e))?;
@@ -120,8 +127,15 @@ pub(super) unsafe fn sample_bgra(sample: &IMFSample, w: u32, h: u32, default_str
                 let _ = buffer.Unlock();
                 return Err(MediaError::Failed("The picture is smaller than its size".into()));
             }
-            let stride = default_stride.unwrap_or(row as i32);
-            let base = if stride < 0 { data.add((h as usize - 1) * row) } else { data };
+            // The stride the type gives, else what the buffer holds per row (rows may be padded).
+            let stored = (length as usize).is_multiple_of(h as usize).then(|| length as usize / h as usize).filter(|r| *r >= row);
+            let stride = match (default_stride, stored) {
+                (Some(d), Some(r)) if r > d.unsigned_abs() as usize => d.signum() * r as i32,
+                (Some(d), _) => d,
+                (None, Some(r)) => r as i32,
+                (None, None) => row as i32,
+            };
+            let base = if stride < 0 { data.add((h as usize - 1) * stride.unsigned_abs() as usize) } else { data };
             for y in 0..h as isize {
                 std::ptr::copy_nonoverlapping(base.offset(y * stride as isize), out.as_mut_ptr().add(y as usize * row), row);
             }
@@ -298,7 +312,10 @@ impl Writer {
             // (30000 for 30 fps), and times cut down lose a unit there, so a one-second film of
             // 30 frames would last 0.99997 s.
             sample.SetSampleTime((time_ns + 50).div_euclid(100)).map_err(|e| failed("SetSampleTime", e))?;
-            sample.SetSampleDuration(10_000_000 / i64::from(fps)).map_err(|e| failed("SetSampleDuration", e))?;
+            // Rounded up for the same reason: the sink cuts the last frame's length down in its time
+            // scale (333333 → 999 of 30000), which shortens the file by a unit.
+            let fps = i64::from(fps).max(1);
+            sample.SetSampleDuration((10_000_000 + fps - 1) / fps).map_err(|e| failed("SetSampleDuration", e))?;
             writer.WriteSample(stream, &sample).map_err(|e| failed("WriteSample", e))?;
         }
         Ok(())
