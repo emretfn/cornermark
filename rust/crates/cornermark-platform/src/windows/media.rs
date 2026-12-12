@@ -191,7 +191,11 @@ pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFra
             .map(|r| if r as u32 == 0 { 0.0 } else { f64::from((r >> 32) as u32) / f64::from(r as u32) })
             .unwrap_or(0.0);
         if start_ns > 0 {
-            let at = windows::core::PROPVARIANT::from(start_ns / 100);
+            // A VT_I8 of 100 ns units (`GUID_NULL` time format).
+            let mut at = windows::Win32::System::Com::StructuredStorage::PROPVARIANT::default();
+            let value = &mut *at.Anonymous.Anonymous;
+            value.vt = windows::Win32::System::Variant::VT_I8;
+            value.Anonymous.hVal = start_ns / 100;
             reader.SetCurrentPosition(&windows::core::GUID::zeroed(), &at).map_err(|e| failed("SetCurrentPosition", e))?;
         }
         let mut times = Vec::new();

@@ -47,7 +47,14 @@ pub struct Preview {
 impl Preview {
     /// Starts the preview of `project`, whose video is `video`, at `width` × `height` pixels,
     /// paused at the start.
-    pub fn new(gpu: Gpu, video: PathBuf, project: RecordingProject, picture: Option<Image>, size: (u32, u32), on_frame: OnFrame) -> Preview {
+    pub fn new(
+        gpu: Gpu,
+        video: PathBuf,
+        project: RecordingProject,
+        picture: Option<Image>,
+        size: (u32, u32),
+        on_frame: OnFrame,
+    ) -> Preview {
         let (tx, rx) = mpsc::channel();
         let latest = Arc::new(Mutex::new(None));
         let worker = Worker {

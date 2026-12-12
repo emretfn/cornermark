@@ -156,8 +156,7 @@ fn run(
         .name("export.encode".into())
         .spawn(move || -> Result<Mp4Writer, ExportError> {
             let mut writer = writer;
-            let mut k = 0i64;
-            for bgra in frames {
+            for (k, bgra) in (0i64..).zip(frames) {
                 let waited = Instant::now();
                 while !writer.is_ready() {
                     if waited.elapsed() > Duration::from_secs(10) {
@@ -170,7 +169,6 @@ fn run(
                 if let Pixels::Bgra(frame) = frame {
                     let _ = spent_tx.send(frame.data);
                 }
-                k += 1;
             }
             Ok(writer)
         })

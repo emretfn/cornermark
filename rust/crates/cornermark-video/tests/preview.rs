@@ -25,7 +25,7 @@ fn wait(rx: &mpsc::Receiver<()>, preview: &Preview, until: impl Fn(&PreviewFrame
 }
 
 fn number(f: &PreviewFrame) -> Option<u32> {
-    let bgra: Vec<u8> = f.rgba.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
+    let bgra: Vec<u8> = f.rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
     let frame = cornermark_platform::media::BgraFrame::packed(f.width, f.height, bgra);
     support::number_in(&frame, (0.0, 0.0, f64::from(f.width), f64::from(f.height)))
 }
@@ -38,9 +38,16 @@ fn a_paused_preview_shows_the_frame_at_the_playhead_and_playing_follows_the_cloc
     let Some(project) = support::project(&folder, 320, 180, 30, 60, &[(0.0, 1.0), (1.5, 2.0)]) else { return };
     let (tx, rx) = mpsc::channel();
     let gpu = Gpu::new().expect("a GPU");
-    let preview = Preview::new(gpu, folder.join("screen.mp4"), project.clone(), None, (320, 180), std::sync::Arc::new(move || {
-        let _ = tx.send(());
-    }));
+    let preview = Preview::new(
+        gpu,
+        folder.join("screen.mp4"),
+        project.clone(),
+        None,
+        (320, 180),
+        std::sync::Arc::new(move || {
+            let _ = tx.send(());
+        }),
+    );
     let first = wait(&rx, &preview, |_| true);
     assert_eq!((first.width, first.height), (320, 180));
     assert_eq!(number(&first), Some(0));

@@ -104,6 +104,8 @@ pub struct CardSeams {
     pub pin: Option<Arc<dyn Seams>>,
     pub recognize_text: Option<Arc<dyn Seams>>,
     pub make_gif: Option<Arc<dyn Seams>>,
+    /// A project card's Edit opens the video editor (V1).
+    pub edit_recording: Option<Arc<dyn Seams>>,
     pub rest: Option<Arc<dyn Seams>>,
 }
 
@@ -136,7 +138,7 @@ impl Seams for CardSeams {
         self.or_rest(&self.make_gif).make_gif(recording)
     }
     fn edit_recording(&self, folder: &Path) -> Outcome {
-        self.or_rest(&None).edit_recording(folder)
+        self.or_rest(&self.edit_recording).edit_recording(folder)
     }
 }
 

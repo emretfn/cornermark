@@ -51,7 +51,13 @@ fn every_export_plan_is_the_swift_apps() {
 }
 
 fn source(w: f64, h: f64) -> ProjectSource {
-    ProjectSource { point_width: w, point_height: h, pixel_width: (w * 2.0) as i64, pixel_height: (h * 2.0) as i64, ..ProjectSource::default() }
+    ProjectSource {
+        point_width: w,
+        point_height: h,
+        pixel_width: (w * 2.0) as i64,
+        pixel_height: (h * 2.0) as i64,
+        ..ProjectSource::default()
+    }
 }
 
 #[test]
@@ -85,10 +91,7 @@ fn a_ratio_grows_the_video_around_the_padded_recording_and_centres_it() {
 #[test]
 fn resolution_choices_offer_only_sizes_below_the_canvas() {
     let p = project("plan-1280x720");
-    assert_eq!(
-        ExportResolution::choices(&p),
-        vec![ExportResolution::Original, ExportResolution::ShortSide(480)]
-    );
+    assert_eq!(ExportResolution::choices(&p), vec![ExportResolution::Original, ExportResolution::ShortSide(480)]);
 }
 
 #[test]

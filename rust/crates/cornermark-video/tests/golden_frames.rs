@@ -61,7 +61,11 @@ fn overlay_boxes(project: &RecordingProject, placement: &Placement, state: &Valu
         let r = &cam["rect"];
         let full = ZoomRect::FULL;
         let (x0, y0) = placement.point(&full, r["x"].as_f64().unwrap(), r["y"].as_f64().unwrap());
-        let (x1, y1) = placement.point(&full, r["x"].as_f64().unwrap() + r["width"].as_f64().unwrap(), r["y"].as_f64().unwrap() + r["height"].as_f64().unwrap());
+        let (x1, y1) = placement.point(
+            &full,
+            r["x"].as_f64().unwrap() + r["width"].as_f64().unwrap(),
+            r["y"].as_f64().unwrap() + r["height"].as_f64().unwrap(),
+        );
         boxes.push([x0 - 16.0, y0 - 16.0, x1 + 16.0, y1 + 20.0]);
     }
     boxes
@@ -82,7 +86,8 @@ fn crop_of(state: &Value) -> ZoomRect {
 fn swift_state(project: &RecordingProject, name: &str, t: f64) -> Value {
     let track: Value = serde_json::from_slice(&std::fs::read(golden(&format!("tracks/{name}.json"))).unwrap()).unwrap();
     let samples = track["samples"].as_array().unwrap();
-    let nearest = samples.iter().min_by(|a, b| (a["t"].as_f64().unwrap() - t).abs().total_cmp(&(b["t"].as_f64().unwrap() - t).abs())).unwrap();
+    let nearest =
+        samples.iter().min_by(|a, b| (a["t"].as_f64().unwrap() - t).abs().total_cmp(&(b["t"].as_f64().unwrap() - t).abs())).unwrap();
     if (nearest["t"].as_f64().unwrap() - t).abs() > 1e-6 {
         assert!(project.edits.zooms.is_empty(), "{name} t={t} falls between samples of a zoomed track");
     }
@@ -147,7 +152,7 @@ fn composited_frames_match_the_swift_frames_outside_the_v4_layers() {
         let state = swift_state(&project, name, t);
         let mut compositor = Compositor::new(&gpu, &project, w, h, None, PixelOrder::Rgba);
         let (sw, sh, rgba) = png_rgba(&golden(f["source"].as_str().unwrap()));
-        let bgra: Vec<u8> = rgba.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
+        let bgra: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
         compositor.set_source(SourcePicture { width: sw, height: sh, stride: sw as usize * 4, bgra: &bgra });
         let ours = compositor.render(&FrameState { source_time: state["sourceTime"].as_f64().unwrap(), crop: crop_of(&state) });
         let (ew, eh, theirs) = png_rgba(&golden(f["image"].as_str().unwrap()));
@@ -190,7 +195,9 @@ fn composited_frames_match_the_swift_frames_outside_the_v4_layers() {
                 if (0..4).any(|j| (0..4).any(|i| masked(bx * 4 + i, by * 4 + j))) {
                     continue;
                 }
-                let mean = |img: &[u8], c: usize| (0..16).map(|k| u32::from(img[((by * 4 + k / 4) * w + bx * 4 + k % 4) as usize * 4 + c])).sum::<u32>() as f64 / 16.0;
+                let mean = |img: &[u8], c: usize| {
+                    (0..16).map(|k| u32::from(img[((by * 4 + k / 4) * w + bx * 4 + k % 4) as usize * 4 + c])).sum::<u32>() as f64 / 16.0
+                };
                 let d = (0..3).map(|c| (mean(&ours, c) - mean(&theirs, c)).abs()).fold(0.0, f64::max);
                 blocks.add(d.round() as u8);
             }

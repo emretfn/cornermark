@@ -287,10 +287,14 @@ impl Writer {
     }
 }
 
-/// Decodes the first video track to BGRA (Swift tests read recordings with AVAssetReader the same way).
-/// Decodes pictures from the last key frame at or before `start_ns` on, handing each to `each` until
+/// Decodes the first video track to BGRA (Swift tests read recordings with AVAssetReader the same way):
+/// pictures from the last key frame at or before `start_ns` on, handing each to `each` until
 /// it answers false.
-pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFrame) -> bool) -> Result<crate::media::VideoInfo, MediaError> {
+pub fn read_video(
+    path: &Path,
+    start_ns: i64,
+    each: &mut dyn FnMut(i64, &BgraFrame) -> bool,
+) -> Result<crate::media::VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }

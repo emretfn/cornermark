@@ -16,7 +16,7 @@ pub const COLOUR: [u8; 4] = [40, 160, 220, 255];
 /// blocks, white for a 1.
 pub fn frame(w: u32, h: u32, n: u32) -> BgraFrame {
     let mut data = vec![0u8; (w * h * 4) as usize];
-    for px in data.chunks_exact_mut(4) {
+    for px in data.as_chunks_mut::<4>().0 {
         px.copy_from_slice(&COLOUR);
     }
     for y in h / 3..h * 2 / 3 {
@@ -82,8 +82,12 @@ pub fn project(folder: &Path, w: u32, h: u32, fps: u32, frames: u32, clips: &[(f
         duration,
         ..ProjectSource::default()
     };
-    let mut edits = ProjectEdits::default();
-    edits.clips = if clips.is_empty() { vec![Clip { start: 0.0, end: duration }] } else { clips.iter().map(|&(start, end)| Clip { start, end }).collect() };
+    let clips = if clips.is_empty() {
+        vec![Clip { start: 0.0, end: duration }]
+    } else {
+        clips.iter().map(|&(start, end)| Clip { start, end }).collect()
+    };
+    let edits = ProjectEdits { clips, ..ProjectEdits::default() };
     let project = RecordingProject::new(source, ProjectEvents::default(), edits);
     ProjectFile::write(&project, folder).unwrap();
     Some(project)

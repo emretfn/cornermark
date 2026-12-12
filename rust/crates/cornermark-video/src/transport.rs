@@ -4,9 +4,14 @@
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TransportState {
-    Paused { at: f64 },
+    Paused {
+        at: f64,
+    },
     /// Playing since host time `since`, when the playhead was at `from`.
-    Playing { from: f64, since: f64 },
+    Playing {
+        from: f64,
+        since: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -183,6 +183,8 @@ pub struct ShellFeatures {
     pub history: Option<crate::history::History>,
     /// Capture Text, which `text_recognition::install` puts here (C6).
     pub text: Option<crate::text_recognition::TextRecognition>,
+    /// The video editor (V1): projects open from links and the system.
+    pub video_editors: Option<crate::video_editor::VideoEditors>,
 }
 
 impl ShellFeatures {
@@ -286,8 +288,12 @@ impl Features for ShellFeatures {
     /// joins History and opens in the image editor; anything else is logged.
     fn open_file(&mut self, file: &Path) -> Outcome {
         let raw = file.to_string_lossy();
-        if crate::url_action::validated_project_folder(&raw).is_ok() || crate::url_action::validated_video(&raw).is_ok() {
-            return Outcome::NotAvailableYet(Feature::VideoEditor);
+        if let Ok(folder) = crate::url_action::validated_project_folder(&raw) {
+            return self.open_recording(&folder);
+        }
+        if let Ok(video) = crate::url_action::validated_video(&raw) {
+            let Some(editors) = &self.video_editors else { return Outcome::NotAvailableYet(Feature::VideoEditor) };
+            return editors.open_video(&video);
         }
         let Ok(image) = crate::url_action::validated_image(&raw) else {
             eprintln!("cornermark: not an image file: {}", file.display());
@@ -296,6 +302,26 @@ impl Features for ShellFeatures {
         match &self.history {
             Some(history) => crate::editor::open::open_file(history, &image),
             None => Outcome::NotAvailableYet(Feature::ImageEditor),
+        }
+    }
+
+    fn open_recording(&mut self, folder: &Path) -> Outcome {
+        match &self.video_editors {
+            Some(editors) => {
+                editors.open(folder, false);
+                Outcome::Done
+            }
+            None => Outcome::NotAvailableYet(Feature::VideoEditor),
+        }
+    }
+
+    fn export_recording(&mut self, folder: &Path) -> Outcome {
+        match &self.video_editors {
+            Some(editors) => {
+                editors.open(folder, true);
+                Outcome::Done
+            }
+            None => Outcome::NotAvailableYet(Feature::VideoEditor),
         }
     }
 

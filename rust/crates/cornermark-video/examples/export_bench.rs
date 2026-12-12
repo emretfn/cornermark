@@ -31,17 +31,25 @@ fn main() {
         duration,
         ..ProjectSource::default()
     };
-    let mut edits = ProjectEdits::default();
-    edits.clips = vec![cornermark_core::clip_timeline::Clip { start: 0.0, end: duration }];
-    edits.background =
-        VideoBackground { fill: VideoFill::Gradient(2), padding: 64.0, shadow: 50.0, corner_radius: 14.0, ..VideoBackground::default() };
+    let edits = ProjectEdits {
+        clips: vec![cornermark_core::clip_timeline::Clip { start: 0.0, end: duration }],
+        background: VideoBackground {
+            fill: VideoFill::Gradient(2),
+            padding: 64.0,
+            shadow: 50.0,
+            corner_radius: 14.0,
+            ..VideoBackground::default()
+        },
+        ..ProjectEdits::default()
+    };
     let project = RecordingProject::new(source, ProjectEvents::default(), edits);
     std::fs::create_dir_all(out).unwrap();
     let output = out.join("out-heavy-rust.mp4");
     let (wall, cpu) = (Instant::now(), cornermark_platform::process_cpu_time().unwrap_or_default());
     let gpu = Gpu::new().expect("a GPU");
-    let report = export::export(&gpu, &project, movie.parent().unwrap(), ExportSettings::default(), &output, &|_| {}, &AtomicBool::new(false))
-        .expect("exported");
+    let report =
+        export::export(&gpu, &project, movie.parent().unwrap(), ExportSettings::default(), &output, &|_| {}, &AtomicBool::new(false))
+            .expect("exported");
     let (wall, cpu) = (wall.elapsed().as_secs_f64(), (cornermark_platform::process_cpu_time().unwrap_or_default() - cpu).as_secs_f64());
     println!(
         "scenario=heavy-v1 wall_s={wall:.3} rt_factor={:.3} cpu_s={cpu:.3} avg_cores={:.2} frames={} size={}x{} bytes={} audio={} gpu=\"{}\" out={}",

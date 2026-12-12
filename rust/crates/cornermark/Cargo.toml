@@ -22,11 +22,16 @@ serde_json.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 cornermark-capture.workspace = true
 cornermark-record.workspace = true
+# The video editor's engine: GPU compositor, preview and export (V1).
+cornermark-video.workspace = true
 png.workspace = true
 ureq.workspace = true
 cornermark-updater.workspace = true
 # Swift counts characters as grapheme clusters (the OCR HUD, C6).
 unicode-segmentation = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [build-dependencies]
 # Windows only: the icon and version resource (build.rs), as Pano embeds them.

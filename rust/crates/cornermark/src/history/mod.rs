@@ -353,6 +353,36 @@ impl History {
         }
     }
 
+    /// Lists an exported video History keeps (Swift `addOwnedVideo(moving:)`): `file` moves into
+    /// the entry's folder. `None` when it could not be listed. Any thread.
+    pub fn add_owned_video(
+        &self,
+        poster: &Bitmap,
+        file: &std::path::Path,
+        duration: std::time::Duration,
+        kind: cornermark_core::document::CaptureKind,
+    ) -> Option<CaptureRecord> {
+        let now = self.now();
+        let at = Moment { since_reference: model::since_reference(now), local: (self.0.services.local)(now.floor() as i64) };
+        match self.0.store.add_owned_video(file, duration.as_secs_f64(), &output::png(poster), kind, (poster.width(), poster.height()), at)
+        {
+            Ok(record) => {
+                self.0.thumbnails.put(record.id, poster);
+                self.changed();
+                Some(record)
+            }
+            Err(e) => {
+                eprintln!("cornermark: video export not listed: {e}");
+                None
+            }
+        }
+    }
+
+    /// Notes the Quick Access card that shows `record`, so reopening it reuses the card.
+    pub fn link_card(&self, record: Uuid, card: u64) {
+        self.0.card_of.lock().unwrap_or_else(|e| e.into_inner()).insert(record, card);
+    }
+
     /// Newest first.
     pub fn list(&self, filter: &CaptureFilter) -> Vec<CaptureRecord> {
         self.0.store.list(filter)

@@ -98,11 +98,19 @@ fn a_cancelled_export_leaves_no_file() {
     let Some(project) = support::project(&folder, 320, 180, 30, 30, &[]) else { return };
     let output = dir.path().join("cancelled.mp4");
     let cancel = AtomicBool::new(false);
-    let result = export(&gpu(), &project, &folder, ExportSettings::default(), &output, &|f| {
-        if f > 0.2 {
-            cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-    }, &cancel);
+    let result = export(
+        &gpu(),
+        &project,
+        &folder,
+        ExportSettings::default(),
+        &output,
+        &|f| {
+            if f > 0.2 {
+                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        },
+        &cancel,
+    );
     assert!(matches!(result, Err(ExportError::Cancelled)), "{result:?}");
     assert!(!output.exists());
     let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
@@ -113,7 +121,8 @@ fn a_cancelled_export_leaves_no_file() {
 fn a_project_without_its_video_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let project = cornermark_core::project::RecordingProject::default();
-    let result = export(&gpu(), &project, dir.path(), ExportSettings::default(), &dir.path().join("x.mp4"), &|_| {}, &AtomicBool::new(false));
+    let result =
+        export(&gpu(), &project, dir.path(), ExportSettings::default(), &dir.path().join("x.mp4"), &|_| {}, &AtomicBool::new(false));
     assert!(matches!(result, Err(ExportError::NoVideo)), "{result:?}");
 }
 
@@ -137,7 +146,15 @@ fn a_clip_starting_in_a_still_stretch_shows_the_frame_before_it() {
     }
     writer.finish(1_000_000_000).unwrap();
     let mut project = RecordingProject::new(
-        ProjectSource { pixel_width: 320, pixel_height: 180, point_width: 160.0, point_height: 90.0, fps: 30, duration: 1.0, ..ProjectSource::default() },
+        ProjectSource {
+            pixel_width: 320,
+            pixel_height: 180,
+            point_width: 160.0,
+            point_height: 90.0,
+            fps: 30,
+            duration: 1.0,
+            ..ProjectSource::default()
+        },
         Default::default(),
         Default::default(),
     );
