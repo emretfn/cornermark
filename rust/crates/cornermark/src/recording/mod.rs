@@ -13,11 +13,11 @@
 //! The bar pauses, resumes, restarts (the take is thrown away and filmed again) and deletes (R2).
 //! A saved recording reaches Quick Access through the capturer's delivery path ([`on_saved`](Recordings::on_saved)).
 //!
-//! With the camera on, the recorder draws the camera into every frame and a bubble shows it over
-//! the area ([`camera`], R4).
+//! With the camera on, the recorder draws the camera into every frame (a GIF's too, as in Swift)
+//! and a bubble shows it over the area ([`camera`], R4).
 //!
-//! Only `style=video` records here. A project (R7) and a GIF (R6) report "not available yet"
-//! ([`style_ticket`]).
+//! `style=gif` films a hidden video and makes the GIF from it once it ends ([`gif`], R6). A project
+//! (R7) reports "not available yet" ([`style_ticket`]).
 //!
 //! Sound ([`audio`], R3): with the microphone or system audio on in Settings > Audio (or the
 //! recording panel's toggles), the Microphone track and the System audio track are written beside
@@ -27,6 +27,7 @@
 pub mod audio;
 pub mod camera;
 pub mod controls;
+pub mod gif;
 pub mod self_test;
 pub mod sources;
 
@@ -276,6 +277,12 @@ impl Saved {
     /// The first frame, as Quick Access and History show a recording (Swift `VideoPoster`): read
     /// from the file, or a dark placeholder when it cannot be read, so the recording still shows.
     pub fn poster(&self) -> cornermark_capture::Bitmap {
+        if self.style == RecordingStyle::Gif {
+            match cornermark_record::gif::first_frame(&self.path) {
+                Ok((w, h, rgba)) => return cornermark_capture::Bitmap::new(w, h, rgba),
+                Err(e) => eprintln!("cornermark: recording poster unavailable file={}: {e}", self.name()),
+            }
+        }
         match cornermark_platform::media::first_frame(&self.path) {
             Ok(f) => {
                 let mut rgba = Vec::with_capacity(f.width as usize * f.height as usize * 4);
@@ -308,17 +315,28 @@ struct Request {
     target: RecordingTarget,
     style: RecordingStyle,
     preferences: RecordingPreferences,
+    /// The file the recorder writes: the video, or a GIF's hidden video.
     path: PathBuf,
+    /// The GIF made from `path` once the recording ends.
+    gif: Option<PathBuf>,
 }
 
 /// The styles this build cannot finish yet. Each is a seam its ticket fills: R7 the Project
-/// (`style=editing`, a `.cornermarkvideo` folder with the pointer and the tracks apart), R6 the GIF
-/// (`style=gif`, made from the filmed video once it ends). Until then they record nothing and say so.
+/// (`style=editing`, a `.cornermarkvideo` folder with the pointer and the tracks apart). Until then
+/// it records nothing and says so.
 pub fn style_ticket(style: RecordingStyle) -> Option<&'static str> {
     match style {
-        RecordingStyle::Video => None,
+        RecordingStyle::Video | RecordingStyle::Gif => None,
         RecordingStyle::Editing => Some("R7"),
-        RecordingStyle::Gif => Some("R6"),
+    }
+}
+
+/// The style as the logs name it (Swift `RecordingStyle.rawValue`).
+fn style_name(style: RecordingStyle) -> &'static str {
+    match style {
+        RecordingStyle::Video => "video",
+        RecordingStyle::Editing => "editing",
+        RecordingStyle::Gif => "gif",
     }
 }
 
@@ -564,8 +582,13 @@ impl Recordings {
             (inner.services.notice)(Hud::warning(&tr("Could not save the recording")));
             return Outcome::Done;
         }
-        let path = unique_file(&settings_folder, (inner.services.now)(), "mp4");
-        inner.launch_take(Request { target, style, preferences, path }, source);
+        let (path, gif) = if style == RecordingStyle::Gif {
+            let gif = unique_file(&settings_folder, (inner.services.now)(), "gif");
+            (gif::film_of(&gif), Some(gif))
+        } else {
+            (unique_file(&settings_folder, (inner.services.now)(), "mp4"), None)
+        };
+        inner.launch_take(Request { target, style, preferences, path, gif }, source);
         Outcome::Done
     }
 
@@ -694,7 +717,14 @@ impl Inner {
     /// Opens a take of `request` on `source` and films it on its own thread.
     fn launch_take(&self, request: Request, mut source: Box<dyn FrameSource>) {
         let options = options(&request.preferences, request.style);
-        let (microphone, system, hearing, sound) = self.sound(&request.preferences.audio, &mut *source, &request.path);
+        // A GIF has no sound, so it takes none (Swift `audio(for:)`).
+        let audio = match request.style {
+            RecordingStyle::Gif => {
+                crate::settings::AudioPreferences { microphone: false, system_audio: false, ..request.preferences.audio.clone() }
+            }
+            _ => request.preferences.audio.clone(),
+        };
+        let (microphone, system, hearing, sound) = self.sound(&audio, &mut *source, &request.path);
         let mut recorder = Recorder::new(source, self.services.encoders.clone(), &request.path, options.bits_per_pixel);
         if let Some(m) = microphone {
             recorder = recorder.with_microphone(m);
@@ -797,6 +827,7 @@ impl Inner {
     /// Prepares the source, counts down when asked, then films (Swift `launch`). Its own thread.
     fn launch(self: Arc<Inner>, take: u64, countdown: i64, fps: u32) {
         let Some(recorder) = self.recorder() else { return };
+        let style = self.lock().request.as_ref().map_or("video", |r| style_name(r.style));
         let name = recorder.lock().unwrap_or_else(|e| e.into_inner()).output().file_name().map(|n| n.to_string_lossy().into_owned());
         let name = name.unwrap_or_default();
         let prepared = recorder.lock().unwrap_or_else(|e| e.into_inner()).prepare();
@@ -864,7 +895,7 @@ impl Inner {
             s.stop_requested
         };
         eprintln!(
-            "cornermark: recording started project={name} style=video size={}x{} fps={fps} area={},{},{},{}",
+            "cornermark: recording started project={name} style={style} size={}x{} fps={fps} area={},{},{},{}",
             format.width,
             format.height,
             area.min_x(),
@@ -918,7 +949,7 @@ impl Inner {
                     self.mix_sound(&report);
                 }
                 let v = &report.video;
-                let saved = Saved {
+                let mut saved = Saved {
                     path: v.path.clone(),
                     style: request.style,
                     duration: v.duration,
@@ -927,8 +958,9 @@ impl Inner {
                     area: report.area,
                 };
                 eprintln!(
-                    "cornermark: recording finished file={} style=video frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{}",
+                    "cornermark: recording finished file={} style={} frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{}",
                     saved.name(),
+                    style_name(request.style),
                     v.frames_written,
                     v.frames_dropped,
                     v.drop_rate() * 100.0,
@@ -952,8 +984,29 @@ impl Inner {
                         b.is_mirrored
                     );
                 }
-                self.lock().last_saved = Some(v.path.clone());
+                if request.gif.is_none() {
+                    self.lock().last_saved = Some(saved.path.clone());
+                }
                 self.reset();
+                // The recorder is free again while the GIF is made, so a new recording can start.
+                if let Some(out) = &request.gif {
+                    match gif::finish_gif(&gif::live_convert(), out) {
+                        gif::Finished::Gif(made) => {
+                            saved.path = made.path;
+                            saved.duration = made.duration;
+                            saved.pixel_size = (made.width, made.height);
+                        }
+                        gif::Finished::KeptVideo { path, duration, pixel_size } => {
+                            (self.services.notice)(Hud::warning(&tr("Could not convert the recording to GIF. It is saved as a video.")));
+                            saved = Saved { path, style: RecordingStyle::Video, duration, pixel_size, ..saved };
+                        }
+                        gif::Finished::Lost => {
+                            (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
+                            return;
+                        }
+                    }
+                    self.lock().last_saved = Some(saved.path.clone());
+                }
                 let listeners = self.saved.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 if listeners.is_empty() {
                     (self.services.notice)(Hud::done(&tr_args("Saved {name}", &[("name", saved.name().into())])));

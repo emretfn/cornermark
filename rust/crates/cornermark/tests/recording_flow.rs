@@ -168,6 +168,11 @@ fn a_record_link_counts_down_records_the_area_and_the_control_bar_stops_it() {
     assert!(numbers.windows(2).all(|w| w[0] < w[1]), "in order, none repeated: {numbers:?}");
     let last = *info.frame_times_ns.last().unwrap();
     assert!((info.duration_ns - last - 33_333_333).abs() < 5_000_000, "the file ends one frame after its last frame");
+    // The HUD follows delivery, which reads the poster frame after the recorder is idle again.
+    let start = Instant::now();
+    while run.huds.lock().unwrap().is_empty() && start.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let huds = run.huds.lock().unwrap().clone();
     assert_eq!(huds.last().map(|h| h.message.clone()), Some("Saved Cornermark Recording 2026-12-12 at 09.30.00.mp4".into()));
     std::fs::remove_dir_all(&run.dir).unwrap();

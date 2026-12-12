@@ -20,6 +20,7 @@ pub mod audio;
 pub mod camera;
 pub mod encoder;
 pub mod exclusion;
+pub mod gif;
 pub mod mix;
 pub mod options;
 pub mod recorder;
