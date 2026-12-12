@@ -6,8 +6,7 @@
 //!
 //! The `heavy` project as Swift's `makeProject(heavy:)`: three follow-cursor zooms (2.2×, 3×, 1.8×),
 //! a moving pointer with clicks, motion blur at 180° over zooms and pointer, and the gradient,
-//! padding, shadow and corners. The pointer and click layers themselves are V4's: until it lands,
-//! the pointer only steers the zooms and the blur's sample counts.
+//! padding, shadow and corners, with the pointer (scale 1.4, pressed at each click) drawn.
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;

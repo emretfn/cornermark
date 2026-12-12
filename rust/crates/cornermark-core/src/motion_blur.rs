@@ -3,8 +3,7 @@
 //! averages the drawings (`cornermark-video`'s `Compositor::draw_samples`).
 
 use crate::frame_state::{FrameState, frame_state};
-use crate::pointer_path::PointerPath;
-use crate::project::{CursorMotion, MotionBlur, MotionBlurScope, ProjectSource, RecordingProject};
+use crate::project::{MotionBlur, MotionBlurScope, ProjectSource, RecordingProject};
 
 impl MotionBlur {
     /// The fewest drawings a moving frame averages with the shutter open all the way.
@@ -33,30 +32,11 @@ impl MotionBlur {
     }
 }
 
-/// One drawing of a blurred frame: the state to draw, and where the pointer is in it (recording
-/// points), which only says how far it moved.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Sample {
-    state: FrameState,
-    pointer: Option<(f64, f64)>,
-}
-
-/// The pointer as drawn at `source_time` (Swift `CursorTrack.frame` position), `None` when hidden
-/// or the recording has none. Fades are not read here: a pointer fading out still counts as
-/// moving, which at worst adds drawings.
-fn drawn_pointer(project: &RecordingProject, source_time: f64) -> Option<(f64, f64)> {
-    if !project.edits.cursor.is_visible {
-        return None;
-    }
-    let path = PointerPath::of(&project.events.pointer)?;
-    Some(if project.edits.cursor.motion == CursorMotion::Smooth { path.smoothed(source_time) } else { path.recorded(source_time) })
-}
-
 /// The states one output frame averages (Swift `frameSamples`). One state, the sharp frame, when
 /// blur is off or nothing it covers moves inside the shutter window. Each sample is the frame at
 /// `t` with the crop, and the pointer when the scope covers it, taken at its own moment; the
-/// recording's picture and the overlays stay those of `t`. `pixels_across` is the width the
-/// recording is drawn at: the faster it moves, the more samples.
+/// recording's picture, the camera, the rings and the badge stay those of `t`. `pixels_across` is
+/// the width the recording is drawn at: the faster it moves, the more samples.
 pub fn frame_samples(project: &RecordingProject, t: f64, fps: i64, pixels_across: f64) -> Vec<FrameState> {
     let sharp = frame_state(project, t);
     let blur = project.edits.motion_blur;
@@ -65,18 +45,15 @@ pub fn frame_samples(project: &RecordingProject, t: f64, fps: i64, pixels_across
     }
     let timeline = project.timeline();
     let clip = timeline.clip_index(t);
-    let sharp_pointer = drawn_pointer(project, sharp.source_time);
     let sample = |at: f64| {
         let moment = frame_state(project, at);
-        let mut state = sharp;
+        let mut state = sharp.clone();
         state.crop = moment.crop;
         // Across a cut the pointer is somewhere else in the recording, which is not movement.
-        let pointer = if blur.scope == MotionBlurScope::ZoomsAndCursor && timeline.clip_index(at) == clip {
-            drawn_pointer(project, moment.source_time)
-        } else {
-            sharp_pointer
-        };
-        Sample { state, pointer }
+        if blur.scope == MotionBlurScope::ZoomsAndCursor && timeline.clip_index(at) == clip {
+            state.cursor = moment.cursor;
+        }
+        state
     };
     let window = blur.angle() / 360.0 / fps.max(1) as f64;
     let travel = pixels_moved(&sample(t - window / 2.0), &sample(t + window / 2.0), &project.source, pixels_across);
@@ -84,21 +61,21 @@ pub fn frame_samples(project: &RecordingProject, t: f64, fps: i64, pixels_across
         return vec![sharp];
     }
     let count = MotionBlur::MAX_SAMPLES.min(blur.sample_count().max((travel / MotionBlur::SAMPLE_SPACING).ceil() as usize + 1));
-    blur.sample_times(t, fps, Some(count)).into_iter().map(|at| sample(at).state).collect()
+    blur.sample_times(t, fps, Some(count)).into_iter().map(sample).collect()
 }
 
-/// How far the farthest edge of the picture, or the pointer, travels between two samples, in
+/// How far the farthest edge of the picture, or the pointer, travels between two states, in
 /// pixels of a recording drawn `pixels_across` wide (Swift `FrameState.pixelsMoved`).
-fn pixels_moved(a: &Sample, b: &Sample, area: &ProjectSource, pixels_across: f64) -> f64 {
-    let (ca, cb) = (a.state.crop, b.state.crop);
+fn pixels_moved(a: &FrameState, b: &FrameState, area: &ProjectSource, pixels_across: f64) -> f64 {
+    let (ca, cb) = (a.crop, b.crop);
     let width = ((ca.width + cb.width) / 2.0).max(1e-6);
     let height = ((ca.height + cb.height) / 2.0).max(1e-6);
     let across = pixels_across / width;
     let down = pixels_across * area.point_height / area.point_width.max(1.0) / height;
     let mut travel = (ca.x - cb.x).abs().max((ca.x + ca.width - cb.x - cb.width).abs()) * across;
     travel = travel.max((ca.y - cb.y).abs().max((ca.y + ca.height - cb.y - cb.height).abs()) * down);
-    if let (Some(p), Some(q)) = (a.pointer, b.pointer) {
-        travel = travel.max((p.0 - q.0).hypot(p.1 - q.1) * pixels_across / area.point_width.max(1.0) / width);
+    if let (Some(p), Some(q)) = (&a.cursor, &b.cursor) {
+        travel = travel.max((p.x - q.x).hypot(p.y - q.y) * pixels_across / area.point_width.max(1.0) / width);
     }
     travel
 }

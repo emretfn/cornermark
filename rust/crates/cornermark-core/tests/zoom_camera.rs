@@ -148,6 +148,19 @@ mod motion_blur {
     }
 
     #[test]
+    fn each_sample_carries_the_pointer_of_its_own_moment_only_when_the_scope_covers_it() {
+        let both = frame_samples(&project(MotionBlur::default()), 4.5, 60, 400.0);
+        assert_eq!(both.len(), 8);
+        let xs: Vec<f64> = both.iter().map(|s| s.cursor.as_ref().unwrap().x).collect();
+        assert!(xs.windows(2).all(|w| w[0] < w[1]), "the pointer moves right through the shutter: {xs:?}");
+        let fast = frame_samples(&project(MotionBlur::default()), 4.5, 60, 4000.0);
+        let gap = fast.windows(2).map(|w| (w[1].cursor.as_ref().unwrap().x - w[0].cursor.as_ref().unwrap().x) * 4000.0 / 200.0);
+        assert!(gap.fold(0.0, f64::max) <= MotionBlur::SAMPLE_SPACING + 0.01, "neighbouring drawings land at most 1.5 px apart");
+        let zoomed = frame_samples(&project(blur(MotionBlurScope::Zooms, 180.0)), 1.3, 60, 400.0);
+        assert!(zoomed.len() > 1 && zoomed.iter().all(|s| s.cursor == zoomed[0].cursor), "Zooms keeps the frame's own pointer");
+    }
+
+    #[test]
     fn the_pointer_does_not_smear_across_a_cut() {
         let mut p = project(MotionBlur::default());
         p.edits.zooms.clear();

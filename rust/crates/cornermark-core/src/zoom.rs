@@ -6,9 +6,9 @@
 use std::sync::{Arc, Mutex};
 
 use crate::clip_timeline::Clip;
+use crate::cursor_track::{CriticalSpring, PointerPath};
 use crate::document::Uuid;
 use crate::frame_state::ZoomRect;
-use crate::pointer_path::{PointerPath, critical_spring};
 use crate::project::{CursorMotion, PointerSample, ProjectSource, RecordingProject, Zoom, ZoomAnimation, ZoomMode, ZoomPoint};
 
 fn clamp_scale(scale: f64) -> f64 {
@@ -156,8 +156,8 @@ impl Track {
         let f = tau / STEP;
         let (lo, hi) = bounds(self.scale);
         let clamp = |v: f64| v.max(lo).min(hi);
-        let (x, vx) = critical_spring::advance(a.x, a.vx, clamp(a.lx), clamp(b.lx), STEP, tau, self.rate);
-        let (y, vy) = critical_spring::advance(a.y, a.vy, clamp(a.ly), clamp(b.ly), STEP, tau, self.rate);
+        let (x, vx) = CriticalSpring::advance(a.x, a.vx, clamp(a.lx), clamp(b.lx), STEP, tau, self.rate);
+        let (y, vy) = CriticalSpring::advance(a.y, a.vy, clamp(a.ly), clamp(b.ly), STEP, tau, self.rate);
         FollowState { lx: a.lx + (b.lx - a.lx) * f, ly: a.ly + (b.ly - a.ly) * f, x, y, vx, vy }
     }
 }
@@ -218,8 +218,8 @@ impl FollowPath {
                 let p = pointer(zoom.start + k as f64 * STEP);
                 let a = state;
                 let (lx, ly) = (drag(a.lx, p.0), drag(a.ly, p.1));
-                let (x, vx) = critical_spring::advance(a.x, a.vx, clamp(a.lx), clamp(lx), STEP, STEP, rate);
-                let (y, vy) = critical_spring::advance(a.y, a.vy, clamp(a.ly), clamp(ly), STEP, STEP, rate);
+                let (x, vx) = CriticalSpring::advance(a.x, a.vx, clamp(a.lx), clamp(lx), STEP, STEP, rate);
+                let (y, vy) = CriticalSpring::advance(a.y, a.vy, clamp(a.ly), clamp(ly), STEP, STEP, rate);
                 state = FollowState { lx, ly, x, y, vx, vy };
                 states.push(state);
             }

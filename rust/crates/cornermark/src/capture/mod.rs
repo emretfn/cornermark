@@ -400,6 +400,21 @@ impl Capturer {
         self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::new(f));
     }
 
+    /// Copies and saves a picture made elsewhere (a video frame exported from the video editor)
+    /// as the settings say, and hands it to the delivery listeners, as a capture is (Swift
+    /// `handleCaptured`). Any thread.
+    pub fn deliver_picture(&self, shot: session::CaptureOutput) {
+        let settings = lock(&self.0.settings).value().clone();
+        let done = output::deliver(&shot.image, &settings, self.0.services.outputs.as_ref());
+        if let Some(hud) = done.hud.clone() {
+            self.0.huds.show(hud);
+        }
+        let listeners = self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        for listener in listeners {
+            listener(&shot, &done);
+        }
+    }
+
     /// Hands a saved recording to the delivery listeners, as a capture is after [`output::deliver`]
     /// (Swift `recordingFinished`): its first frame is the picture, and the card shows when the
     /// Recording settings ask for it. Returns the HUD to show when no card is wanted. Any thread.

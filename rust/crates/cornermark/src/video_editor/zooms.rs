@@ -432,7 +432,6 @@ pub fn panel(s: &VideoEditorWindow, zoom: &Zoom, t: Theme, inner: f32, label_wid
         .gap(space::S8)
         .role("group")
         .label(tr("Zoom settings"))
-        .child(text(tr("Zoom")).font(type_::LABEL).color(t.c(Role::TextPrimary)))
         .child(
             row().h(size::CONTROL).items_center().child(label(tr("Level"))).child(
                 row()

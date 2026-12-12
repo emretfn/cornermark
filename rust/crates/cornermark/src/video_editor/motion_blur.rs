@@ -83,7 +83,6 @@ pub fn section(s: &VideoEditorWindow, t: Theme, inner: f32, label_width: f32, re
         .key("video.blur")
         .w(inner)
         .gap(space::S4)
-        .child(text(tr("Motion blur")).font(type_::LABEL).color(t.c(Role::TextPrimary)))
         .child(scope)
         .child(text(explanation(blur.scope)).font(type_::CAPTION).color(t.c(Role::TextSecondary)).wrap().key("video.blur.note"))
         .child(

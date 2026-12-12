@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use cornermark_core::frame_state::frame_state;
 use cornermark_core::motion_blur::frame_samples;
 use cornermark_core::project::RecordingProject;
 use cornermark_core::video_export::{ExportPlan, ExportSettings};
@@ -28,7 +29,7 @@ use cornermark_platform::media::{self, BgraFrame, Mp4Writer, Pixels, VideoSettin
 use cornermark_render::Image;
 
 use crate::compositor::{Compositor, PendingRead, PixelOrder, READS_IN_FLIGHT};
-use crate::frames::FrameReader;
+use crate::frames::{CameraFeed, FrameReader};
 use crate::gpu::Gpu;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -229,6 +230,7 @@ fn draw_frames(
     let size = plan.width as usize * plan.height as usize * 4;
     let timeline = project.timeline();
     let mut reader: Option<(usize, FrameReader)> = None;
+    let mut camera = CameraFeed::new(project, folder);
     // The picture on the GPU: (clip, its time), so a still stretch uploads it once.
     let mut shown: Option<(usize, f64)> = None;
     let mut reads: VecDeque<PendingRead> = VecDeque::new();
@@ -263,7 +265,7 @@ fn draw_frames(
         }
         let t = plan.time_of_frame(k);
         let samples = frame_samples(project, t, plan.fps, pixels_across);
-        let state = samples[0];
+        let state = samples[0].clone();
         let clip = timeline.clip_index(t);
         if reader.as_ref().is_none_or(|(c, _)| *c != clip) {
             reader = Some((clip, FrameReader::new(video, timeline.clips[clip].start)));
@@ -279,6 +281,7 @@ fn draw_frames(
         } else if shown.is_none() {
             return Err(ExportError::Decoder("the video holds no picture".into()));
         }
+        camera.feed(&mut compositor, &state, clip, timeline.clips[clip].start);
         if samples.len() > 1 {
             blurred += 1;
         }
@@ -294,6 +297,40 @@ fn draw_frames(
         }
     }
     Ok(blurred)
+}
+
+/// The finished video's frame at `output_time` as one picture at the export's original size
+/// (Swift `VideoExporter.frame`): the same drawing, and the recording and camera read the same way,
+/// as the frame an export writes at that moment. The sharp frame, since a still has no shutter.
+/// Straight RGBA (the frame is opaque).
+pub fn frame(gpu: &Gpu, project: &RecordingProject, folder: &Path, output_time: f64) -> Result<Image, ExportError> {
+    let video = folder.join(&project.source.video);
+    if project.source.video.is_empty() || !video.is_file() {
+        return Err(ExportError::NoVideo);
+    }
+    let plan = ExportPlan::new(project, ExportSettings::default(), None);
+    let t = output_time.clamp(0.0, project.output_duration().max(0.0));
+    let state = frame_state(project, t);
+    let timeline = project.timeline();
+    let clip = timeline.clip_index(t);
+    // The reader starts shortly before the moment rather than at the clip's start, so a late
+    // frame does not decode the whole clip.
+    let start = timeline.clips[clip].start.max(state.source_time - 1.0);
+    let picture = background_picture(project, folder);
+    let (w, h) = (plan.width as u32, plan.height as u32);
+    let mut compositor = Compositor::new(gpu, project, w, h, picture.as_ref(), PixelOrder::Rgba);
+    let mut frames = FrameReader::new(&video, start);
+    match frames.picture_at(state.source_time) {
+        Some(p) => compositor.set_source(p.source()),
+        None => {
+            return Err(ExportError::Decoder(frames.failure().map_or_else(|| "the video holds no picture".into(), |e| e.to_string())));
+        }
+    }
+    CameraFeed::new(project, folder).feed(&mut compositor, &state, clip, start);
+    compositor.draw(&state);
+    let mut rgba = Vec::new();
+    compositor.read_into(&mut rgba);
+    Ok(Image::new(w, h, rgba))
 }
 
 /// The recording's sound (Swift `AudioMixReader`): the video file's own sound (a video opened
