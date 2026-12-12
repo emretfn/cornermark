@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use std::collections::BTreeMap;
 
-use cornermark_core::document::{Document, Rgba, TextStylePreset};
+use cornermark_core::document::{Annotation, AnnotationKind, Document, EditCommand, Rgba, TextStylePreset};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_design::look::ButtonVariant;
 use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, space};
@@ -16,6 +16,7 @@ use cornermark_render::{Assets, FontText, Image, dpi, render};
 use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, TextEdit, TextStyle, Tx, col, el, row, text_input};
 
 use super::display::Display;
+use super::eyedropper::{ColorSampler, NoSampler};
 use super::handles::{self, HandleKind};
 use super::model::EditorModel;
 use super::prefs::Prefs;
@@ -53,7 +54,24 @@ pub struct Services {
     pub pick_color: PickColor,
     /// What the editor remembers between windows (background presets).
     pub prefs: Prefs,
+    /// Asks where to save an image project (Swift's Save Project panel); `None` when cancelled.
+    pub save_project_panel: SavePanel,
+    /// The picture on the clipboard, as file bytes (PNG, else TIFF); `None` when there is none.
+    pub paste: Paste,
+    /// Pins a picture to the screen at a scale (Swift `onPin`).
+    pub pin: PinImage,
+    /// A modal alert: message and detail (Swift `NSAlert(error:)` on the window).
+    pub alert: Alert,
+    /// The screen eyedropper.
+    pub sampler: Arc<dyn ColorSampler>,
 }
+
+/// Reads the clipboard's picture.
+pub type Paste = Arc<dyn Fn() -> Option<Vec<u8>> + Send + Sync>;
+/// Pins a picture at a point scale.
+pub type PinImage = Arc<dyn Fn(Image, f64) + Send + Sync>;
+/// Shows an alert with a message and a detail.
+pub type Alert = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 /// Asks for a picture to open.
 pub type OpenImage = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
@@ -69,6 +87,15 @@ impl Services {
             open_image: Arc::new(cornermark_platform::open_image_file),
             pick_color: Arc::new(|c: Rgba| cornermark_platform::pick_color([c.r, c.g, c.b, c.a]).map(|[r, g, b, a]| Rgba::new(r, g, b, a))),
             prefs: Prefs::memory(),
+            save_project_panel: Arc::new(cornermark_platform::save_project_file),
+            paste: Arc::new(|| {
+                rune::clipboard::clipboard_read_format("image/png").or_else(|| rune::clipboard::clipboard_read_format("image/tiff"))
+            }),
+            pin: Arc::new(|_, _| {}),
+            alert: Arc::new(|message: &str, detail: &str| {
+                rune::MessageDialog::warning(message).detail(detail).show();
+            }),
+            sampler: Arc::new(NoSampler),
         }
     }
 
@@ -94,6 +121,11 @@ impl Services {
             open_image: Arc::new(|| None),
             pick_color: Arc::new(|_| None),
             prefs: Prefs::memory(),
+            save_project_panel: Arc::new(|_| None),
+            paste: Arc::new(|| None),
+            pin: Arc::new(|_, _| {}),
+            alert: Arc::new(|_: &str, _: &str| {}),
+            sampler: Arc::new(NoSampler),
         }
     }
 }
@@ -110,6 +142,16 @@ pub struct EditorWindow {
     pub language_revision: u64,
     /// What closing the window does with the document.
     pub on_close: Option<OnClose>,
+    /// What Save Project does with the document besides writing the project (Swift
+    /// `onSaveProject`: a capture's edit is stored beside it).
+    pub on_save_project: Option<OnClose>,
+    /// Fit to the window, or a zoom the user chose (Swift `CanvasScrollView.zoomMode`).
+    pub zoom_mode: ZoomMode,
+    /// The canvas and its scroll area in window points, as last laid out.
+    canvas_rect: [f32; 4],
+    area_rect: [f32; 4],
+    /// Posts back to this window (the eyedropper answers later).
+    handle: Option<rune::AppHandle<EditorWindow>>,
     /// The name being typed for a new style preset (Save Current Style…).
     pub style_preset_name: Option<TextEdit>,
     language: Option<Subscription>,
@@ -121,6 +163,19 @@ pub struct EditorWindow {
     /// A review scene picked before the picture arrived; applied once it has.
     pending_scene: Option<fn(&mut EditorWindow)>,
 }
+
+/// How the canvas is zoomed (Swift `CanvasScrollView.ZoomMode`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ZoomMode {
+    /// Fitted into the window, never past 100%.
+    #[default]
+    Fit,
+    /// Screen points per canvas pixel, as the user set it.
+    Fixed(f64),
+}
+
+/// Swift `CanvasScrollView.zoomRange`.
+pub const ZOOM_RANGE: (f64, f64) = (0.05, 32.0);
 
 /// The layer open popup menus draw in.
 pub const MENU_LAYER: &str = "editor.menus";
@@ -146,6 +201,11 @@ impl EditorWindow {
             window_size: SIZE,
             language_revision: cornermark_l10n::revision(),
             on_close: None,
+            on_save_project: None,
+            zoom_mode: ZoomMode::Fit,
+            canvas_rect: [0.0; 4],
+            area_rect: [0.0; 4],
+            handle: None,
             style_preset_name: None,
             language: None,
             menus: BTreeMap::new(),
@@ -181,12 +241,38 @@ impl EditorWindow {
         [0.0, top, (self.window_size.0 - panel).max(0.0), (self.window_size.1 - top).max(0.0)]
     }
 
-    /// Screen points per canvas pixel: fitted into the canvas area less its margins, at most 1.
+    /// Screen points per canvas pixel: fitted into the canvas area less its margins, at most 1,
+    /// unless the user zoomed (Swift `CanvasScrollView.zoom`).
     pub fn zoom(&self) -> f64 {
+        match self.zoom_mode {
+            ZoomMode::Fit => self.fit_zoom(),
+            ZoomMode::Fixed(z) => z,
+        }
+    }
+
+    /// The zoom that fits the canvas into the window (Swift `fitZoom`).
+    pub fn fit_zoom(&self) -> f64 {
         let (cw, ch) = self.display.size();
         let [_, _, vw, vh] = self.viewport();
         let (aw, ah) = (f64::from(vw - 2.0 * MARGIN), f64::from(vh - 2.0 * MARGIN));
-        (aw / f64::from(cw.max(1))).min(ah / f64::from(ch.max(1))).clamp(0.01, 1.0)
+        (aw / f64::from(cw.max(1))).min(ah / f64::from(ch.max(1))).clamp(ZOOM_RANGE.0, 1.0)
+    }
+
+    /// Sets the zoom, kept within Swift's 5%–3200% (⌘1 sets 100%).
+    pub fn set_zoom(&mut self, zoom: f64) {
+        self.zoom_mode = ZoomMode::Fixed(zoom.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1));
+        self.refresh();
+    }
+
+    /// Zooms by `factor` from what shows now (⌘= by 1.25, ⌘- by 0.8).
+    pub fn zoom_by(&mut self, factor: f64) {
+        self.set_zoom(self.zoom() * factor);
+    }
+
+    /// Fits the canvas to the window again (⌘0).
+    pub fn fit(&mut self) {
+        self.zoom_mode = ZoomMode::Fit;
+        self.refresh();
     }
 
     /// A point in the canvas element (window points from its top-left) in source pixels.
@@ -283,10 +369,97 @@ impl EditorWindow {
             }
             Err(e) => {
                 eprintln!("cornermark: editor save failed: {e}");
-                (self.services.notify)(Hud::warning(&tr("Could not save")));
+                (self.services.alert)(&tr("Could not save"), &e.to_string());
                 None
             }
         }
+    }
+
+    /// Save Project (Swift `presentSaveProjectPanel` + `saveProject`): asks where, writes the
+    /// document and its assets as a `.cornermark` project, then stores the edit as `on_save_project`
+    /// says. A failure is an alert.
+    pub fn save_project(&self) -> Option<PathBuf> {
+        let path = (self.services.save_project_panel)("Untitled.cornermark")?;
+        let doc = self.model.document();
+        match super::project::write(doc, &self.assets, &path) {
+            Ok(()) => {
+                if let Some(store) = &self.on_save_project {
+                    store(doc, &self.assets);
+                }
+                Some(path)
+            }
+            Err(e) => {
+                eprintln!("cornermark: project save failed: {e}");
+                (self.services.alert)(&tr("Could not save"), &e.to_string());
+                None
+            }
+        }
+    }
+
+    /// Pin (Swift `onPin(renderedImage())`): the finished picture, pinned at the capture's scale.
+    pub fn pin(&self) {
+        (self.services.pin)(self.rendered(), self.model.document().point_scale);
+    }
+
+    /// ⌘V (Swift `pasteImage`): the clipboard's picture joins the canvas in the middle of what
+    /// shows. False when there is none.
+    pub fn paste(&mut self) -> bool {
+        let Some(bytes) = (self.services.paste)() else { return false };
+        let center = self.visible_center();
+        self.add_image(&bytes, center)
+    }
+
+    /// The middle of the canvas part in view, in source pixels.
+    fn visible_center(&self) -> Point {
+        let ([cx, cy, cw, ch], [ax, ay, aw, ah]) = (self.canvas_rect, self.area_rect);
+        let (x0, y0) = (cx.max(ax), cy.max(ay));
+        let (x1, y1) = ((cx + cw).min(ax + aw), (cy + ch).min(ay + ah));
+        if cw <= 0.0 || x1 <= x0 || y1 <= y0 {
+            let b = self.model.document().source_bounds();
+            return Point::new(b.mid_x(), b.mid_y());
+        }
+        self.source_point((x0 + x1) / 2.0 - cx, (y0 + y1) / 2.0 - cy)
+    }
+
+    /// Adds a picture's bytes as an image annotation centred at `center` (Swift `addImage`): at
+    /// most half the picture each way, kept inside it, then selected with the Select tool.
+    pub fn add_image(&mut self, bytes: &[u8], center: Point) -> bool {
+        let Some((image, _)) = super::open::decode(bytes) else { return false };
+        let (w, h) = (f64::from(image.width()), f64::from(image.height()));
+        if w <= 0.0 || h <= 0.0 {
+            return false;
+        }
+        let asset = super::model::new_id().to_string();
+        self.assets.insert(asset.clone(), image);
+        let bounds = self.model.document().source_bounds();
+        let fit = 1f64.min(bounds.width() * 0.5 / w).min(bounds.height() * 0.5 / h);
+        let (w, h) = (w * fit, h * fit);
+        let x = (center.x - w / 2.0).max(0.0).min((bounds.width() - w).max(0.0));
+        let y = (center.y - h / 2.0).max(0.0).min((bounds.height() - h).max(0.0));
+        let annotation = Annotation {
+            id: super::model::new_id(),
+            kind: AnnotationKind::Image { rect: Rect::new(x, y, w, h), asset },
+            stroke: self.model.style(Tool::Select).stroke(),
+        };
+        let id = annotation.id;
+        self.model.perform(&EditCommand::Add(annotation), None);
+        self.model.set_tool(Tool::Select);
+        self.model.select(Some(id));
+        self.refresh();
+        true
+    }
+
+    /// The eyedropper (Swift `NSColorSampler`): the colour picked on the screen becomes the style's.
+    pub fn sample_screen(&mut self) {
+        let handle = self.handle.clone();
+        self.services.sampler.pick(Box::new(move |picked| {
+            if let (Some(color), Some(handle)) = (picked, handle) {
+                handle.update(move |s, _| {
+                    s.edit_style(|st| st.color = color, "color");
+                    s.model.end_coalescing();
+                });
+            }
+        }));
     }
 
     /// Writes the picture to `path` in the format its extension names (Swift `exportImage`).
@@ -305,8 +478,9 @@ impl EditorWindow {
         std::fs::rename(&partial, path)
     }
 
-    /// The editor's keys (Swift `EditorWindowController.commands`, the ones E1 ports): ⌘Z, ⇧⌘Z,
-    /// ⌘C, ⌘S, Esc, Delete, the arrows (Shift: ×10) and the tools' letters. True when used.
+    /// The editor's keys (Swift `EditorWindowController.commands`): ⌘Z, ⇧⌘Z, ⌘C, ⌘V, ⌘S, ⇧⌘S,
+    /// ⌘= ⌘+ ⇧⌘+ (zoom in), ⌘- (zoom out), ⌘0 (fit), ⌘1 (100%), Return, Esc, Delete, the arrows
+    /// (Shift: ×10) and the tools' letters. Ctrl on Windows. True when used.
     pub fn key(&mut self, e: &KeyEvent) -> bool {
         let m = e.mods;
         // The inline text editor has the keys; Esc closes it.
@@ -332,9 +506,35 @@ impl EditorWindow {
             self.copy();
             return true;
         }
-        if e.is_command('s') && !m.shift {
-            self.save();
+        if e.is_command('v') && !m.shift {
+            self.paste();
             return true;
+        }
+        if e.is_command('s') {
+            if m.shift {
+                self.save_project();
+            } else {
+                self.save();
+            }
+            return true;
+        }
+        if e.is_command('=') || e.is_command('+') {
+            self.zoom_by(1.25);
+            return true;
+        }
+        if !m.shift {
+            if e.is_command('-') {
+                self.zoom_by(0.8);
+                return true;
+            }
+            if e.is_command('0') {
+                self.fit();
+                return true;
+            }
+            if e.is_command('1') {
+                self.set_zoom(1.0);
+                return true;
+            }
         }
         match &e.key {
             Key::Enter if !m.cmd && !m.shift => {
@@ -421,6 +621,9 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
             tx.instant();
         },
     );
+    let pin = IconButton::new("pin", tr("Pin to screen")).build(t).key("toolbar.pin").on_press(|s: &mut EditorWindow, _: &mut Tx| {
+        s.pin();
+    });
     let save = IconButton::new("square.and.arrow.down", tr("Save image… (⌘S)")).build(t).key("toolbar.save").on_press(
         |s: &mut EditorWindow, _: &mut Tx| {
             s.save();
@@ -450,6 +653,7 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         .child(el().w(1.0).h(20.0).fill(t.c(Role::Separator)))
         .child(row().key("toolbar.history").gap(space::S4).child(undo).child(redo))
         .child(el().grow(1.0))
+        .child(pin)
         .child(save)
         .child(copy)
 }
@@ -463,6 +667,7 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
         .size(w, h)
         .pixels(&s.display.pixels)
         .image_filter(if z < 1.0 { ImageFilter::Linear } else { ImageFilter::Nearest })
+        .on_layout(|s: &mut EditorWindow, r| s.canvas_rect = r)
         .border(1.0, t.c(Role::ImageOutline))
         .cursor(match s.model.tool().spec().input {
             InputModel::Select | InputModel::Inert => Cursor::Default,
@@ -510,16 +715,22 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
     for c in bars::crop_chrome(s, t) {
         canvas = canvas.child(c);
     }
-    el().key("editor.canvasArea")
+    let area = el()
+        .key("editor.canvasArea")
         .grow(1.0)
         .h_full()
         .min_w(0.0)
         .min_h(0.0)
         .fill(t.c(Role::BgCanvas))
-        .center()
+        .on_layout(|s: &mut EditorWindow, r| s.area_rect = r)
         // A capture is never mirrored, whatever the language.
-        .dir(Direction::Ltr)
-        .child(canvas)
+        .dir(Direction::Ltr);
+    let [_, _, vw, vh] = s.viewport();
+    if w + 2.0 * MARGIN <= vw && h + 2.0 * MARGIN <= vh {
+        return area.center().child(canvas);
+    }
+    // Larger than the window: it scrolls, its margin kept around it (Swift's scroll view).
+    area.scroll_xy().child(el().key("editor.canvasStage").min_w(vw).min_h(vh).px(MARGIN).py(MARGIN).center().child(canvas))
 }
 
 /// A selection handle centred on (`x`, `y`) in canvas points (Swift `drawSelection`): squares on
@@ -645,10 +856,12 @@ pub fn document_app(doc: Document, assets: Assets, services: Services, on_close:
     .on_close(on_window_close);
     let handle = app.handle();
     let follow = handle.clone();
+    let own = handle.clone();
     handle.update(move |s, _| {
         let scene = s.pending_scene.take();
         *s = EditorWindow::with_document(doc, assets, services);
         s.on_close = on_close;
+        s.handle = Some(own.clone());
         if let Some(scene) = scene {
             scene(s);
         }

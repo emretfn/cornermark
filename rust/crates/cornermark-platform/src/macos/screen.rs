@@ -162,7 +162,7 @@ fn screenshot(filter: &SCContentFilter, config: &SCStreamConfiguration, reply: &
 }
 
 /// A CGImage's pixels as straight sRGB RGBA, drawn the way Swift's `ImageCrop.detached` does.
-fn rgba(image: *const c_void) -> Result<Image, ScreenError> {
+pub(super) fn rgba(image: *const c_void) -> Result<Image, ScreenError> {
     // SAFETY: `image` is a live CGImage for the duration of the handler; the context draws into
     // `buffer`, which outlives it, and every created object is released.
     unsafe {

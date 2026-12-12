@@ -64,6 +64,7 @@ fn world_on(image: Image) -> World {
         open_image: Arc::new(move || f1.open.lock().unwrap().clone()),
         pick_color: Arc::new(move |_| *f2.color.lock().unwrap()),
         prefs: Prefs::memory(),
+        ..Services::inert()
     };
     let app = window::app(image, 2.0, services);
     let mut rt = app.headless_runtime(SIZE, Env::new(false, 1.0));

@@ -2,7 +2,7 @@
 //! written in Swift's UserDefaults JSON shapes, read back, and Swift's rules (blank names, ten
 //! favourites, close colours) kept.
 
-use cornermark::editor::prefs::{FAVORITES_KEY, Prefs, STYLE_PRESETS_KEY};
+use cornermark::editor::prefs::{BACKGROUND_PRESETS_KEY, FAVORITES_KEY, Prefs, STYLE_PRESETS_KEY};
 use cornermark::editor::tools::Tool;
 use cornermark_core::document::Rgba;
 
@@ -39,5 +39,49 @@ fn style_presets_and_favourites_survive_a_restart_in_swift_shapes() {
     let last = Prefs::open(&file);
     assert!(last.style_presets().is_empty());
     assert_eq!(last.favorite_colors().len(), 9);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// What M1 imports from the Swift app, written as Swift's JSON writes it (whole doubles bare): favourites, style presets and a
+/// key the editor does not know.
+fn imported() -> serde_json::Value {
+    serde_json::json!({
+        FAVORITES_KEY: [{"a": 1, "b": 0.2, "g": 0.4, "r": 0.9}],
+        STYLE_PRESETS_KEY: [{
+            "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "name": "Imported", "tool": "arrow",
+            "style": {"arrowStyle": "classic", "blurMode": "smooth", "color": {"a": 1, "b": 0, "g": 0, "r": 1},
+                      "fontSize": 24, "pixelBlock": 12, "textStyle": "plain", "width": 6}
+        }],
+        "cornermark.someday": {"kept": true},
+    })
+}
+
+#[test]
+fn saving_a_background_preset_keeps_every_other_key_in_editor_json() {
+    let dir = std::env::temp_dir().join(format!("cornermark-editor-prefs-merge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("editor.json");
+    // Opened before the file is there (the editor reads it once), then the import writes it.
+    let prefs = Prefs::open(&file);
+    std::fs::write(&file, serde_json::to_vec(&imported()).unwrap()).unwrap();
+
+    let style = cornermark_core::document::BackgroundStyle::default();
+    assert!(prefs.save_background_preset("Soft", Some(&style)));
+
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(json[FAVORITES_KEY], imported()[FAVORITES_KEY], "the imported favourites are kept");
+    assert_eq!(json[STYLE_PRESETS_KEY], imported()[STYLE_PRESETS_KEY], "the imported style presets are kept");
+    assert_eq!(json["cornermark.someday"], imported()["cornermark.someday"], "an unknown key is kept");
+    assert_eq!(json[BACKGROUND_PRESETS_KEY][0]["name"], "Soft");
+
+    // Every other write merges too: a favourite added keeps the background presets and the rest.
+    prefs.add_favorite_color(Rgba::new(0.1, 0.2, 0.3, 1.0));
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(json[BACKGROUND_PRESETS_KEY][0]["name"], "Soft");
+    assert_eq!(json[STYLE_PRESETS_KEY], imported()[STYLE_PRESETS_KEY]);
+    assert_eq!(json["cornermark.someday"], imported()["cornermark.someday"]);
+    assert_eq!(json[FAVORITES_KEY].as_array().map(Vec::len), Some(2), "the new favourite joins the imported one");
+    assert_eq!(Prefs::open(&file).style_presets()[0].name, "Imported");
     std::fs::remove_dir_all(&dir).unwrap();
 }

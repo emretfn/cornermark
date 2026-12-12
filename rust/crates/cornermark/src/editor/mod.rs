@@ -2,7 +2,8 @@
 //! in editor" after a capture, or Edit in History opens the picture in a window of its own. The
 //! user draws arrows, lines, shapes, text, numbered steps, pencil and highlighter strokes, selects,
 //! moves, resizes by handles, restyles and deletes them, undoes and redoes, and saves or copies the
-//! result. Blur, pixelate, spotlight, crop and backgrounds are E3's.
+//! result. Blur, pixelate, spotlight, crop and backgrounds are E3's; zoom, paste, Save Project,
+//! Pin, the eyedropper and opening pictures from the system are E4's.
 //!
 //! Layers, each its own seam (learnings/E1.md, E2.md, E3.md):
 //! - [`tools`]: Swift's tool table (input model, property-bar controls, builders).
@@ -12,6 +13,8 @@
 //! - [`bars`]: the property bar under the toolbar; [`panel`]: the background panel; [`crop`];
 //!   [`prefs`]: presets kept between runs.
 //! - [`project`]: a capture's saved edit (`project.json` + `assets/`).
+//! - [`open`]: a picture opened from the system joins History and opens here (E4).
+//! - [`eyedropper`]: the screen colour sampler behind the property bar's eyedropper (E4).
 //! - [`display`]: the canvas pixels, rendered by `cornermark-render` (the export's renderer) and
 //!   shown through a Rune `Pixels` buffer that the GPU scales; only dirty rectangles upload.
 //! - [`window`]: the Rune window, its toolbar and keys.
@@ -19,8 +22,10 @@
 pub mod bars;
 pub mod crop;
 pub mod display;
+pub mod eyedropper;
 pub mod handles;
 pub mod model;
+pub mod open;
 pub mod panel;
 pub mod prefs;
 pub mod project;
@@ -90,17 +95,24 @@ impl Editors {
         let key = window_key(self.opened.fetch_add(1, Ordering::Relaxed) + 1);
         let (services, k, folder, records) = (self.services.clone(), key.clone(), folder.to_path_buf(), self.records.clone());
         let opened_doc = doc.clone();
-        let on_close: window::OnClose = std::sync::Arc::new(move |doc, assets| {
-            if *doc != opened_doc
-                && let Err(e) = project::write(doc, assets, &folder)
-            {
+        // Swift `storeEdit`: the edit lives beside the capture, so reopening it brings it back.
+        let store: window::OnClose = std::sync::Arc::new(move |doc, assets| {
+            if let Err(e) = project::write(doc, assets, &folder) {
                 eprintln!("cornermark: project save failed: {e}");
+            }
+        });
+        let on_save_project = store.clone();
+        let on_close: window::OnClose = std::sync::Arc::new(move |doc, assets| {
+            if *doc != opened_doc {
+                store(doc, assets);
             }
             records.lock().unwrap_or_else(|e| e.into_inner()).remove(&record);
         });
         let (records, k2) = (self.records.clone(), key.clone());
         self.app.update(move |_, _| {
-            let handle = rune::open_window(rune::WindowSpec::from_app(&k, window::document_app(doc, assets, services, Some(on_close))));
+            let app = window::document_app(doc, assets, services, Some(on_close));
+            app.handle().update(move |s, _| s.on_save_project = Some(on_save_project));
+            let handle = rune::open_window(rune::WindowSpec::from_app(&k, app));
             handle.focus();
             records.lock().unwrap_or_else(|e| e.into_inner()).insert(record, (k2, handle));
         });
@@ -150,14 +162,28 @@ impl crate::quick_access::Seams for Annotate {
 
 /// Adds the editor to the running app: a capture whose settings ask for it opens in the editor
 /// (Swift `handleCaptured`, before the Quick Access card). Run before `quick_access::install`, so
-/// the editor's listener comes first as in Swift. Returns what Annotate opens editors with.
+/// the editor's listener comes first as in Swift. Pin pins to `pins`; the eyedropper samples
+/// the screen. Returns what Annotate opens editors with.
 pub fn install(
     app: &mut rune::App<Shell>,
     capturer: &crate::capture::Capturer,
     outputs: std::sync::Arc<dyn crate::capture::output::Outputs>,
+    pins: Option<crate::pins::Pins>,
 ) -> Editors {
     let huds = capturer.huds();
     let mut services = Services::live(outputs, std::sync::Arc::new(move |hud| huds.show(hud)));
+    if let Some(pins) = pins {
+        services.pin = std::sync::Arc::new(move |image: Image, scale| {
+            pins.pin(Bitmap::new(image.width(), image.height(), image.shared()), scale);
+        });
+    }
+    services.sampler = std::sync::Arc::new(eyedropper::ScreenSampler::new(
+        app.handle(),
+        std::sync::Arc::new(cornermark_capture::SystemSource),
+        std::sync::Arc::new(|| {
+            crate::permission::open();
+        }),
+    ));
     // Beside settings.json (the History folder's parent, which follows an isolated root).
     if let Some(dir) = crate::history::location(crate::identity::current()).and_then(|h| h.parent().map(std::path::Path::to_path_buf)) {
         services.prefs = prefs::Prefs::open(dir.join("editor.json"));

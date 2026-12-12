@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use cornermark_core::document::{ArrowStyle, BackgroundStyle, BlurMode, Rgba, TextStylePreset, Uuid};
 use cornermark_core::document_json::{background_from_json, background_to_json, to_swift_json};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::tools::ToolStyle;
 
@@ -66,29 +66,32 @@ impl Prefs {
     /// Read from and written to `path`; a missing or unreadable file starts empty.
     pub fn open(path: impl Into<PathBuf>) -> Prefs {
         let path = path.into();
-        let v = std::fs::read(&path).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok()).unwrap_or(Value::Null);
-        Prefs(Arc::new(Mutex::new(Inner {
-            path: Some(path),
-            background_presets: parse_presets(&v[BACKGROUND_PRESETS_KEY]),
-            style_presets: parse_style_presets(&v[STYLE_PRESETS_KEY]),
-            favorites: v[FAVORITES_KEY].as_array().map(|a| a.iter().filter_map(parse_rgba).collect()).unwrap_or_default(),
-        })))
+        let mut inner = Inner { path: Some(path), ..Inner::default() };
+        inner.reload(&read_object(inner.path.as_deref()));
+        Prefs(Arc::new(Mutex::new(inner)))
     }
 
-    /// Writes every key out (Swift writes each on change; one file holds them here).
-    fn save(inner: std::sync::MutexGuard<'_, Inner>) {
-        let Some(path) = inner.path.clone() else { return };
-        let value = json!({
-            BACKGROUND_PRESETS_KEY: presets_json(&inner.background_presets),
-            STYLE_PRESETS_KEY: Value::Array(inner.style_presets.iter().map(style_preset_json).collect()),
-            FAVORITES_KEY: Value::Array(inner.favorites.iter().map(rgba_json).collect()),
-        });
+    /// Changes what `key` holds and writes that key alone into the file's object, read afresh,
+    /// so every other key in `editor.json` stays as it is (the favourites and presets M1
+    /// imported, values the editor refuses, keys it does not know). The lists are first re-read
+    /// from the file, so a change made there since opening is kept too.
+    fn change(&self, key: &str, f: impl FnOnce(&mut Inner)) {
+        let mut inner = self.lock();
+        let Some(path) = inner.path.clone() else {
+            f(&mut inner);
+            return;
+        };
+        let mut object = read_object(Some(&path));
+        inner.reload(&object);
+        f(&mut inner);
+        object.insert(key.to_owned(), inner.json(key));
         drop(inner);
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
         let partial = path.with_extension("json.partial");
-        let written = std::fs::write(&partial, to_swift_json(&value, false)).and_then(|()| std::fs::rename(&partial, &path));
+        let written =
+            std::fs::write(&partial, to_swift_json(&Value::Object(object), false)).and_then(|()| std::fs::rename(&partial, &path));
         if let Err(e) = written {
             eprintln!("cornermark: editor presets not saved: {e}");
         }
@@ -105,22 +108,20 @@ impl Prefs {
         if name.is_empty() {
             return false;
         }
-        let mut inner = self.lock();
-        inner.style_presets.retain(|p| !(p.name == name && p.tool == tool));
-        inner.style_presets.push(StylePreset {
-            id: super::model::new_id(),
-            name: name.to_owned(),
-            tool: tool.to_owned(),
-            style: style.clone(),
+        self.change(STYLE_PRESETS_KEY, |inner| {
+            inner.style_presets.retain(|p| !(p.name == name && p.tool == tool));
+            inner.style_presets.push(StylePreset {
+                id: super::model::new_id(),
+                name: name.to_owned(),
+                tool: tool.to_owned(),
+                style: style.clone(),
+            });
         });
-        Prefs::save(inner);
         true
     }
 
     pub fn delete_style_preset(&self, id: Uuid) {
-        let mut inner = self.lock();
-        inner.style_presets.retain(|p| p.id != id);
-        Prefs::save(inner);
+        self.change(STYLE_PRESETS_KEY, |inner| inner.style_presets.retain(|p| p.id != id));
     }
 
     pub fn favorite_colors(&self) -> Vec<Rgba> {
@@ -129,20 +130,18 @@ impl Prefs {
 
     /// Adds a colour unless one close to it is there, keeping the last ten (Swift `addFavoriteColor`).
     pub fn add_favorite_color(&self, color: Rgba) {
-        let mut inner = self.lock();
-        if inner.favorites.iter().any(|c| is_close(*c, color)) {
-            return;
-        }
-        inner.favorites.push(color);
-        let extra = inner.favorites.len().saturating_sub(MAX_FAVORITES);
-        inner.favorites.drain(..extra);
-        Prefs::save(inner);
+        self.change(FAVORITES_KEY, |inner| {
+            if inner.favorites.iter().any(|c| is_close(*c, color)) {
+                return;
+            }
+            inner.favorites.push(color);
+            let extra = inner.favorites.len().saturating_sub(MAX_FAVORITES);
+            inner.favorites.drain(..extra);
+        });
     }
 
     pub fn remove_favorite_color(&self, color: Rgba) {
-        let mut inner = self.lock();
-        inner.favorites.retain(|c| !is_close(*c, color));
-        Prefs::save(inner);
+        self.change(FAVORITES_KEY, |inner| inner.favorites.retain(|c| !is_close(*c, color)));
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -153,11 +152,9 @@ impl Prefs {
         self.lock().background_presets.clone()
     }
 
-    /// Replaces the presets and writes them out.
+    /// Replaces the presets and writes them out (the file's other keys stay).
     pub fn set_background_presets(&self, presets: Vec<BackgroundPreset>) {
-        let mut inner = self.lock();
-        inner.background_presets = presets;
-        Prefs::save(inner);
+        self.change(BACKGROUND_PRESETS_KEY, |inner| inner.background_presets = presets);
     }
 
     /// Saves the current background under `name`, replacing a preset of that name (Swift
@@ -168,17 +165,42 @@ impl Prefs {
         if name.is_empty() {
             return false;
         }
-        let mut all = self.background_presets();
-        all.retain(|p| p.name != name);
-        all.push(BackgroundPreset { id: super::model::new_id(), name: name.to_owned(), style: style.clone() });
-        self.set_background_presets(all);
+        self.change(BACKGROUND_PRESETS_KEY, |inner| {
+            inner.background_presets.retain(|p| p.name != name);
+            inner.background_presets.push(BackgroundPreset { id: super::model::new_id(), name: name.to_owned(), style: style.clone() });
+        });
         true
     }
 
     pub fn delete_background_preset(&self, id: Uuid) {
-        let mut all = self.background_presets();
-        all.retain(|p| p.id != id);
-        self.set_background_presets(all);
+        self.change(BACKGROUND_PRESETS_KEY, |inner| inner.background_presets.retain(|p| p.id != id));
+    }
+}
+
+impl Inner {
+    /// Takes the lists from the file's object; a key that is not there leaves its list empty.
+    fn reload(&mut self, object: &Map<String, Value>) {
+        let get = |key: &str| object.get(key).cloned().unwrap_or(Value::Null);
+        self.background_presets = parse_presets(&get(BACKGROUND_PRESETS_KEY));
+        self.style_presets = parse_style_presets(&get(STYLE_PRESETS_KEY));
+        self.favorites = get(FAVORITES_KEY).as_array().map(|a| a.iter().filter_map(parse_rgba).collect()).unwrap_or_default();
+    }
+
+    /// What `key` holds, as Swift writes it.
+    fn json(&self, key: &str) -> Value {
+        match key {
+            BACKGROUND_PRESETS_KEY => presets_json(&self.background_presets),
+            STYLE_PRESETS_KEY => Value::Array(self.style_presets.iter().map(style_preset_json).collect()),
+            _ => Value::Array(self.favorites.iter().map(rgba_json).collect()),
+        }
+    }
+}
+
+/// `editor.json`'s object; empty when the file is missing, unreadable or not an object.
+fn read_object(path: Option<&std::path::Path>) -> Map<String, Value> {
+    match path.and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
+        Some(Value::Object(object)) => object,
+        _ => Map::new(),
     }
 }
 

@@ -125,10 +125,68 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
         let name = name.to_owned();
         return std::thread::spawn(move || save_image_file(&name)).join().ok().flatten();
     }
-    let picked = show_save_dialog(name, front_window());
+    let picked = show_save_dialog(name, &IMAGE_TYPES, "png", front_window());
     // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
     unsafe { CoUninitialize() };
     picked
+}
+
+const IMAGE_TYPES: [(&str, &str); 2] = [("PNG", "*.png"), ("JPEG", "*.jpg;*.jpeg")];
+
+/// The save dialog for an image project: a folder named `….cornermark` (Windows has no packages).
+pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    if init.is_err() {
+        let name = name.to_owned();
+        return std::thread::spawn(move || save_project_file(&name)).join().ok().flatten();
+    }
+    let picked = show_save_dialog(name, &[("Cornermark", "*.cornermark")], "cornermark", front_window());
+    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+    unsafe { CoUninitialize() };
+    picked
+}
+
+/// A picture through WIC, in straight RGBA; every type Windows has a codec for (HEIC needs the
+/// HEIF extension from the Store, as in Photos).
+pub fn decode_image(bytes: &[u8]) -> Option<crate::DecodedImage> {
+    use ::windows::Win32::Graphics::Imaging::{
+        CLSID_WICImagingFactory, GUID_WICPixelFormat32bppRGBA, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom,
+        WICDecodeMetadataCacheOnDemand,
+    };
+    use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
+    use ::windows::Win32::UI::Shell::SHCreateMemStream;
+    // SAFETY: balanced with CoUninitialize below when it succeeded; a thread already in another
+    // apartment (RPC_E_CHANGED_MODE) keeps it, and WIC works in either.
+    let init = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    // SAFETY: COM is usable on this thread; every interface is released when dropped; the
+    // stream copies `bytes`; CopyPixels writes at most `buffer.len()` bytes.
+    let decoded = unsafe {
+        (|| {
+            let factory: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+            let stream = SHCreateMemStream(Some(bytes))?;
+            let decoder = factory.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
+            let frame = decoder.GetFrame(0).ok()?;
+            let (mut dpi_x, mut dpi_y) = (0.0f64, 0.0f64);
+            let _ = frame.GetResolution(&mut dpi_x, &mut dpi_y);
+            let converter = factory.CreateFormatConverter().ok()?;
+            converter
+                .Initialize(&frame, &GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom)
+                .ok()?;
+            let (mut width, mut height) = (0u32, 0u32);
+            converter.GetSize(&mut width, &mut height).ok()?;
+            let stride = width.checked_mul(4)?;
+            let mut rgba = vec![0u8; usize::try_from(stride).ok()?.checked_mul(usize::try_from(height).ok()?)?];
+            converter.CopyPixels(std::ptr::null(), stride, &mut rgba).ok()?;
+            Some(crate::DecodedImage { width, height, rgba, dpi: if dpi_x > 0.0 { dpi_x } else { 72.0 } })
+        })()
+    };
+    if init.is_ok() {
+        // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+        unsafe { CoUninitialize() };
+    }
+    decoded
 }
 
 /// The shell's open dialog (`IFileOpenDialog`) for PNG and JPEG pictures, on the same COM terms
@@ -193,17 +251,19 @@ pub fn pick_color(rgba: [f64; 4]) -> Option<[f64; 4]> {
     Some([channel(0), channel(8), channel(16), rgba[3]])
 }
 
-fn show_save_dialog(name: &str, owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {
+fn show_save_dialog(
+    name: &str,
+    types: &[(&str, &str)],
+    extension: &str,
+    owner: Option<::windows::Win32::Foundation::HWND>,
+) -> Option<std::path::PathBuf> {
     use ::windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
     use ::windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use ::windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FileSaveDialog, IFileSaveDialog, SIGDN_FILESYSPATH};
     use ::windows::core::{HSTRING, PCWSTR};
-    let (png_name, png_spec) = (HSTRING::from("PNG"), HSTRING::from("*.png"));
-    let (jpeg_name, jpeg_spec) = (HSTRING::from("JPEG"), HSTRING::from("*.jpg;*.jpeg"));
-    let filters = [
-        COMDLG_FILTERSPEC { pszName: PCWSTR(png_name.as_ptr()), pszSpec: PCWSTR(png_spec.as_ptr()) },
-        COMDLG_FILTERSPEC { pszName: PCWSTR(jpeg_name.as_ptr()), pszSpec: PCWSTR(jpeg_spec.as_ptr()) },
-    ];
+    let strings: Vec<(HSTRING, HSTRING)> = types.iter().map(|(n, s)| (HSTRING::from(*n), HSTRING::from(*s))).collect();
+    let filters: Vec<COMDLG_FILTERSPEC> =
+        strings.iter().map(|(n, s)| COMDLG_FILTERSPEC { pszName: PCWSTR(n.as_ptr()), pszSpec: PCWSTR(s.as_ptr()) }).collect();
     // SAFETY: COM is initialised on this thread (STA). The filter strings outlive the dialog
     // call; the path string the shell allocates is freed with CoTaskMemFree.
     unsafe {
@@ -211,7 +271,7 @@ fn show_save_dialog(name: &str, owner: Option<::windows::Win32::Foundation::HWND
         let options = dialog.GetOptions().ok()?;
         dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT).ok()?;
         dialog.SetFileTypes(&filters).ok()?;
-        let _ = dialog.SetDefaultExtension(&HSTRING::from("png"));
+        let _ = dialog.SetDefaultExtension(&HSTRING::from(extension));
         let _ = dialog.SetFileName(&HSTRING::from(name));
         dialog.Show(owner).ok()?;
         let item = dialog.GetResult().ok()?;

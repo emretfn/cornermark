@@ -195,7 +195,7 @@ fn chip(t: Theme, key: String, color: Rgba, on: bool) -> El {
 }
 
 /// The palette (Swift `colorControls`): eight chips, the custom colour, Save to palette, and the
-/// favourites (right click removes one). The screen eyedropper is not offered: it reads the screen.
+/// favourites (right click removes one), with the screen eyedropper after the custom colour.
 fn colors(s: &EditorWindow, t: Theme, current: Rgba) -> El {
     let mut chips = row().key("prop.colors").gap(space::S2).center_y();
     let favorites = s.services.prefs.favorite_colors();
@@ -219,6 +219,15 @@ fn colors(s: &EditorWindow, t: Theme, current: Rgba) -> El {
             tx.instant();
         },
     ));
+    let eyedropper = IconButton::new("eyedropper", tr("Pick a colour from the screen"))
+        .size(ComponentSize::Small)
+        .build(t)
+        .key("prop.eyedropper")
+        .on_press(|s: &mut EditorWindow, tx: &mut Tx| {
+            s.sample_screen();
+            tx.instant();
+        });
+    chips = chips.child(eyedropper);
     let star =
         IconButton::new("star", tr("Save this colour to your palette")).size(ComponentSize::Small).build(t).key("prop.favorite").on_press(
             move |s: &mut EditorWindow, tx: &mut Tx| {
