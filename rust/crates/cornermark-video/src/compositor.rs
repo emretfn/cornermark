@@ -7,9 +7,15 @@
 //!    drawn on the CPU once per size and look, uploaded once);
 //! 2. the recording, placed by the frame's crop and clipped to the rounded frame (here, in WGSL);
 //! 3. later tickets' overlays inside the same clip: the camera bubble, click rings and the
-//!    keystroke badge, then the pointer (V4), and motion blur as an average of several draws (V3).
-//!    They go after the recording draw in [`Compositor::draw`], in recording points through
-//!    [`Placement`].
+//!    keystroke badge, then the pointer (V4). They go after the recording draw in
+//!    [`Compositor::draw`], in recording points through [`Placement`].
+//!
+//! Motion blur ([`Compositor::draw_samples`], Swift `SampleAccumulator`) draws one frame whose
+//! recording is the mean of the recording at every sample's crop, in one pass on the GPU (the
+//! fragment shader filters each placement and averages): the samples of a blurred frame differ
+//! only in the crop and the pointer (`cornermark_core::motion_blur::frame_samples`), and the
+//! backdrop and clip are the same for all. The pointer (V4) differs per sample, so its layer
+//! must be drawn per sample and averaged over the touched box only (Swift `drawPointerMoving`).
 //!
 //! Output is 8-bit, read back in the order the caller asked for ([`PixelOrder`]): BGRA for the
 //! encoders, RGBA for PNGs and Rune's `Pixels`.
@@ -106,7 +112,7 @@ impl Placement {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 struct Draw {
     target: [f32; 2],
     mode: u32,
@@ -117,7 +123,20 @@ struct Draw {
     pad: f32,
     texels: [f32; 2],
     picture: [f32; 4],
+    /// Mode 2: how many `placements` the recording averages.
+    count: u32,
+    pad1: [u32; 3],
+    placements: [[f32; 4]; MAX_PLACEMENTS],
 }
+
+impl Default for Draw {
+    fn default() -> Draw {
+        bytemuck::Zeroable::zeroed()
+    }
+}
+
+/// The most drawings a blurred frame averages (`MotionBlur::MAX_SAMPLES`).
+const MAX_PLACEMENTS: usize = 64;
 
 struct Layer {
     uniform: wgpu::Buffer,
@@ -358,6 +377,16 @@ impl Compositor {
     /// Draws `state` with the picture last given to [`Compositor::set_source`] (black without one)
     /// and leaves it in [`Compositor::target`].
     pub fn draw(&mut self, state: &FrameState) {
+        self.draw_samples(std::slice::from_ref(state));
+    }
+
+    /// Draws the motion-blurred frame `samples` average (`frame_samples`): every sample's crop
+    /// placement of the recording, averaged. One sample is the sharp frame. They share the
+    /// picture and the overlays of the frame's own moment, as Swift's do; beyond
+    /// [`MotionBlur::MAX_SAMPLES`](cornermark_core::project::MotionBlur) the rest are left out.
+    pub fn draw_samples(&mut self, samples: &[FrameState]) {
+        let Some(state) = samples.first() else { return };
+        let samples = &samples[..samples.len().min(MAX_PLACEMENTS)];
         let p = self.placement;
         let (w, h) = (p.width as f32, p.height as f32);
         let frame = p.frame();
@@ -369,13 +398,21 @@ impl Compositor {
         }
         if let Some(source) = &self.source {
             let picture = p.picture(&state.crop);
+            let blurred = samples.len() > 1;
+            let mut placements = [[0.0f32; 4]; MAX_PLACEMENTS];
+            let mut covered = picture;
+            for (slot, sample) in placements.iter_mut().zip(samples) {
+                let r = p.picture(&sample.crop);
+                covered = covered.union(&r);
+                *slot = rect(&r);
+            }
             // The frame's clip cuts what the crop pushes outside it; without a fill nothing clips
             // and the picture fills the video (or spills into a ratio's black bars), as Swift's.
-            let bounds = if framed { frame.inset_by(-1.0, -1.0).intersection(&picture) } else { picture };
+            let bounds = if framed { frame.inset_by(-1.0, -1.0).intersection(&covered) } else { covered };
             let bounds = bounds.intersection(&Rect::new(0.0, 0.0, f64::from(p.width), f64::from(p.height)));
             let draw = Draw {
                 target: [w, h],
-                mode: 1,
+                mode: if blurred { 2 } else { 1 },
                 clip_on: u32::from(framed),
                 quad: rect(&bounds),
                 frame: rect(&frame),
@@ -383,6 +420,9 @@ impl Compositor {
                 pad: 0.0,
                 texels: [source.size.0 as f32, source.size.1 as f32],
                 picture: rect(&picture),
+                count: samples.len() as u32,
+                pad1: [0; 3],
+                placements,
             };
             self.gpu.queue.write_buffer(&source.uniform, 0, bytemuck::bytes_of(&draw));
         }
