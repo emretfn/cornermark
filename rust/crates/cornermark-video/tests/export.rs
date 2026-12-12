@@ -195,3 +195,29 @@ fn a_video_file_becomes_a_project_that_exports() {
     export(&gpu(), &project, &folder, ExportSettings::default(), &out, &|_| {}, &AtomicBool::new(false)).expect("exported");
     assert_eq!(make_project(&dir.path().join("notes.txt"), &saves), Err(ImportError::NotAVideo));
 }
+
+#[test]
+fn a_zoom_closes_in_on_the_picture_and_its_moves_are_motion_blurred() {
+    use cornermark_core::project::{MotionBlurScope, Zoom, ZoomMode, ZoomPoint};
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("p.cornermarkvideo");
+    // 2 s at 30 fps; a manual zoom over the source's left half from 0.2 s to 1.8 s.
+    let Some(mut project) = support::project(&folder, 320, 180, 30, 60, &[]) else { return };
+    project.edits.zooms = vec![Zoom { mode: ZoomMode::Manual, center: ZoomPoint { x: 0.25, y: 0.5 }, ..Zoom::new(0.2, 1.8) }];
+    let settings = ExportSettings { resolution: ExportResolution::Original, quality: ExportQuality::High };
+    let output = dir.path().join("zoom.mp4");
+    let report = export(&gpu(), &project, &folder, settings, &output, &|_| {}, &AtomicBool::new(false)).expect("exported");
+    // Moves of 0.78 s each way at 30 fps: about 23 frames in, 23 out, the hold between them sharp.
+    assert!((40..=50).contains(&report.blurred_frames), "{} blurred", report.blurred_frames);
+    // Output x = 200 shows source block 6 whole, and source block 3 at 2× on the left half.
+    // Frame 30 (1.0 s, the hold) is 0b0000011110: block 6 white, block 3 black. Frame 59
+    // (after the zoom) is 0b0000111011: block 6 white.
+    let mut probe = Vec::new();
+    media::read_video(&output, &mut |_, frame| probe.push(frame.pixel(200, 90))).unwrap();
+    assert!(probe[30][0..3].iter().all(|&c| c < 60), "zoomed in: {:?}", probe[30]);
+    assert!(probe[59][0..3].iter().all(|&c| c > 200), "whole again: {:?}", probe[59]);
+
+    project.edits.motion_blur.scope = MotionBlurScope::Off;
+    let sharp = export(&gpu(), &project, &folder, settings, &dir.path().join("sharp.mp4"), &|_| {}, &AtomicBool::new(false)).unwrap();
+    assert_eq!(sharp.blurred_frames, 0);
+}

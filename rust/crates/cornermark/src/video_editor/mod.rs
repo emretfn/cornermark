@@ -9,12 +9,14 @@
 //! - [`window`]: the Rune window (header, settings column, preview, transport, export panel),
 //!   its keys and the project's saving and undo.
 //! - [`panel`]: the Background settings (fill, ratio, padding, shadow, corners).
+//! - [`motion_blur`]: the Motion blur settings (scope, shutter angle), below Background.
 //! - [`VideoEditors`]: opens one window per project folder and reaches the rest of the app.
 //!
 //! Later tickets add to it: V2 the timeline (split, trim, delete) in place of the transport's
 //! scrubber, V3 zooms and motion blur, V4 the pointer, clicks, camera, keystrokes and Export
 //! Frame, V5/V6 Track levels and Voice cleanup (sections beside Background in the settings column).
 
+pub mod motion_blur;
 pub mod panel;
 pub mod window;
 

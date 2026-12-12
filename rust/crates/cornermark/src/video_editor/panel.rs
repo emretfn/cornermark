@@ -202,7 +202,11 @@ pub fn panel(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El 
         }));
     col().key("video.settings").w(WIDTH).h_full().fill(t.c(Role::BgSurface)).child(
         col().key("video.settings.scroll").w(WIDTH).grow(1.0).scroll(rune::ScrollSpec::default()).child(
-            col().w(WIDTH).padding(space::S16).gap(space::S16).child(fills).child(Separator::horizontal().build(t).w(INNER)).child(frame),
+            col().w(WIDTH).padding(space::S16).gap(space::S16).child(fills)
+                .child(Separator::horizontal().build(t).w(INNER))
+                .child(frame)
+                .child(Separator::horizontal().build(t).w(INNER))
+                .child(super::motion_blur::section(s, t, INNER, LABEL_COLUMN, READOUT_WIDTH)),
         ),
     )
 }

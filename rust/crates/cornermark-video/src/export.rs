@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use cornermark_core::frame_state::frame_state;
+use cornermark_core::motion_blur::frame_samples;
 use cornermark_core::project::RecordingProject;
 use cornermark_core::video_export::{ExportPlan, ExportSettings};
 use cornermark_platform::audio as platform_audio;
@@ -70,6 +70,8 @@ pub struct ExportReport {
     pub has_audio: bool,
     /// The GPU that drew the frames.
     pub gpu: String,
+    /// Frames motion blur averaged from several drawings (Swift `blurredFrames`).
+    pub blurred_frames: i64,
 }
 
 /// The added background picture of an image fill, read from the project folder.
@@ -107,7 +109,7 @@ pub fn export(
     std::fs::create_dir_all(&scratch).map_err(|e| ExportError::Writer(e.to_string()))?;
     let result = run(gpu, project, folder, &video, &plan, &scratch, output, progress, cancel);
     let _ = std::fs::remove_dir_all(&scratch);
-    let (has_audio, bytes) = result?;
+    let (has_audio, bytes, blurred_frames) = result?;
     let duration = media::video_info(output).map(|i| i.duration_ns as f64 / 1e9).unwrap_or(plan.duration());
     Ok(ExportReport {
         path: output.to_path_buf(),
@@ -118,6 +120,7 @@ pub fn export(
         render_seconds: started.elapsed().as_secs_f64(),
         has_audio,
         gpu: gpu.name.to_string(),
+        blurred_frames,
     })
 }
 
@@ -132,7 +135,7 @@ fn run(
     output: &Path,
     progress: &dyn Fn(f64),
     cancel: &AtomicBool,
-) -> Result<(bool, u64), ExportError> {
+) -> Result<(bool, u64, i64), ExportError> {
     let name = output.file_name().map_or_else(|| "export.mp4".into(), |n| n.to_owned());
     let pictures = scratch.join("pictures.mp4");
     let (w, h) = (plan.width as u32, plan.height as u32);
@@ -177,8 +180,8 @@ fn run(
     let drawn = draw_frames(gpu, project, folder, video, plan, &to_encoder, &spent, progress, cancel);
     drop(to_encoder);
     let writer = encoder.join().map_err(|_| ExportError::Writer("the encoder stopped".into()))?;
-    let writer = match (drawn, writer) {
-        (Ok(()), Ok(writer)) => writer,
+    let (writer, blurred) = match (drawn, writer) {
+        (Ok(blurred), Ok(writer)) => (writer, blurred),
         (Err(e), Ok(writer)) => {
             writer.cancel();
             return Err(e);
@@ -204,7 +207,7 @@ fn run(
     };
     let bytes = std::fs::metadata(&finished).map(|m| m.len()).unwrap_or(0);
     std::fs::rename(&finished, output).map_err(|e| ExportError::Writer(e.to_string()))?;
-    Ok((has_audio, bytes))
+    Ok((has_audio, bytes, blurred))
 }
 
 /// Walks the frames in order: reads the source picture each shows, draws it, and hands it on.
@@ -220,7 +223,7 @@ fn draw_frames(
     spent: &mpsc::Receiver<Arc<[u8]>>,
     progress: &dyn Fn(f64),
     cancel: &AtomicBool,
-) -> Result<(), ExportError> {
+) -> Result<i64, ExportError> {
     let picture = background_picture(project, folder);
     let mut compositor = Compositor::new(gpu, project, plan.width as u32, plan.height as u32, picture.as_ref(), PixelOrder::Bgra);
     let size = plan.width as usize * plan.height as usize * 4;
@@ -230,7 +233,10 @@ fn draw_frames(
     let mut shown: Option<(usize, f64)> = None;
     let mut reads: VecDeque<PendingRead> = VecDeque::new();
     let mut written = 0i64;
+    let mut blurred = 0i64;
     let mut reported = -1;
+    // Movement is measured in pixels of the recording as drawn (Swift `frameRect.width`).
+    let pixels_across = compositor.placement().frame().width();
     let mut send = |compositor: &mut Compositor, pending: PendingRead| -> bool {
         // A buffer the encoder gave back, or a new one while the first frames fill the pipeline.
         let mut buffer: Arc<[u8]> = spent.try_recv().ok().filter(|b| b.len() == size).unwrap_or_else(|| vec![0u8; size].into());
@@ -256,7 +262,8 @@ fn draw_frames(
             return Err(ExportError::Cancelled);
         }
         let t = plan.time_of_frame(k);
-        let state = frame_state(project, t);
+        let samples = frame_samples(project, t, plan.fps, pixels_across);
+        let state = samples[0];
         let clip = timeline.clip_index(t);
         if reader.as_ref().is_none_or(|(c, _)| *c != clip) {
             reader = Some((clip, FrameReader::new(video, timeline.clips[clip].start)));
@@ -272,18 +279,21 @@ fn draw_frames(
         } else if shown.is_none() {
             return Err(ExportError::Decoder("the video holds no picture".into()));
         }
-        compositor.draw(&state);
+        if samples.len() > 1 {
+            blurred += 1;
+        }
+        compositor.draw_samples(&samples);
         reads.push_back(compositor.queue_read());
         if reads.len() >= READS_IN_FLIGHT - 1 && !send(&mut compositor, reads.pop_front().expect("a read")) {
-            return Ok(());
+            return Ok(blurred);
         }
     }
     while let Some(pending) = reads.pop_front() {
         if !send(&mut compositor, pending) {
-            return Ok(());
+            return Ok(blurred);
         }
     }
-    Ok(())
+    Ok(blurred)
 }
 
 /// The recording's sound (Swift `AudioMixReader`): the video file's own sound (a video opened
