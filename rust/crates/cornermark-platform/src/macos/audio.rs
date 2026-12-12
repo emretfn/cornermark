@@ -750,3 +750,181 @@ fn chosen_missing(id: Option<&str>) -> bool {
 pub fn open_system_audio(_on_packet: OnPacket) -> Result<Capture, CaptureError> {
     Err(CaptureError::Failed("on macOS the screen stream delivers the system audio".into()))
 }
+
+// MARK: Output
+
+/// The default output device through CoreAudio's default output unit (AudioToolbox), fed by a
+/// render callback on the unit's own thread (Swift's preview plays through `AVPlayer`; the editor
+/// here mixes the sound itself, so it only needs a device to pull it).
+mod output {
+    use std::ffi::c_void;
+
+    use objc2_core_audio_types::{AudioBufferList, AudioStreamBasicDescription, kAudioFormatFlagIsFloat, kAudioFormatFlagIsPacked};
+
+    use crate::audio::{MediaError, RenderSound};
+
+    #[repr(C)]
+    struct AudioComponentDescription {
+        component_type: u32,
+        component_sub_type: u32,
+        component_manufacturer: u32,
+        component_flags: u32,
+        component_flags_mask: u32,
+    }
+
+    type RenderProc = unsafe extern "C" fn(*mut c_void, *mut u32, *const c_void, u32, u32, *mut AudioBufferList) -> i32;
+
+    #[repr(C)]
+    struct AURenderCallbackStruct {
+        input_proc: RenderProc,
+        input_proc_ref_con: *mut c_void,
+    }
+
+    #[link(name = "AudioToolbox", kind = "framework")]
+    unsafe extern "C" {
+        fn AudioComponentFindNext(component: *mut c_void, desc: *const AudioComponentDescription) -> *mut c_void;
+        fn AudioComponentInstanceNew(component: *mut c_void, instance: *mut *mut c_void) -> i32;
+        fn AudioComponentInstanceDispose(instance: *mut c_void) -> i32;
+        fn AudioUnitSetProperty(unit: *mut c_void, id: u32, scope: u32, element: u32, data: *const c_void, size: u32) -> i32;
+        fn AudioUnitInitialize(unit: *mut c_void) -> i32;
+        fn AudioUnitUninitialize(unit: *mut c_void) -> i32;
+        fn AudioOutputUnitStart(unit: *mut c_void) -> i32;
+        fn AudioOutputUnitStop(unit: *mut c_void) -> i32;
+    }
+
+    const fn code(s: &[u8; 4]) -> u32 {
+        u32::from_be_bytes(*s)
+    }
+    const K_AUDIO_UNIT_PROPERTY_STREAM_FORMAT: u32 = 8;
+    const K_AUDIO_UNIT_PROPERTY_SET_RENDER_CALLBACK: u32 = 23;
+    const K_AUDIO_UNIT_SCOPE_INPUT: u32 = 1;
+
+    /// What the render callback reaches through its ref con.
+    struct Feed {
+        render: RenderSound,
+    }
+
+    pub struct Output {
+        unit: *mut c_void,
+        feed: *mut Feed,
+    }
+
+    // SAFETY: the unit and the feed are only touched again in `drop`, after the unit stopped and
+    // was disposed, so no callback runs; moving the handle between threads is fine.
+    unsafe impl Send for Output {}
+
+    unsafe extern "C" fn pull(
+        ref_con: *mut c_void,
+        _flags: *mut u32,
+        _time: *const c_void,
+        _bus: u32,
+        frames: u32,
+        data: *mut AudioBufferList,
+    ) -> i32 {
+        // SAFETY: CoreAudio hands back the ref con given at setup (a live `Feed`) and one
+        // interleaved buffer of `frames` stereo float frames, as the stream format says.
+        unsafe {
+            let feed = &mut *(ref_con as *mut Feed);
+            let list = &mut *data;
+            let buffer = &mut list.mBuffers[0];
+            if buffer.mData.is_null() {
+                return 0;
+            }
+            let count = (frames as usize * 2).min(buffer.mDataByteSize as usize / 4);
+            let out = std::slice::from_raw_parts_mut(buffer.mData as *mut f32, count);
+            (feed.render)(out);
+        }
+        0
+    }
+
+    impl Output {
+        pub fn open(rate: u32, render: RenderSound) -> Result<Output, MediaError> {
+            let fail = |what: &str, status: i32| MediaError::Failed(format!("{what} ({status})"));
+            let description = AudioComponentDescription {
+                component_type: code(b"auou"),
+                component_sub_type: code(b"def "),
+                component_manufacturer: code(b"appl"),
+                component_flags: 0,
+                component_flags_mask: 0,
+            };
+            let format = AudioStreamBasicDescription {
+                mSampleRate: f64::from(rate),
+                mFormatID: code(b"lpcm"),
+                mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+                mBytesPerPacket: 8,
+                mFramesPerPacket: 1,
+                mBytesPerFrame: 8,
+                mChannelsPerFrame: 2,
+                mBitsPerChannel: 32,
+                mReserved: 0,
+            };
+            // SAFETY: AudioToolbox calls on a unit this function made; on any failure the unit is
+            // disposed and the feed freed before returning, so nothing outlives them.
+            unsafe {
+                let component = AudioComponentFindNext(std::ptr::null_mut(), &description);
+                if component.is_null() {
+                    return Err(MediaError::Failed("no default output unit".into()));
+                }
+                let mut unit = std::ptr::null_mut();
+                let status = AudioComponentInstanceNew(component, &mut unit);
+                if status != 0 || unit.is_null() {
+                    return Err(fail("the output unit could not be made", status));
+                }
+                let feed = Box::into_raw(Box::new(Feed { render }));
+                let callback = AURenderCallbackStruct { input_proc: pull, input_proc_ref_con: feed as *mut c_void };
+                let undo = |what: &str, status: i32| {
+                    AudioComponentInstanceDispose(unit);
+                    drop(Box::from_raw(feed));
+                    fail(what, status)
+                };
+                let status = AudioUnitSetProperty(
+                    unit,
+                    K_AUDIO_UNIT_PROPERTY_STREAM_FORMAT,
+                    K_AUDIO_UNIT_SCOPE_INPUT,
+                    0,
+                    &format as *const _ as *const c_void,
+                    std::mem::size_of::<AudioStreamBasicDescription>() as u32,
+                );
+                if status != 0 {
+                    return Err(undo("the output format was refused", status));
+                }
+                let status = AudioUnitSetProperty(
+                    unit,
+                    K_AUDIO_UNIT_PROPERTY_SET_RENDER_CALLBACK,
+                    K_AUDIO_UNIT_SCOPE_INPUT,
+                    0,
+                    &callback as *const _ as *const c_void,
+                    std::mem::size_of::<AURenderCallbackStruct>() as u32,
+                );
+                if status != 0 {
+                    return Err(undo("the render callback was refused", status));
+                }
+                let status = AudioUnitInitialize(unit);
+                if status != 0 {
+                    return Err(undo("the output unit did not initialize", status));
+                }
+                let status = AudioOutputUnitStart(unit);
+                if status != 0 {
+                    AudioUnitUninitialize(unit);
+                    return Err(undo("the output unit did not start", status));
+                }
+                Ok(Output { unit, feed })
+            }
+        }
+    }
+
+    impl Drop for Output {
+        fn drop(&mut self) {
+            // SAFETY: stopping and disposing the unit returns once no callback runs; only then is
+            // the feed freed.
+            unsafe {
+                AudioOutputUnitStop(self.unit);
+                AudioUnitUninitialize(self.unit);
+                AudioComponentInstanceDispose(self.unit);
+                drop(Box::from_raw(self.feed));
+            }
+        }
+    }
+}
+
+pub use output::Output;

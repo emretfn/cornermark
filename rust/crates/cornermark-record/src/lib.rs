@@ -31,6 +31,7 @@ pub mod screen;
 pub mod source;
 pub mod synthetic;
 pub mod track;
+pub mod voice;
 pub mod writer;
 
 pub use audio::{AudioChunk, AudioSource, AudioUnavailable};

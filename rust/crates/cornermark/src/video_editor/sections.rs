@@ -20,7 +20,7 @@ use super::panel::WIDTH;
 use super::window::{MENU_LAYER, VideoEditorWindow};
 
 /// One section of the settings rail, in rail order (Swift `EditorSection`). Later tickets add
-/// their panels (Audio: V5) to [`Section::RAIL`].
+/// their panels to [`Section::RAIL`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Section {
     Cursor,
@@ -34,8 +34,8 @@ pub enum Section {
 
 impl Section {
     /// The sections the rail shows, in its order.
-    pub const RAIL: [Section; 6] =
-        [Section::Cursor, Section::Clicks, Section::Keystrokes, Section::Camera, Section::Background, Section::MotionBlur];
+    pub const RAIL: [Section; 7] =
+        [Section::Cursor, Section::Clicks, Section::Keystrokes, Section::Audio, Section::Camera, Section::Background, Section::MotionBlur];
 
     pub fn raw(self) -> &'static str {
         match self {
@@ -148,6 +148,7 @@ fn settings(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {
             Section::Clicks => clicks(s, cx, t, body),
             Section::Keystrokes => keystrokes(s, t, body),
             Section::Camera => camera(s, t, body),
+            Section::Audio => body.child(super::audio::section(s, t)),
             Section::MotionBlur => body.child(super::motion_blur::section(s, t, INNER, LABEL_COLUMN, READOUT_WIDTH)),
             _ => body,
         };

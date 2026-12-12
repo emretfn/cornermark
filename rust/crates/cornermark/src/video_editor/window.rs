@@ -22,6 +22,7 @@ use cornermark_l10n::{tr, tr_args};
 use cornermark_render::Image;
 use cornermark_video::export::{ExportError, ExportReport};
 use cornermark_video::preview::Preview;
+use cornermark_video::sound::{Mixed, Preparer, SoundPlayer};
 use cornermark_video::transport::{Transport, timecode};
 use rune::{App, AppHandle, AppSpec, Cx, El, ImageFilter, Key, KeyEvent, Pixels, Tx, col, el, row, text};
 
@@ -93,6 +94,20 @@ pub struct VideoEditorWindow {
     pub language_revision: u64,
     language: Option<cornermark_l10n::Subscription>,
     source_bytes: Option<i64>,
+    /// The preview's sound (Swift's player half of `PlayerFrames`), and its mix being made.
+    pub sound: Option<SoundPlayer>,
+    preparer: Option<Preparer>,
+    /// The newest mix asked for; an older one that finishes late is not played.
+    sound_request: u64,
+    /// The cleaned Microphone track for the current settings is being made (Swift
+    /// `PreviewMicrophone.isPreparing`); the previous sound plays meanwhile.
+    pub voice_preparing: bool,
+    /// The sound playing has the microphone as recorded, not cleaned.
+    pub plays_recorded_microphone: bool,
+    /// False once a render said Noise removal could not run (Swift `AudioPanel.noiseRemovalAvailable`).
+    pub noise_removal_available: bool,
+    /// The video file has sound of its own (a video opened from a file).
+    pub has_own_sound: bool,
     /// The settings column's section (Swift `VideoEditorState.section`).
     pub section: Section,
     /// How the last Export Frame ended: the output time and the picture's size (tests read it).
@@ -176,12 +191,62 @@ impl VideoEditorWindow {
             language_revision: cornermark_l10n::revision(),
             language: None,
             source_bytes,
+            sound: None,
+            preparer: None,
+            sound_request: 0,
+            voice_preparing: false,
+            plays_recorded_microphone: true,
+            noise_removal_available: true,
+            has_own_sound: false,
             section: Section::Cursor,
             last_frame_export: None,
             timeline: Default::default(),
             zooms: Default::default(),
             playback: Playback::default(),
             ratio_edits: Default::default(),
+        }
+    }
+
+    // MARK: Sound
+
+    /// Starts the preview's sound: the player on the sound output, and the first mix.
+    fn start_sound(&mut self) {
+        self.sound = Some(SoundPlayer::new(&self.services.sound_output));
+        self.apply_volume();
+        let handle = self.handle.clone();
+        let on_mixed: cornermark_video::sound::OnMixed = Arc::new(move |id, mixed| {
+            if let Some(h) = &handle {
+                h.update(move |s, _| s.sound_mixed(id, mixed));
+            }
+        });
+        let video = self.folder.join(&self.project.source.video);
+        self.preparer = Some(Preparer::new(self.folder.clone(), video, on_mixed));
+        self.ask_sound();
+    }
+
+    /// Asks for a new mix when the clips or the audio edits changed (Swift `PreviewMicrophone.update`).
+    fn ask_sound(&mut self) {
+        let Some(preparer) = &mut self.preparer else { return };
+        if let Some(id) = preparer.update(&self.project) {
+            self.sound_request = id;
+            self.voice_preparing = preparer.needs_cleaning(&self.project);
+        }
+    }
+
+    /// A mix is ready: the newest one takes over at the same place without stopping.
+    pub fn sound_mixed(&mut self, id: u64, mixed: Mixed) {
+        if id != self.sound_request {
+            return;
+        }
+        self.voice_preparing = false;
+        if mixed.report.noise_removal_unavailable {
+            self.noise_removal_available = false;
+        }
+        self.plays_recorded_microphone = !self.project.edits.audio.voice_cleanup.is_on;
+        self.has_own_sound = self.has_own_sound
+            || (mixed.stereo.is_some() && self.project.source.microphone.is_none() && self.project.source.system_audio.is_none());
+        if let Some(player) = &self.sound {
+            player.set_sound(mixed.stereo);
         }
     }
 
@@ -273,20 +338,36 @@ impl VideoEditorWindow {
             self.shown = Some((frame.time, frame.width, frame.height));
         }
         let now = self.now();
-        if self.transport.settle(now)
-            && let Some(p) = &self.preview
-        {
-            p.pause(self.transport.time(now));
+        if self.transport.settle(now) {
+            let at = self.transport.time(now);
+            if let Some(p) = &self.preview {
+                p.pause(at);
+            }
+            if let Some(sound) = &self.sound {
+                sound.pause(at);
+            }
         }
     }
 
     pub(super) fn follow(&self) {
-        let Some(p) = &self.preview else { return };
         let now = self.now();
         match self.transport.state() {
-            cornermark_video::transport::TransportState::Paused { at } => p.pause(at),
+            cornermark_video::transport::TransportState::Paused { at } => {
+                if let Some(sound) = &self.sound {
+                    sound.pause(at);
+                }
+                if let Some(p) = &self.preview {
+                    p.pause(at);
+                }
+            }
             cornermark_video::transport::TransportState::Playing { from, since } => {
-                p.play(from, Instant::now() - std::time::Duration::from_secs_f64((now - since).max(0.0)))
+                let elapsed = (now - since).max(0.0);
+                if let Some(sound) = &self.sound {
+                    sound.play(from + elapsed);
+                }
+                if let Some(p) = &self.preview {
+                    p.play(from, Instant::now() - std::time::Duration::from_secs_f64(elapsed));
+                }
             }
         }
     }
@@ -363,6 +444,7 @@ impl VideoEditorWindow {
             self.timeline.selection = keeping.filter(|&i| i < count);
         }
         self.follow();
+        self.ask_sound();
     }
 
     pub fn undo(&mut self) -> bool {
@@ -390,12 +472,21 @@ impl VideoEditorWindow {
     pub fn set_volume(&mut self, level: f32) {
         self.playback.volume = level.clamp(0.0, 1.0);
         self.playback.muted = self.playback.volume == 0.0;
+        self.apply_volume();
     }
 
     pub fn set_muted(&mut self, muted: bool) {
         self.playback.muted = muted;
         if !muted && self.playback.volume == 0.0 {
             self.playback.volume = 1.0;
+        }
+        self.apply_volume();
+    }
+
+    /// The preview's sound plays at the volume, silent while muted (V2's `Playback::level`).
+    fn apply_volume(&self) {
+        if let Some(sound) = &self.sound {
+            sound.set_volume(self.playback.level());
         }
     }
 
@@ -807,6 +898,8 @@ fn on_window_close(s: &mut VideoEditorWindow, _: &mut Tx) {
     }
     crate::links::log(&format!("video editor closed project={}", s.name()));
     s.preview = None;
+    s.sound = None;
+    s.preparer = None;
     if let Some(f) = s.on_close.take() {
         f();
     }
@@ -838,6 +931,7 @@ pub fn app(
         s.sync_ratio_fields();
         s.on_close = on_close;
         s.handle = Some(own);
+        s.start_sound();
         s.language = Some(cornermark_l10n::on_change(move |_| {
             let revision = cornermark_l10n::revision();
             follow.update(move |s, _| s.language_revision = revision);
@@ -1096,6 +1190,7 @@ fn transport(s: &VideoEditorWindow, t: Theme) -> El {
                         .label(spoken)
                         .key("video.time"),
                 )
+                .child(super::audio::cleanup_notice(s, t))
                 .child(el().grow(1.0))
                 .child(right),
         )

@@ -36,6 +36,9 @@ pub struct AudioServices {
     /// Shows the system's microphone prompt and hands back the answer. Only a person turning the
     /// microphone on, with the explanation on screen, leads here.
     pub request_microphone: RequestMicrophone,
+    /// How a finished MP4's Microphone track is cleaned before the mix (Swift `cleanVoice`), so a
+    /// test can make it fail.
+    pub clean_voice: Arc<cornermark_record::mix::CleanVoice>,
 }
 
 /// A debug build run by the verify skill (`CORNERMARK_ISOLATED_ROOT`).
@@ -52,6 +55,7 @@ impl AudioServices {
             microphone: Arc::new(|id| Some(Box::new(LiveMicrophone::new(id)) as Box<dyn AudioSource>)),
             system_audio: Arc::new(|source| source.system_audio()),
             request_microphone: Arc::new(cornermark_platform::audio::request_microphone_access),
+            clean_voice: Arc::new(cornermark_record::mix::clean_recording_voice),
         }
     }
 
@@ -71,6 +75,7 @@ impl AudioServices {
                 eprintln!("cornermark: microphone access request refused: a scripted instance never asks");
                 done(false)
             }),
+            clean_voice: Arc::new(cornermark_record::mix::clean_recording_voice),
         }
     }
 

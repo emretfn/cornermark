@@ -19,6 +19,7 @@ pub mod frames;
 pub mod gpu;
 pub mod import;
 pub mod preview;
+pub mod sound;
 pub mod thumbnails;
 pub mod transport;
 
