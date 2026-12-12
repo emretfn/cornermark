@@ -236,44 +236,26 @@ pub fn local_now() -> [i32; 6] {
     [t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond].map(i32::from)
 }
 
+/// Windows has no capture sound (Snipping Tool and Win+Print Screen play none).
 pub fn play_capture_sound() {}
 
+/// `GetCursorPos`, laid into global points with the displays.
 pub fn pointer_location() -> Option<(f64, f64)> {
-    None
+    screen::layout().point(screen::cursor()?)
 }
 
-/// Screen capture on this system arrives with its own ticket (Windows: W2).
-pub mod screen {
-    use crate::screen::{Display, Image, ScreenError, Window};
-
-    pub fn displays() -> Result<Vec<Display>, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn capture_display(_id: u32, _width: u32, _height: u32) -> Result<Image, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn windows() -> Result<Vec<Window>, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn shared_display_count() -> Result<usize, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-
-    pub fn capture_window(_id: u32, _include_shadow: bool) -> Result<Image, ScreenError> {
-        Err(ScreenError::Unsupported)
-    }
-}
+/// Displays, windows and their pictures (DXGI duplication and Windows.Graphics.Capture).
+pub mod screen;
 
 pub fn swap_paths(_: &std::path::Path, _: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Windows needs no activation: the overlay takes the keys through Rune's `request_keys`, and
-/// Windows gives the foreground back to the window under it when the overlay hides.
+/// Windows gives the foreground back to the window under it when the overlay hides. What it does
+/// need is the overlays on the virtual desktop in front ([`follow_current_desktop`]).
 pub fn activate_app() -> Option<i32> {
+    follow_current_desktop();
     None
 }
 
@@ -331,8 +313,63 @@ pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyW
     Some(KeyWatch(hook))
 }
 
+/// The monitor under `GetCursorPos`: its frame and work area (without the taskbar).
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
-    None
+    screen::layout().screen(screen::cursor()?)
+}
+
+/// Moves this process's overlays (top-level tool windows) that live on another virtual desktop
+/// to the one in front, through the shell's public `IVirtualDesktopManager`. Windows keeps a
+/// window on the desktop it was first shown on, so a prewarmed overlay would otherwise open
+/// out of sight after the user switched desktops. Windows has no public way to pin a window to
+/// every desktop (the shell's own pinning API is private), so this runs each time one shows.
+pub fn follow_current_desktop() {
+    use ::windows::Win32::Foundation::{HWND, LPARAM};
+    use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
+    use ::windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
+    use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GWL_EXSTYLE, GetWindowLongW, IsWindowVisible, WS_EX_TOOLWINDOW};
+    use ::windows::core::{BOOL, GUID};
+
+    unsafe extern "system" fn each(hwnd: HWND, data: LPARAM) -> BOOL {
+        // SAFETY: `data` is the `Vec` below, alive for the whole enumeration.
+        unsafe { &mut *(data.0 as *mut Vec<HWND>) }.push(hwnd);
+        true.into()
+    }
+    // SAFETY: balanced below when it succeeded; on a thread already in another apartment COM
+    // is usable as it is.
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // SAFETY: COM objects used on this thread and released on drop; window handles are only read
+    // or moved (MoveWindowToDesktop accepts only this process's windows).
+    unsafe {
+        if let Ok(manager) = CoCreateInstance::<_, IVirtualDesktopManager>(&VirtualDesktopManager, None, CLSCTX_ALL) {
+            let mut all: Vec<HWND> = Vec::new();
+            let _ = EnumWindows(Some(each), LPARAM(&mut all as *mut _ as isize));
+            let me = ::windows::Win32::System::Threading::GetCurrentProcessId();
+            // The desktop in front: that of the frontmost visible window on it (EnumWindows walks
+            // the z-order from the top). Windows shown on every desktop answer GUID_NULL.
+            let current = all.iter().find_map(|&h| {
+                (IsWindowVisible(h).as_bool() && manager.IsWindowOnCurrentVirtualDesktop(h).is_ok_and(|on| on.as_bool()))
+                    .then(|| manager.GetWindowDesktopId(h).ok())
+                    .flatten()
+                    .filter(|id| *id != GUID::zeroed())
+            });
+            if let Some(current) = current {
+                for &h in all.iter().filter(|&&h| screen::process_of(h) == me) {
+                    let tool = GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0;
+                    if tool && manager.IsWindowOnCurrentVirtualDesktop(h).is_ok_and(|on| !on.as_bool()) {
+                        let _ = manager.MoveWindowToDesktop(h, &current);
+                    }
+                }
+            }
+        }
+        if init.is_ok() {
+            CoUninitialize();
+        }
+    }
+}
+
+pub fn pointer_pixels() -> Option<(f64, f64)> {
+    screen::cursor().map(|(x, y)| (f64::from(x), f64::from(y)))
 }
 
 /// No live stream on this system yet.

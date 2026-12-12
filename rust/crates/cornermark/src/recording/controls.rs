@@ -207,8 +207,11 @@ fn display_of(area: &Rect) -> Option<(u32, Rect)> {
 /// Where overlays for `area` go: its display (or the primary one), and that display's frame.
 fn placement_for(area: &Rect) -> (DisplayTarget, Rect) {
     match display_of(area) {
-        Some((id, frame)) if cfg!(target_os = "macos") => (DisplayTarget::Native(rune::NativeDisplayId::MacOS(id)), frame),
-        // A display the system does not have (the synthetic one), or Windows before W2 maps HMONITORs.
+        // CGDirectDisplayID on macOS, HMONITOR on Windows.
+        Some((id, frame)) if cfg!(any(target_os = "macos", windows)) => {
+            (DisplayTarget::Native(cornermark_platform::screen::native_display(id)), frame)
+        }
+        // A display the system does not have (the synthetic one).
         Some((_, frame)) => (DisplayTarget::Primary, frame),
         None => (DisplayTarget::Primary, cornermark_record::synthetic::DISPLAY_FRAME),
     }
@@ -307,6 +310,7 @@ impl Controls {
             let [lx, ly, ..] = local(&Rect::new(x, y, bw, bh), &frame);
             bar.set_display(display.clone());
             bar.set_placement(Some(OverlayPlacement::Rect { x: lx, y: ly, width: BAR_WIDTH, height: BAR_HEIGHT }));
+            cornermark_platform::follow_current_desktop();
             bar.show();
             if status.dims {
                 let dim = self.dim();
