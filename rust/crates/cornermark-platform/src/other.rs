@@ -44,6 +44,15 @@ pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+pub fn open_image_file() -> Option<std::path::PathBuf> {
+    None
+}
+
+pub fn pick_color(rgba: [f64; 4]) -> Option<[f64; 4]> {
+    let _ = rgba;
+    None
+}
+
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
     let _ = (locale, utc);
     super::iso_date(seconds)

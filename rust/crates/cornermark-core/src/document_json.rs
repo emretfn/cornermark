@@ -93,7 +93,8 @@ fn fill(f: &BackgroundFill) -> Value {
     }
 }
 
-fn background(b: &BackgroundStyle) -> Value {
+/// A background style as Swift's Codable writes it (an editor background preset's `style`).
+pub fn background_to_json(b: &BackgroundStyle) -> Value {
     Value::Object(fields([
         ("fill", fill(&b.fill)),
         ("padding", num(b.padding)),
@@ -121,7 +122,7 @@ pub fn document_to_json(d: &Document) -> Value {
         ("crop", d.crop.map(rect).unwrap_or(Value::Null)),
         ("geometry", json!({ "quarterTurns": d.geometry.quarter_turns, "flipH": d.geometry.flip_h, "flipV": d.geometry.flip_v })),
         ("annotations", d.annotations.iter().map(annotation_to_json).collect()),
-        ("background", d.background.as_ref().map(background).unwrap_or(Value::Null)),
+        ("background", d.background.as_ref().map(background_to_json).unwrap_or(Value::Null)),
         ("outputScale", num(d.output_scale)),
     ]))
 }
@@ -277,7 +278,8 @@ fn d_fill(v: &Value) -> Result<BackgroundFill, DecodeError> {
     })
 }
 
-fn d_background(v: &Value) -> Result<BackgroundStyle, DecodeError> {
+/// Reads [`background_to_json`]'s format.
+pub fn background_from_json(v: &Value) -> Result<BackgroundStyle, DecodeError> {
     let at = "background";
     let m = obj(v, at)?;
     Ok(BackgroundStyle {
@@ -326,7 +328,7 @@ pub fn document_from_json(v: &Value) -> Result<Document, DecodeError> {
             .iter()
             .map(annotation_from_json)
             .collect::<Result<_, _>>()?,
-        background: opt(m, "background").map(d_background).transpose()?,
+        background: opt(m, "background").map(background_from_json).transpose()?,
         output_scale: d_f64(req(m, "outputScale", at)?, at)?,
     })
 }
