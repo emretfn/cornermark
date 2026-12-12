@@ -247,6 +247,10 @@ impl Features for ShellFeatures {
         Outcome::Done
     }
 
+    fn open_history(&mut self) -> Outcome {
+        if crate::history::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::History) }
+    }
+
     fn whats_new(&mut self) -> Outcome {
         if crate::whats_new::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::WhatsNew) }
     }

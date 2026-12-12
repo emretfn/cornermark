@@ -17,6 +17,7 @@ public enum Golden {
         case updates
         case quickAccess = "quick-access"
         case pins
+        case history
     }
 
     /// Files by path relative to the fixture root, such as `url-actions/parses.json`.
@@ -36,6 +37,7 @@ public enum Golden {
         case .updates: files = UpdateFixtures.files()
         case .quickAccess: files = QuickAccessFixtures.files()
         case .pins: files = PinFixtures.files()
+        case .history: files = HistoryFixtures.files()
         }
         return Dictionary(uniqueKeysWithValues: files.map { (category.rawValue + "/" + $0.key, $0.value) })
     }
