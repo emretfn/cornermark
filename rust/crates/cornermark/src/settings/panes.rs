@@ -799,16 +799,10 @@ fn recording(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
 
 // MARK: Audio
 
-/// The neutral input level bar (Swift `LevelMeterView`): empty until a microphone is listened
-/// to, which this pane does not do yet (the recording sources arrive in R3).
-fn level_meter(t: Theme) -> El {
-    el().key("audio.meter")
-        .w(160.0)
-        .h(size::CONTROL_SMALL)
-        .center_y()
-        .role("level-indicator")
-        .label(tr("Input level"))
-        .child(el().w_full().h(4.0).radius(2.0).fill(t.c(Role::BorderStrong)))
+/// The neutral input level bar (Swift `LevelMeterView`): it moves while the pane listens to the
+/// chosen microphone ([`W::follow_microphone`]).
+fn level_meter(s: &W, t: Theme) -> El {
+    el().w(160.0).child(crate::recording::controls::level_meter(t, &s.meter, "audio.meter", tr("Input level")))
 }
 
 fn audio(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
@@ -879,6 +873,8 @@ fn audio(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
         tr("Turn on the microphone to see its level.")
     } else if access != Access::Allowed {
         tr("Shows once Cornermark may use the microphone.")
+    } else if s.meter_failed.is_some() {
+        tr("Unable to open this microphone. Choose another one above, or check that it is connected.")
     } else {
         tr("Speak to check the level.")
     };
@@ -900,7 +896,7 @@ fn audio(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
             vec![
                 row_of(tr("Record microphone"), Some(Caption::new(tr("Record MP4 and Record Project also record your voice."))), microphone),
                 row_of(tr("Microphone"), device_note, device),
-                row_of(tr("Input level"), Some(Caption::new(meter_note)), level_meter(t)),
+                row_of(tr("Input level"), Some(Caption::new(meter_note)), level_meter(s, t)),
                 row_of(
                     tr("Record in mono"),
                     Some(Caption::new(tr("Mixes the input channels into one, so a voice on one input plays from both sides."))),
