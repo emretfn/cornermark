@@ -304,12 +304,13 @@ pub fn no_output() -> OpenOutput {
     Arc::new(|_| None)
 }
 
-#[derive(Default)]
 struct PlayState {
     sound: Option<Arc<Vec<f32>>>,
     playing: bool,
     /// The next frame to play.
     frame: usize,
+    /// The preview's volume, 0 when muted (V2's `Playback::level()`).
+    volume: f32,
 }
 
 /// Plays a project's mix from the playhead (Swift's `AVPlayer` in `PlayerFrames`). The window
@@ -321,7 +322,7 @@ pub struct SoundPlayer {
 
 impl SoundPlayer {
     pub fn new(open: &OpenOutput) -> SoundPlayer {
-        let state = Arc::new(Mutex::new(PlayState::default()));
+        let state = Arc::new(Mutex::new(PlayState { sound: None, playing: false, frame: 0, volume: 1.0 }));
         let pulled = state.clone();
         let output = open(Box::new(move |out: &mut [f32]| render(&pulled, out)));
         SoundPlayer { state, _output: output }
@@ -344,6 +345,12 @@ impl SoundPlayer {
         let mut s = lock(&self.state);
         s.frame = (t.max(0.0) * RATE).round() as usize;
         s.playing = false;
+    }
+
+    /// Plays at `level` (0 silent, 1 as mixed): the preview's volume, 0 while muted. Export
+    /// never hears it.
+    pub fn set_volume(&self, level: f32) {
+        lock(&self.state).volume = level.clamp(0.0, 1.0);
     }
 
     pub fn is_playing(&self) -> bool {
@@ -371,7 +378,10 @@ fn render(state: &Mutex<PlayState>, out: &mut [f32]) {
     if let Some(sound) = &s.sound {
         let from = (2 * s.frame).min(sound.len());
         let to = (from + 2 * frames).min(sound.len());
-        out[..to - from].copy_from_slice(&sound[from..to]);
+        let volume = s.volume;
+        for (o, v) in out[..to - from].iter_mut().zip(&sound[from..to]) {
+            *o = v * volume;
+        }
     }
     s.frame += frames;
 }

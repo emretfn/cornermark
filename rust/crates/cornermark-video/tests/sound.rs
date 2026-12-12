@@ -150,6 +150,14 @@ fn the_player_plays_from_the_playhead_and_is_silent_when_paused() {
     assert_eq!(tail[0], 95_999.5);
     assert!(tail[2..].iter().all(|v| *v == 0.0));
 
+    // The preview's volume scales what plays; muted is level 0.
+    player.play(1.0);
+    player.set_volume(0.5);
+    assert_eq!(pull(&slot, 1), vec![24_000.25, 0.0]);
+    player.set_volume(0.0);
+    assert!(pull(&slot, 2).iter().all(|v| *v == 0.0));
+    player.set_volume(1.0);
+
     player.pause(0.5);
     assert!(!player.is_playing());
     assert!(pull(&slot, 4).iter().all(|v| *v == 0.0));
