@@ -15,6 +15,7 @@ pub mod countdown;
 pub mod desktop;
 pub mod output;
 pub mod overlay;
+pub mod record_panel;
 pub mod scrolling;
 pub mod self_test;
 pub mod session;
@@ -168,6 +169,8 @@ struct Inner {
     timing: Mutex<Timing>,
     /// Starts a recording the recording overlay chose (R1).
     on_record: Mutex<Option<RecordHook>>,
+    /// What the recording panel's toggles, options and help reach (R2).
+    panel: record_panel::SharedHooks,
 }
 
 /// Hears what the recording overlay chose to record and how (R1).
@@ -208,6 +211,7 @@ fn display_target(id: u32) -> DisplayTarget {
 
 impl Capturer {
     pub fn new(app: AppHandle<Shell>, settings: SharedStore, services: Services) -> Capturer {
+        let panel = Arc::new(Mutex::new(record_panel::Hooks { settings: Some(settings.clone()), ..record_panel::Hooks::default() }));
         let inner = Arc::new(Inner {
             huds: Huds::new(app.clone()),
             app,
@@ -223,6 +227,7 @@ impl Capturer {
             completion: Mutex::default(),
             me: OnceLock::new(),
             on_record: Mutex::default(),
+            panel,
             countdown: Mutex::default(),
             ticking: Mutex::default(),
             previous_app: Mutex::default(),
@@ -333,6 +338,31 @@ impl Capturer {
         *self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()) = Some(hook);
     }
 
+    /// What the recording panel's source toggles show and do (the recording controller's
+    /// [`crate::recording::sources`]).
+    pub fn set_recording_sources(
+        &self,
+        sources: Arc<dyn Fn() -> record_panel::RecordingSources + Send + Sync>,
+        toggle: Arc<dyn Fn(record_panel::RecordingSource) + Send + Sync>,
+    ) {
+        let mut hooks = self.0.panel.lock().unwrap_or_else(|e| e.into_inner());
+        hooks.sources = sources;
+        hooks.toggle = toggle;
+    }
+
+    /// What the recording panel's help button opens (Swift `RecordingHelpWindow`, R7).
+    pub fn set_recording_help(&self, help: Arc<dyn Fn() + Send + Sync>) {
+        self.0.panel.lock().unwrap_or_else(|e| e.into_inner()).help = help;
+    }
+
+    /// Draws the open overlay again, after something it shows changed outside it (a permission
+    /// answer reaching the recording panel; Swift `refreshOverlay`). Any thread.
+    pub fn refresh_overlay(&self) {
+        for pane in self.0.panes.lock().unwrap_or_else(|e| e.into_inner()).values() {
+            pane.update(|p, _| p.revision += 1);
+        }
+    }
+
     /// Closes an open overlay as Escape would.
     pub fn cancel(&self) {
         self.0.end_session();
@@ -357,6 +387,35 @@ impl Capturer {
     /// and later the history entry (C8) and the editor (E1).
     pub fn on_delivered(&self, f: impl Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync + 'static) {
         self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::new(f));
+    }
+
+    /// Hands a saved recording to the delivery listeners, as a capture is after [`output::deliver`]
+    /// (Swift `recordingFinished`): its first frame is the picture, and the card shows when the
+    /// Recording settings ask for it. Returns the HUD to show when no card is wanted. Any thread.
+    pub fn deliver_recording(&self, saved: &crate::recording::Saved) -> Option<Hud> {
+        let show_card = lock(&self.0.settings).value().recording.show_quick_access;
+        let format = match saved.style {
+            RecordingStyle::Video => crate::quick_access::model::RecordingFormat::Video,
+            RecordingStyle::Editing => crate::quick_access::model::RecordingFormat::Project,
+            RecordingStyle::Gif => crate::quick_access::model::RecordingFormat::Gif,
+        };
+        let shot = session::CaptureOutput { image: saved.poster(), kind: saved.kind, point_scale: saved.point_scale() };
+        let done = output::Delivery {
+            show_card,
+            hud: (!show_card).then(|| Hud::done(&cornermark_l10n::tr_args("Saved {name}", &[("name", saved.name().into())]))),
+            recording: Some(output::DeliveredRecording {
+                path: saved.path.clone(),
+                format,
+                duration: std::time::Duration::from_secs_f64(saved.duration.max(0.0)),
+            }),
+            ..output::Delivery::default()
+        };
+        eprintln!("cornermark: recording listed file={} card={show_card}", saved.name());
+        let listeners = self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        for listener in listeners {
+            listener(&shot, &done);
+        }
+        done.hud
     }
 
     /// The app's HUD, shared with whatever else confirms things.
@@ -536,7 +595,7 @@ impl Inner {
                 inner.heard(notice);
             }
         });
-        let (session, geometry_for_pane) = (self.session.clone(), geometry.clone());
+        let (session, geometry_for_pane, hooks) = (self.session.clone(), geometry.clone(), self.panel.clone());
         let size = (geometry.frame.width() as f32, geometry.frame.height() as f32);
         let target = display_target(geometry.id);
         let name = pane_name(geometry.id);
@@ -559,7 +618,9 @@ impl Inner {
                 .modifier_keys()
                 .on_key(overlay::on_key)
                 .srgb_blend(true);
-            (spec, Pane::new(geometry_for_pane, session, Some(listener)))
+            let mut pane = Pane::new(geometry_for_pane, session, Some(listener));
+            pane.panel = hooks;
+            (spec, pane)
         });
         panes.insert(geometry.id, handle.clone());
         handle

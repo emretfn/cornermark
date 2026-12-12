@@ -10,15 +10,21 @@
 //! The control bar, the countdown and the dimming ([`controls`]) are excluded from capture, and a
 //! display stream leaves out every window of this process, so none of them is in the video.
 //!
-//! Only `style=video` records here. A project (R7) and a GIF (R6) report "not available yet".
+//! The bar pauses, resumes, restarts (the take is thrown away and filmed again) and deletes (R2).
+//! A saved recording reaches Quick Access through the capturer's delivery path ([`on_saved`](Recordings::on_saved)).
+//!
+//! Only `style=video` records here. A project (R7) and a GIF (R6) report "not available yet"
+//! ([`style_ticket`]).
 
 pub mod controls;
 pub mod self_test;
+pub mod sources;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
+use cornermark_core::document::CaptureKind;
 use cornermark_core::geometry::Rect;
 use cornermark_l10n::{tr, tr_args};
 use cornermark_record::synthetic::{DISPLAY_FRAME, Pacing, SyntheticFrameSource};
@@ -31,10 +37,10 @@ use cornermark_record::{
 use crate::dispatch::{Feature, Outcome};
 use crate::hud::Hud;
 use crate::settings::{RecordingPreferences, SharedStore, lock};
-use crate::url_action::{RecordingStyle, RecordingTarget};
+use crate::url_action::{RecordingControl, RecordingStyle, RecordingTarget};
 
-/// Where a recording is in its life (Swift `RecordingController.Phase`, without pause and voice
-/// cleaning, which R2 and R3 add).
+/// Where a recording is in its life (Swift `RecordingController.Phase`, without voice cleaning,
+/// which R3 adds).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Idle,
@@ -42,13 +48,29 @@ pub enum Phase {
     Starting,
     CountingDown(i64),
     Recording,
+    /// The file is open and held: frames reach it again on resume, with the pause left out.
+    Paused,
     Stopping,
 }
 
 impl Phase {
-    /// A file is open and growing.
+    /// A file is open and growing or held.
     pub fn is_running(self) -> bool {
-        self == Phase::Recording
+        matches!(self, Phase::Recording | Phase::Paused)
+    }
+
+    /// The phase as the menu panel reads it. Preparing reads as a countdown with nothing left:
+    /// the record tile stops it either way (Swift `.starting`).
+    pub fn panel(self) -> crate::menu::model::RecordingPhase {
+        use crate::menu::model::RecordingPhase as P;
+        match self {
+            Phase::Idle => P::Idle,
+            Phase::Starting => P::CountingDown(0),
+            Phase::CountingDown(n) => P::CountingDown(n.clamp(0, i64::from(u32::MAX)) as u32),
+            Phase::Recording => P::Recording,
+            Phase::Paused => P::Paused,
+            Phase::Stopping => P::Stopping,
+        }
     }
 }
 
@@ -74,6 +96,7 @@ impl Status {
         let time = self.time_text();
         match self.phase {
             Phase::CountingDown(n) => tr_args("Recording starts in {count}", &[("count", n.into())]),
+            Phase::Paused => tr_args("Recording paused at {time}", &[("time", time.into())]),
             Phase::Recording => tr_args("Recording, {time}", &[("time", time.into())]),
             Phase::Starting => tr("Preparing to record"),
             Phase::Stopping => tr("Saving recording"),
@@ -205,13 +228,99 @@ impl Services {
 /// Hears every change of [`Status`] (phase, area). Called on the thread that made the change.
 pub type Listener = Arc<dyn Fn(Status) + Send + Sync>;
 
+/// A recording that reached its file (Swift `FinishedRecording`), with what Quick Access and
+/// History need to show it.
+#[derive(Clone, Debug)]
+pub struct Saved {
+    pub path: PathBuf,
+    pub style: RecordingStyle,
+    /// The video's length in seconds.
+    pub duration: f64,
+    pub pixel_size: (u32, u32),
+    /// What was filmed, in the terms history uses.
+    pub kind: CaptureKind,
+    /// What the pictures show, in global points.
+    pub area: Rect,
+}
+
+impl Saved {
+    /// Pixels per point of the pictures.
+    pub fn point_scale(&self) -> f64 {
+        if self.area.width() > 0.0 { f64::from(self.pixel_size.0) / self.area.width() } else { 1.0 }
+    }
+
+    /// The file's name, as the HUD and the logs say it.
+    pub fn name(&self) -> String {
+        self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+
+    /// The first frame, as Quick Access and History show a recording (Swift `VideoPoster`): read
+    /// from the file, or a dark placeholder when it cannot be read, so the recording still shows.
+    pub fn poster(&self) -> cornermark_capture::Bitmap {
+        match cornermark_platform::media::first_frame(&self.path) {
+            Ok(f) => {
+                let mut rgba = Vec::with_capacity(f.width as usize * f.height as usize * 4);
+                for y in 0..f.height {
+                    for x in 0..f.width {
+                        let [b, g, r, a] = f.pixel(x, y);
+                        rgba.extend_from_slice(&[r, g, b, a]);
+                    }
+                }
+                cornermark_capture::Bitmap::new(f.width, f.height, rgba)
+            }
+            Err(e) => {
+                eprintln!("cornermark: recording poster unavailable file={}: {e}", self.name());
+                let (w, h) = self.pixel_size;
+                let long = f64::from(w.max(h).max(1));
+                let side = |v: u32| ((f64::from(v) / long * 320.0) as u32).max(2);
+                cornermark_capture::Bitmap::filled(side(w), side(h), [31, 31, 31, 255])
+            }
+        }
+    }
+}
+
+/// Hears each recording that reached its file. Off the UI thread.
+pub type SavedListener = Arc<dyn Fn(&Saved) + Send + Sync>;
+
+/// What one start asked for. A restart begins it again with the same values and the same file
+/// (Swift `Request` and `destination`).
+#[derive(Clone)]
+struct Request {
+    target: RecordingTarget,
+    style: RecordingStyle,
+    preferences: RecordingPreferences,
+    path: PathBuf,
+}
+
+/// The styles this build cannot finish yet. Each is a seam its ticket fills: R7 the Project
+/// (`style=editing`, a `.cornermarkvideo` folder with the pointer and the tracks apart), R6 the GIF
+/// (`style=gif`, made from the filmed video once it ends). Until then they record nothing and say so.
+pub fn style_ticket(style: RecordingStyle) -> Option<&'static str> {
+    match style {
+        RecordingStyle::Video => None,
+        RecordingStyle::Editing => Some("R7"),
+        RecordingStyle::Gif => Some("R6"),
+    }
+}
+
+fn capture_kind(target: RecordingTarget) -> CaptureKind {
+    match target {
+        RecordingTarget::Window(_) => CaptureKind::Window,
+        RecordingTarget::Display { area: None, .. } => CaptureKind::Fullscreen,
+        RecordingTarget::Display { .. } => CaptureKind::Area,
+    }
+}
+
 #[derive(Default)]
 struct State {
     phase: Option<Phase>,
     area: Option<Rect>,
     dims: bool,
+    request: Option<Request>,
     writer: Option<Arc<RecordingWriter>>,
     recorder: Option<Arc<Mutex<Recorder>>>,
+    /// Counts takes, so a source that ends after a restart never ends the next take.
+    take: u64,
     /// A stop before the first frame with no countdown still records (Swift `stopRequested`).
     stop_requested: bool,
     /// A stop during the countdown ends it with no file (Swift `cancelRequested`).
@@ -219,7 +328,7 @@ struct State {
     last_saved: Option<PathBuf>,
 }
 
-/// Starts and stops the one recording the app may have at a time. Cheap to clone.
+/// Starts, pauses and stops the one recording the app may have at a time. Cheap to clone.
 #[derive(Clone)]
 pub struct Recordings(Arc<Inner>);
 
@@ -234,12 +343,24 @@ struct Inner {
     settings: SharedStore,
     state: Mutex<State>,
     listeners: Mutex<Vec<Listener>>,
+    saved: Mutex<Vec<SavedListener>>,
+    bar: OnceLock<controls::BarMemory>,
+    sources: OnceLock<sources::SourceToggles>,
     me: OnceLock<Weak<Inner>>,
 }
 
 impl Recordings {
     pub fn new(settings: SharedStore, services: Services) -> Recordings {
-        let inner = Arc::new(Inner { services, settings, state: Mutex::default(), listeners: Mutex::default(), me: OnceLock::new() });
+        let inner = Arc::new(Inner {
+            services,
+            settings,
+            state: Mutex::default(),
+            listeners: Mutex::default(),
+            saved: Mutex::default(),
+            bar: OnceLock::new(),
+            sources: OnceLock::new(),
+            me: OnceLock::new(),
+        });
         inner.me.set(Arc::downgrade(&inner)).ok();
         Recordings(inner)
     }
@@ -247,6 +368,12 @@ impl Recordings {
     /// Calls `listener` on every change from now on.
     pub fn listen(&self, listener: Listener) {
         self.0.listeners.lock().unwrap_or_else(|e| e.into_inner()).push(listener);
+    }
+
+    /// Calls `listener` with every recording saved from now on (Swift `onSaved`): Quick Access,
+    /// and History once it lists recordings. Without one, a HUD names the file.
+    pub fn on_saved(&self, listener: SavedListener) {
+        self.0.saved.lock().unwrap_or_else(|e| e.into_inner()).push(listener);
     }
 
     pub fn status(&self) -> Status {
@@ -264,6 +391,18 @@ impl Recordings {
         self.status().phase != Phase::Idle
     }
 
+    /// Where the user last dragged the control bar (global points, y up), kept for the next
+    /// recording while the app runs.
+    pub fn remembered_bar_origin(&self) -> Option<(f64, f64)> {
+        self.0.bar.get().and_then(controls::BarMemory::origin)
+    }
+
+    /// The recording panel's source toggles, whose seams R3–R5 fill
+    /// ([`sources::SourceToggles::set_access`]).
+    pub fn sources(&self) -> Option<sources::SourceToggles> {
+        self.0.sources.get().cloned()
+    }
+
     /// The file the last recording saved.
     pub fn last_saved(&self) -> Option<PathBuf> {
         self.0.lock().last_saved.clone()
@@ -272,8 +411,8 @@ impl Recordings {
     /// Starts recording `target` (Swift `AppCoordinator.startRecording` + `RecordingController.start`).
     pub fn start(&self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
         let inner = &self.0;
-        if style != RecordingStyle::Video {
-            eprintln!("cornermark: recording refused: style {style:?} arrives with a later ticket");
+        if let Some(ticket) = style_ticket(style) {
+            eprintln!("cornermark: recording refused: style {style:?} arrives with {ticket}");
             return Outcome::NotAvailableYet(Feature::Recording);
         }
         if inner.lock().phase.is_some() {
@@ -286,8 +425,7 @@ impl Recordings {
         }
         let preferences = lock(&inner.settings).value().recording.clone();
         let settings_folder = lock(&inner.settings).value().resolved_save_folder(&(inner.services.default_folder)());
-        let options = options(&preferences, style);
-        let source = match (inner.services.frame_source)(target, &options) {
+        let source = match (inner.services.frame_source)(target, &options(&preferences, style)) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("cornermark: recording refused: {e}");
@@ -301,31 +439,84 @@ impl Recordings {
             return Outcome::Done;
         }
         let path = unique_file(&settings_folder, (inner.services.now)(), "mp4");
-        let recorder = Recorder::new(source, inner.services.encoders.clone(), &path, options.bits_per_pixel);
-        {
-            let mut s = inner.lock();
-            *s = State {
-                phase: Some(Phase::Starting),
-                dims: preferences.dim_outside && matches!(target, RecordingTarget::Display { area: Some(_), .. }),
-                recorder: Some(Arc::new(Mutex::new(recorder))),
-                last_saved: s.last_saved.take(),
-                ..State::default()
-            };
-        }
-        inner.changed();
-        let me = inner.me();
-        let countdown = preferences.countdown;
-        std::thread::spawn(move || me.launch(countdown, options.fps));
+        inner.launch_take(Request { target, style, preferences, path }, source);
         Outcome::Done
     }
 
-    /// Ends the recording (Swift `stop`): a running one is saved, a countdown is cancelled, and a
-    /// stop while the source is being prepared still records once it is ready.
+    /// Holds the file: frames stop reaching it until [`Recordings::resume`], and the time between
+    /// is left out of the video (Swift `pause`).
+    pub fn pause(&self) -> Outcome {
+        let inner = &self.0;
+        let writer = {
+            let mut s = inner.lock();
+            match (&s.phase, s.writer.clone()) {
+                (Some(Phase::Recording), Some(w)) => {
+                    w.pause();
+                    s.phase = Some(Phase::Paused);
+                    w
+                }
+                _ => {
+                    eprintln!("cornermark: recording refused: nothing to pause");
+                    return Outcome::Done;
+                }
+            }
+        };
+        eprintln!("cornermark: recording paused seconds={:.3}", writer.seconds());
+        inner.changed();
+        Outcome::Done
+    }
+
+    /// Frames reach the file again, following the last one before the pause (Swift `resume`).
+    pub fn resume(&self) -> Outcome {
+        let inner = &self.0;
+        let writer = {
+            let mut s = inner.lock();
+            match (&s.phase, s.writer.clone()) {
+                (Some(Phase::Paused), Some(w)) => {
+                    w.resume();
+                    s.phase = Some(Phase::Recording);
+                    w
+                }
+                _ => {
+                    eprintln!("cornermark: recording refused: nothing to resume");
+                    return Outcome::Done;
+                }
+            }
+        };
+        eprintln!("cornermark: recording resumed seconds={:.3}", writer.seconds());
+        inner.changed();
+        Outcome::Done
+    }
+
+    /// Throws away what was filmed and begins again with the same target, settings and file,
+    /// countdown included (Swift `restart`).
+    pub fn restart(&self) -> Outcome {
+        self.0.throw_away(true)
+    }
+
+    /// Throws away what was filmed and ends the recording: no file is left and nothing is listed
+    /// (Swift `discard`).
+    pub fn discard(&self) -> Outcome {
+        self.0.throw_away(false)
+    }
+
+    /// What the bar's buttons, the menu's rows and `record/pause|resume|restart|discard` do.
+    pub fn control(&self, control: RecordingControl) -> Outcome {
+        match control {
+            RecordingControl::Pause => self.pause(),
+            RecordingControl::Resume => self.resume(),
+            RecordingControl::Restart => self.restart(),
+            RecordingControl::Discard => self.discard(),
+        }
+    }
+
+    /// Ends the recording (Swift `stop`): a running or paused one is saved, a countdown is
+    /// cancelled, and a stop while the source is being prepared still records once it is ready.
     pub fn stop(&self) -> Outcome {
         let inner = &self.0;
         let phase = inner.lock().phase;
         match phase {
-            Some(Phase::Recording) => {
+            Some(Phase::Recording | Phase::Paused) => {
                 let me = inner.me();
                 std::thread::spawn(move || me.finish());
             }
@@ -367,8 +558,71 @@ impl Inner {
         self.lock().recorder.clone()
     }
 
+    /// Opens a take of `request` on `source` and films it on its own thread.
+    fn launch_take(&self, request: Request, source: Box<dyn FrameSource>) {
+        let options = options(&request.preferences, request.style);
+        let recorder = Recorder::new(source, self.services.encoders.clone(), &request.path, options.bits_per_pixel);
+        let countdown = request.preferences.countdown;
+        let take = {
+            let mut s = self.lock();
+            let take = s.take + 1;
+            *s = State {
+                phase: Some(Phase::Starting),
+                dims: request.preferences.dim_outside && matches!(request.target, RecordingTarget::Display { area: Some(_), .. }),
+                recorder: Some(Arc::new(Mutex::new(recorder))),
+                request: Some(request),
+                take,
+                last_saved: s.last_saved.take(),
+                ..State::default()
+            };
+            take
+        };
+        self.changed();
+        let me = self.me();
+        std::thread::spawn(move || me.launch(take, countdown, options.fps));
+    }
+
+    /// Restart and delete: the take's file goes; a restart then films again from the countdown.
+    fn throw_away(&self, again: bool) -> Outcome {
+        let (recorder, request, seconds) = {
+            let mut s = self.lock();
+            if !s.phase.is_some_and(Phase::is_running) {
+                let what = if again { "restart" } else { "discard" };
+                eprintln!("cornermark: recording refused: nothing to {what}");
+                return Outcome::Done;
+            }
+            s.phase = Some(Phase::Stopping);
+            (s.recorder.clone(), s.request.clone(), s.writer.as_ref().map_or(0.0, |w| w.seconds()))
+        };
+        self.changed();
+        let me = self.me();
+        std::thread::spawn(move || {
+            if let Some(r) = recorder {
+                r.lock().unwrap_or_else(|e| e.into_inner()).cancel();
+            }
+            match request.filter(|_| again) {
+                Some(request) => {
+                    eprintln!("cornermark: recording restarted discarded={seconds:.3}");
+                    match (me.services.frame_source)(request.target, &options(&request.preferences, request.style)) {
+                        Ok(source) => me.launch_take(request, source),
+                        Err(e) => {
+                            eprintln!("cornermark: recording refused: {e}");
+                            me.reset();
+                            (me.services.notice)(Hud::warning(&tr("Recording not allowed")));
+                        }
+                    }
+                }
+                None => {
+                    eprintln!("cornermark: recording discarded seconds={seconds:.3}");
+                    me.reset();
+                }
+            }
+        });
+        Outcome::Done
+    }
+
     /// Prepares the source, counts down when asked, then films (Swift `launch`). Its own thread.
-    fn launch(self: Arc<Inner>, countdown: i64, fps: u32) {
+    fn launch(self: Arc<Inner>, take: u64, countdown: i64, fps: u32) {
         let Some(recorder) = self.recorder() else { return };
         let name = recorder.lock().unwrap_or_else(|e| e.into_inner()).output().file_name().map(|n| n.to_string_lossy().into_owned());
         let name = name.unwrap_or_default();
@@ -400,7 +654,7 @@ impl Inner {
         let weak = Arc::downgrade(&self);
         let started = recorder.lock().unwrap_or_else(|e| e.into_inner()).start(Arc::new(move |e| {
             if let Some(me) = weak.upgrade() {
-                me.source_ended(e);
+                me.source_ended(take, e);
             }
         }));
         if let Err(e) = started {
@@ -436,9 +690,12 @@ impl Inner {
         (self.services.notice)(Hud::warning(&message));
     }
 
-    fn source_ended(&self, e: RecordingError) {
-        if self.lock().phase != Some(Phase::Recording) {
-            return;
+    fn source_ended(&self, take: u64, e: RecordingError) {
+        {
+            let s = self.lock();
+            if s.take != take || !s.phase.is_some_and(Phase::is_running) {
+                return;
+            }
         }
         eprintln!("cornermark: recording source ended: {e}");
         let me = self.me();
@@ -447,26 +704,36 @@ impl Inner {
 
     /// Stops the source and finishes the file (Swift `finish`). Off the UI thread.
     fn finish(&self) {
-        {
+        let request = {
             let mut s = self.lock();
-            if s.phase != Some(Phase::Recording) {
+            if !s.phase.is_some_and(Phase::is_running) {
                 return;
             }
             s.phase = Some(Phase::Stopping);
-        }
+            s.request.clone()
+        };
         self.changed();
         let Some(recorder) = self.recorder() else { return self.reset() };
         let result = recorder.lock().unwrap_or_else(|e| e.into_inner()).stop();
-        match result {
-            Ok(report) => {
+        match (result, request) {
+            (Ok(report), Some(request)) => {
                 let v = &report.video;
-                let name = v.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let saved = Saved {
+                    path: v.path.clone(),
+                    style: request.style,
+                    duration: v.duration,
+                    pixel_size: (v.format.width, v.format.height),
+                    kind: capture_kind(request.target),
+                    area: report.area,
+                };
                 eprintln!(
-                    "cornermark: recording finished file={name} style=video frames={} dropped={} dropPercent={:.3} seconds={:.3} bytes={} bitRate={} size={}x{}",
+                    "cornermark: recording finished file={} style=video frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{}",
+                    saved.name(),
                     v.frames_written,
                     v.frames_dropped,
                     v.drop_rate() * 100.0,
                     v.duration,
+                    v.pauses.len(),
                     v.file_bytes,
                     v.bit_rate,
                     v.format.width,
@@ -474,22 +741,28 @@ impl Inner {
                 );
                 self.lock().last_saved = Some(v.path.clone());
                 self.reset();
-                // History (C8) and the Quick Access card (C2) take over from this HUD when they land.
-                (self.services.notice)(Hud::done(&tr_args("Saved {name}", &[("name", name.into())])));
+                let listeners = self.saved.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                if listeners.is_empty() {
+                    (self.services.notice)(Hud::done(&tr_args("Saved {name}", &[("name", saved.name().into())])));
+                }
+                for l in listeners {
+                    l(&saved);
+                }
             }
-            Err(e) => {
+            (Err(e), _) => {
                 eprintln!("cornermark: recording failed to finish: {e}");
                 self.reset();
                 (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
             }
+            (Ok(_), None) => self.reset(),
         }
     }
 
     fn reset(&self) {
         {
             let mut s = self.lock();
-            let saved = s.last_saved.take();
-            *s = State { last_saved: saved, ..State::default() };
+            let (saved, take) = (s.last_saved.take(), s.take);
+            *s = State { last_saved: saved, take, ..State::default() };
         }
         self.changed();
     }
@@ -503,12 +776,39 @@ pub fn install(
     services: Services,
     capturer: Option<crate::capture::Capturer>,
 ) -> Recordings {
+    let toggles = sources::SourceToggles::new(settings.clone());
     let recordings = Recordings::new(settings, services);
-    controls::install(app, &recordings);
+    recordings.0.sources.set(toggles.clone()).ok();
+    recordings.0.bar.set(controls::install(app, &recordings)).ok();
+    // The menu bar shows the time while a recording runs, and an open menu panel its rows.
+    let shell = app.handle();
+    let last = Arc::new(Mutex::new(Phase::Idle));
+    recordings.listen(Arc::new(move |status| {
+        let phase_changed = std::mem::replace(&mut *last.lock().unwrap_or_else(|e| e.into_inner()), status.phase) != status.phase;
+        shell.update(move |s, _| {
+            crate::tray::show_recording(status);
+            if phase_changed {
+                crate::panel::refresh(s.panel_inputs());
+            }
+        });
+    }));
     if let Some(capturer) = &capturer {
         let r = recordings.clone();
         capturer.on_record(Arc::new(move |target, style| {
             r.start(target, style);
+        }));
+        // The panel's toggles read and write the Recording settings; an answer draws it again.
+        let (state, toggle) = (toggles.clone(), toggles.clone());
+        capturer.set_recording_sources(Arc::new(move || state.state()), Arc::new(move |source| toggle.toggle(source)));
+        let refresh = capturer.clone();
+        toggles.on_change(Arc::new(move || refresh.refresh_overlay()));
+        // A saved recording goes the way a capture goes after delivery: its Quick Access card,
+        // or a HUD naming it when the settings want no card (Swift `recordingFinished`).
+        let (delivery, notice) = (capturer.clone(), recordings.0.services.notice.clone());
+        recordings.on_saved(Arc::new(move |saved| {
+            if let Some(hud) = delivery.deliver_recording(saved) {
+                notice(hud);
+            }
         }));
     }
     let shell = app.handle();

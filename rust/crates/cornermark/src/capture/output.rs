@@ -54,6 +54,16 @@ pub struct Delivery {
     pub show_card: bool,
     /// The settings ask for the editor (E1).
     pub open_editor: bool,
+    /// A saved recording rather than a picture (R2): the picture is its first frame.
+    pub recording: Option<DeliveredRecording>,
+}
+
+/// A recording that went through delivery: the card offers its file, history lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeliveredRecording {
+    pub path: PathBuf,
+    pub format: crate::quick_access::model::RecordingFormat,
+    pub duration: std::time::Duration,
 }
 
 /// Plays the sound, copies, saves, as `settings` ask, in Swift's order.

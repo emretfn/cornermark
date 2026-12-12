@@ -288,7 +288,7 @@ impl Writer {
 }
 
 /// Decodes the first video track to BGRA (Swift tests read recordings with AVAssetReader the same way).
-pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<crate::media::VideoInfo, MediaError> {
+pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<crate::media::VideoInfo, MediaError> {
     if !path.exists() {
         return Err(MediaError::Failed(format!("{} does not exist", path.display())));
     }
@@ -322,6 +322,10 @@ pub fn read_video(path: &Path, each: &mut dyn FnMut(i64, &BgraFrame)) -> Result<
             let ns = if t.timescale > 0 { (i128::from(t.value) * 1_000_000_000 / i128::from(t.timescale)) as i64 } else { 0 };
             times.push(ns);
             each(ns, &read_bgra(&image));
+            if limit.is_some_and(|n| times.len() >= n) {
+                reader.cancelReading();
+                break;
+            }
         }
         if reader.status() == AVAssetReaderStatus::Failed {
             return Err(MediaError::Failed(describe(reader.error(), "Reading failed")));
