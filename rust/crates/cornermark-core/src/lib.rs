@@ -15,6 +15,7 @@ pub mod document_json;
 pub mod edit;
 pub mod frame_state;
 pub mod geometry;
+pub mod motion_blur;
 pub mod grid_position;
 pub mod input;
 pub mod plist;
