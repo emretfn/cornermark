@@ -128,7 +128,8 @@ fn imports_the_editors_favourites_and_presets() {
     let names: Vec<String> = Prefs::open(mac.folder().join("editor.json")).background_presets().into_iter().map(|p| p.name).collect();
     assert_eq!(names, ["Dusk", "Plain"]);
     assert!(imported.input_monitoring_asked);
-    assert!(migration::input_monitoring_asked(&mac.folder()));
+    let asked = mac.folder().join(migration::INPUT_MONITORING_ASKED_FILE);
+    assert_eq!(std::fs::read(asked).unwrap(), b"");
 }
 
 #[test]
@@ -186,6 +187,7 @@ fn without_the_swift_app_nothing_is_imported_and_it_is_not_tried_again() {
     assert!(!imported.settings && imported.editor_keys.is_empty() && !imported.input_monitoring_asked);
     assert!(!mac.folder().join("settings.json").exists());
     assert!(!mac.folder().join("editor.json").exists());
+    assert!(!mac.folder().join(migration::INPUT_MONITORING_ASKED_FILE).exists());
     // The Swift app installed later does not override the Rust app's settings.
     std::fs::copy(format!("{FIXTURES}/{PLIST}"), mac.preferences()).unwrap();
     assert_eq!(mac.import(), Import::AlreadyDone);

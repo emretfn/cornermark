@@ -5,7 +5,8 @@
 //!   `settings.json` as is (learnings/S2.md).
 //! - Editor: `cornermark.palette.favorites`, `cornermark.presets.style` and
 //!   `cornermark.presets.background` go into `editor.json` under the same keys (`editor::prefs`).
-//! - `cornermark.inputMonitoringAsked` is kept in the import record ([`input_monitoring_asked`]).
+//! - `cornermark.inputMonitoringAsked` true → an empty [`INPUT_MONITORING_ASKED_FILE`] beside
+//!   `settings.json`, where the recording's input sources remember it (R5).
 //! - History needs no copy: the Rust app keeps it in the Swift app's own folder, in the same
 //!   format (`history::location`, learnings/C8.md).
 //!
@@ -27,6 +28,8 @@ pub const SETTINGS_KEY: &str = "cornermark.settings";
 pub const EDITOR_KEYS: [&str; 3] = ["cornermark.palette.favorites", "cornermark.presets.style", "cornermark.presets.background"];
 /// Swift `RecordingSourceToggles.inputAskedKey`: Input Monitoring was asked for once.
 pub const INPUT_MONITORING_ASKED_KEY: &str = "cornermark.inputMonitoringAsked";
+/// The empty file that says Input Monitoring was asked for (R5's `InputServices::asked`).
+pub const INPUT_MONITORING_ASKED_FILE: &str = "input-monitoring-asked";
 /// The record that the import ran, in the app's data folder.
 pub const RECORD: &str = "swift-import.json";
 
@@ -104,6 +107,14 @@ pub fn import_once(preferences: &Path, folder: &Path) -> Import {
         }
     }
 
+    let asked = folder.join(INPUT_MONITORING_ASKED_FILE);
+    if imported.input_monitoring_asked
+        && !asked.exists()
+        && let Err(e) = write(&asked, b"")
+    {
+        eprintln!("cornermark: swift import: input monitoring flag not written: {e}");
+    }
+
     let note = serde_json::json!({
         "settings": imported.settings,
         "editor": imported.editor_keys,
@@ -113,15 +124,6 @@ pub fn import_once(preferences: &Path, folder: &Path) -> Import {
         eprintln!("cornermark: swift import: not recorded, will run again: {e}");
     }
     Import::Done(imported)
-}
-
-/// Whether the Swift app had asked for Input Monitoring before the import (Swift
-/// `cornermark.inputMonitoringAsked`), as the import recorded it in `folder`.
-pub fn input_monitoring_asked(folder: &Path) -> bool {
-    std::fs::read(folder.join(RECORD))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Json>(&b).ok())
-        .is_some_and(|v| v[INPUT_MONITORING_ASKED_KEY] == Json::Bool(true))
 }
 
 /// The Swift build's preferences file for the same identity, under `home`.
