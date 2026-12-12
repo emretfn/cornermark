@@ -8,6 +8,7 @@ import VideoToolbox
 
 // Measures and checks video export without any window or sound.
 //   HarnessExport run <plain|heavy|gif> <video> <outDir>   one export, with wall time, CPU time, peak memory and scheduling latency
+//   HarnessExport voice <mic file> <out.m4a> [--no-noise-removal]   Voice cleanup of one microphone file, with wall and CPU time
 //   HarnessExport bench <seconds>                          a CPU benchmark on every core, to run beside an export
 //   HarnessExport check                                    the video editor window in a pseudo language: texts, mirroring, kept state (also the default)
 
@@ -139,6 +140,8 @@ let args = CommandLine.arguments
 switch args.count > 1 ? args[1] : "" {
 case "run" where args.count >= 5:
     try await runExport(scenario: args[2], video: URL(fileURLWithPath: args[3]), outDir: URL(fileURLWithPath: args[4]))
+case "voice" where args.count >= 4:
+    try runVoice(input: URL(fileURLWithPath: args[2]), output: URL(fileURLWithPath: args[3]), noiseRemoval: !args.contains("--no-noise-removal"))
 case "encbench":
     print("BGRA", encodeBench(format: kCVPixelFormatType_32BGRA, frames: 300))
     print("420v", encodeBench(format: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, frames: 300))
