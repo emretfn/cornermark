@@ -385,15 +385,15 @@ fn the_panel_row_and_the_link_run_a_check_through_the_app_s_features() {
 fn an_update_puts_its_label_beside_the_menu_bar_icon() {
     let available = model::UpdateState::Available { version: "0.6.0".into() };
     let installing = model::UpdateState::Installing { version: "0.6.0".into() };
-    assert_eq!(tray::status_title(RELEASE, &model::UpdateState::Idle), "");
-    assert_eq!(tray::status_title(RELEASE, &model::UpdateState::Checking { manual: false }), "");
-    assert_eq!(tray::status_title(RELEASE, &available), "Update");
-    assert_eq!(tray::status_title(RELEASE, &installing), "Updating\u{2026}");
-    assert_eq!(tray::status_title(DEV, &model::UpdateState::Idle), "DEV");
-    assert_eq!(tray::status_title(DEV, &available), "DEV Update");
-    assert_eq!(tray::accessibility_label(RELEASE, &available), "Cornermark, update available");
-    assert_eq!(tray::accessibility_label(RELEASE, &model::UpdateState::Idle), "Cornermark");
-    assert_eq!(tray::accessibility_label(DEV, &installing), "Cornermark Dev, update available");
+    assert_eq!(tray::status_title(RELEASE, &model::UpdateState::Idle, None), "");
+    assert_eq!(tray::status_title(RELEASE, &model::UpdateState::Checking { manual: false }, None), "");
+    assert_eq!(tray::status_title(RELEASE, &available, None), "Update");
+    assert_eq!(tray::status_title(RELEASE, &installing, None), "Updating\u{2026}");
+    assert_eq!(tray::status_title(DEV, &model::UpdateState::Idle, None), "DEV");
+    assert_eq!(tray::status_title(DEV, &available, None), "DEV Update");
+    assert_eq!(tray::accessibility_label(RELEASE, &available, None), "Cornermark, update available");
+    assert_eq!(tray::accessibility_label(RELEASE, &model::UpdateState::Idle, None), "Cornermark");
+    assert_eq!(tray::accessibility_label(DEV, &installing, None), "Cornermark Dev, update available");
 }
 
 #[test]
