@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use cornermark_core::capture_store::{ASSETS_DIRECTORY_NAME, PROJECT_FILE_NAME};
+use cornermark_core::capture_store::{ASSETS_DIRECTORY_NAME, IMAGE_FILE_NAME, PROJECT_FILE_NAME};
 use cornermark_core::document::Document;
 use cornermark_core::document_json::{document_from_json, document_to_json, to_swift_json};
 use cornermark_render::{Assets, Image, render};
@@ -18,7 +18,7 @@ fn invalid(message: String) -> std::io::Error {
 }
 
 /// Swift `ProjectFile.validate`: 1–128 ASCII letters, digits, `.`, `_`, `-`, not starting with `.`.
-fn valid_asset_id(id: &str) -> bool {
+pub fn valid_asset_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 128
         && !id.starts_with('.')
@@ -84,4 +84,19 @@ pub fn write(doc: &Document, assets: &Assets, folder: &Path) -> std::io::Result<
 pub fn render_saved(folder: &Path) -> std::io::Result<Image> {
     let (doc, assets) = read(folder)?;
     Ok(render(&doc, &assets))
+}
+
+/// What the editor opens for a history capture's folder (Swift `CaptureStore.openDocument`): its
+/// saved edit, else `image.png` as a fresh document under a new UUID asset id.
+pub fn open(folder: &Path, point_scale: f64) -> std::io::Result<(Document, Assets)> {
+    if folder.join(PROJECT_FILE_NAME).exists() {
+        return read(folder);
+    }
+    let image = Image::decode_png(&std::fs::read(folder.join(IMAGE_FILE_NAME))?).map_err(|e| invalid(e.to_string()))?;
+    let id = super::model::new_id().to_string();
+    let size = cornermark_core::geometry::Size::new(f64::from(image.width()), f64::from(image.height()));
+    let doc = Document::new(id.clone(), size, point_scale);
+    let assets = Assets::new();
+    assets.insert(id, image);
+    Ok((doc, assets))
 }

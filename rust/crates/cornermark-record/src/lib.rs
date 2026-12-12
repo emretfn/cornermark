@@ -1,7 +1,7 @@
 //! Cornermark's recording pipeline (Swift `CornermarkCapture/Recording`), behind two seams:
 //!
 //! ```text
-//!   FrameSource ──VideoFrame──▶ [FrameStage] ──▶ RecordingWriter ──▶ VideoEncoder ──▶ file.mp4
+//!   FrameSource ──VideoFrame──▶ [camera, FrameStage] ──▶ RecordingWriter ──▶ VideoEncoder ──▶ file.mp4
 //!   (screen, synthetic)          (R4/R5/V1)      (timing, pauses)    (native H.264)
 //! ```
 //!
@@ -17,6 +17,7 @@
 //! Nothing here is unsafe; the system calls live in `cornermark-platform`.
 
 pub mod audio;
+pub mod camera;
 pub mod encoder;
 pub mod exclusion;
 pub mod gif;

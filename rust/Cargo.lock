@@ -855,6 +855,7 @@ version = "0.6.0"
 dependencies = [
  "cornermark-core",
  "cornermark-platform",
+ "cornermark-render",
  "gif",
  "serde_json",
  "tempfile",

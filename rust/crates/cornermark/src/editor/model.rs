@@ -13,11 +13,16 @@ use cornermark_core::edit::{CoalescingKey, EditHistory};
 use cornermark_core::geometry::Point;
 use cornermark_render::{FontText, RenderPlan, plan};
 
+use rune::TextEdit;
+
 use super::crop::{self, CropAspect, CropDraft, CropDrag};
+use super::handles::{self, HandleKind};
 use super::tools::{DragInput, InputModel, Tool, ToolStyle, restyled, style_of};
 
 /// Pointer travel, in screen points, before a press turns into a drag (Swift `dragThreshold`).
 pub const DRAG_THRESHOLD: f64 = 3.0;
+/// How far from a handle's centre, in screen points, a press still takes it (Swift `handle(of:at:)`).
+pub const HANDLE_REACH: f64 = 9.0;
 
 /// The pointer interaction in flight (Swift `Gesture`, the parts E1 ports).
 #[derive(Clone, Debug, PartialEq)]
@@ -37,6 +42,24 @@ pub enum Gesture {
     },
     /// The crop tool's frame being shaped (canvas pixels of the whole picture).
     Cropping(CropDrag),
+    /// A selected annotation's handle being dragged.
+    Resizing {
+        original: Annotation,
+        handle: HandleKind,
+        current: Annotation,
+    },
+    /// The inline text editor is open.
+    EditingText(Box<TextSession>),
+}
+
+/// The inline text editor (Swift `Gesture.TextSession`): the annotation it writes on commit, the
+/// one it replaces, where it sits (source pixels) and what has been typed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextSession {
+    pub id: Uuid,
+    pub existing: Option<Annotation>,
+    pub origin: Point,
+    pub edit: TextEdit,
 }
 
 /// A fresh random annotation id (Swift `UUID()`, version 4).
@@ -65,6 +88,10 @@ pub struct EditorModel {
     styles: HashMap<Tool, ToolStyle>,
     gesture: Gesture,
     crop_draft: Option<CropDraft>,
+    /// What the text field edits while no session is open.
+    scratch: TextEdit,
+    /// The screen scale of the last press, for the release.
+    screen_scale: f64,
 }
 
 impl EditorModel {
@@ -90,6 +117,8 @@ impl EditorModel {
             styles,
             gesture: Gesture::Idle,
             crop_draft: None,
+            scratch: TextEdit::default(),
+            screen_scale: 1.0,
         }
     }
 
@@ -137,9 +166,10 @@ impl EditorModel {
         self.did_edit(&before);
     }
 
-    /// Cancels the gesture in flight, then steps back (Swift `undo()`).
+    /// Cancels the gesture in flight (an open text editor commits), then steps back (Swift
+    /// `undo()` after `cancelGesture()`).
     pub fn undo(&mut self) -> bool {
-        self.gesture = Gesture::Idle;
+        self.cancel_gesture();
         let before = self.document().clone();
         let ok = self.history.undo();
         self.did_edit(&before);
@@ -147,7 +177,7 @@ impl EditorModel {
     }
 
     pub fn redo(&mut self) -> bool {
-        self.gesture = Gesture::Idle;
+        self.cancel_gesture();
         let before = self.document().clone();
         let ok = self.history.redo();
         self.did_edit(&before);
@@ -176,8 +206,10 @@ impl EditorModel {
         }
     }
 
+    /// Switches tool; an open text editor commits first (Swift `modelChanged(.tool)`).
     pub fn set_tool(&mut self, tool: Tool) {
         if tool != self.tool {
+            self.commit_text();
             self.history.end_coalescing();
             self.tool = tool;
             self.selection = None;
@@ -189,10 +221,18 @@ impl EditorModel {
         }
     }
 
-    /// Esc: drops the gesture in flight, else leaves the crop unapplied, else drops the selection
-    /// (Swift `escape()`).
+    /// Drops the gesture in flight; an open text editor commits (Swift `cancelGesture()`).
+    pub fn cancel_gesture(&mut self) {
+        self.commit_text();
+        self.gesture = Gesture::Idle;
+    }
+
+    /// Esc: commits an open text editor, else drops the gesture in flight, else leaves the crop
+    /// unapplied, else drops the selection (Swift `escape()`).
     pub fn escape(&mut self) {
-        if self.gesture != Gesture::Idle {
+        if self.text_session().is_some() {
+            self.commit_text();
+        } else if self.gesture != Gesture::Idle {
             self.gesture = Gesture::Idle;
         } else if self.tool == Tool::Crop {
             self.cancel_crop();
@@ -280,13 +320,16 @@ impl EditorModel {
     }
 
     /// Changes the style the property bar shows: the tool remembers it, and a selected
-    /// annotation takes it, one undo step per run of `key` (Swift `editStyle`).
+    /// annotation takes it, one undo step per run of `key` (Swift `editStyle`). While the text
+    /// editor is open it only restyles the editor; the annotation is written on commit.
     pub fn edit_style(&mut self, edit: impl FnOnce(&mut ToolStyle), key: &str) {
         let target = self.style_tool();
         let mut s = self.active_style();
         edit(&mut s);
         self.styles.insert(target, s.clone());
-        if let Some(a) = self.selected_annotation().cloned() {
+        if self.text_session().is_none()
+            && let Some(a) = self.selected_annotation().cloned()
+        {
             let k = CoalescingKey(format!("style.{key}.{}", a.id));
             self.perform(&EditCommand::Update(restyled(&a, &s)), Some(k));
         }
@@ -298,6 +341,85 @@ impl EditorModel {
         let mut s = self.document().background.clone().unwrap_or_default();
         edit(&mut s);
         self.perform(&EditCommand::SetBackground(Some(s)), key.map(|k| CoalescingKey(format!("bg.{k}"))));
+    }
+
+    // MARK: Text
+
+    /// The open inline text editor.
+    pub fn text_session(&self) -> Option<&TextSession> {
+        match &self.gesture {
+            Gesture::EditingText(t) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// What the canvas's text field edits: the open session's text (a scratch buffer otherwise).
+    pub fn text_edit_mut(&mut self) -> &mut TextEdit {
+        match &mut self.gesture {
+            Gesture::EditingText(t) => &mut t.edit,
+            _ => &mut self.scratch,
+        }
+    }
+
+    /// Opens the inline editor on the topmost text annotation under `at`, or on a new one there
+    /// (Swift `beginTextEdit(at:)`).
+    pub fn begin_text_edit_at(&mut self, at: Point, screen_scale: f64) {
+        let tolerance = 4.0 / screen_scale.max(0.0001);
+        let hit = self
+            .document()
+            .annotations
+            .iter()
+            .rev()
+            .find(|a| matches!(a.kind, AnnotationKind::Text { .. }) && a.hit_test(at, tolerance, &FontText))
+            .cloned();
+        self.begin_text_edit(hit, at);
+    }
+
+    /// Opens the inline editor on `existing`, or a new text at `at` (Swift `beginTextEdit(existing:at:)`).
+    pub fn begin_text_edit(&mut self, existing: Option<Annotation>, at: Point) {
+        self.commit_text();
+        let mut origin = at;
+        let mut string = String::new();
+        if let Some(e) = &existing
+            && let AnnotationKind::Text { origin: o, string: s, .. } = &e.kind
+        {
+            origin = *o;
+            string = s.clone();
+            let style = style_of(e, &self.style(Tool::Text));
+            self.styles.insert(Tool::Text, style);
+            self.select(Some(e.id));
+        }
+        let mut edit = TextEdit::default();
+        edit.text = string;
+        let end = edit.text.len();
+        edit.set_caret(end);
+        edit.focused = true;
+        let id = existing.as_ref().map_or_else(new_id, |e| e.id);
+        self.gesture = Gesture::EditingText(Box::new(TextSession { id, existing, origin, edit }));
+    }
+
+    /// Closes the inline editor (Swift `commitText()`): blank text removes the annotation it
+    /// edited (or adds nothing), else the text is added or updated in the Text tool's style.
+    pub fn commit_text(&mut self) {
+        let Gesture::EditingText(t) = std::mem::replace(&mut self.gesture, Gesture::Idle) else { return };
+        let t = *t;
+        let style = self.style(Tool::Text);
+        let string = t.edit.text.clone();
+        if string.trim().is_empty() {
+            if let Some(e) = t.existing {
+                self.perform(&EditCommand::Remove(e.id), None);
+            }
+            return;
+        }
+        let kind = AnnotationKind::Text { origin: t.origin, string, font_size: style.font_size, style: style.text_style };
+        match t.existing {
+            Some(mut e) => {
+                e.kind = kind;
+                e.stroke = style.stroke();
+                self.perform(&EditCommand::Update(e), None);
+            }
+            None => self.perform(&EditCommand::Add(Annotation { id: t.id, kind, stroke: style.stroke() }), None),
+        }
     }
 
     /// Delete: removes the selected annotation (Select tool only).
@@ -337,15 +459,37 @@ impl EditorModel {
         match &self.gesture {
             Gesture::Drawing { engaged: true, provisional, .. } => (provisional.clone(), None),
             Gesture::Moving { engaged: true, current, original, .. } => (Some(current.clone()), Some(original.id)),
+            Gesture::Resizing { current, original, .. } => (Some(current.clone()), Some(original.id)),
+            Gesture::EditingText(t) => (None, t.existing.as_ref().map(|e| e.id)),
             _ => (None, None),
         }
     }
 
-    /// Pointer down at `at` (Swift `mouseDown`).
+    /// The annotation the selection outline and handles go around (Swift `displayedSelection`).
+    pub fn displayed_selection(&self) -> Option<Annotation> {
+        if self.tool != Tool::Select {
+            return None;
+        }
+        match &self.gesture {
+            Gesture::Moving { current, .. } | Gesture::Resizing { current, .. } => Some(current.clone()),
+            Gesture::EditingText(_) => None,
+            _ => self.selected_annotation().cloned(),
+        }
+    }
+
+    /// Pointer down at `at` (Swift `mouseDown`), a single click.
     pub fn press(&mut self, at: Point, screen_scale: f64, shift: bool) {
+        self.press_clicks(at, screen_scale, shift, 1);
+    }
+
+    /// Pointer down, `clicks` the click count (2 = double click). An open text editor commits
+    /// first.
+    pub fn press_clicks(&mut self, at: Point, screen_scale: f64, shift: bool, clicks: u32) {
+        self.commit_text();
+        self.screen_scale = screen_scale;
         match self.tool.spec().input {
-            InputModel::Select => self.press_select(at, screen_scale),
-            InputModel::Drag | InputModel::Freehand | InputModel::Click => {
+            InputModel::Select => self.press_select(at, screen_scale, clicks),
+            InputModel::Drag | InputModel::Freehand | InputModel::Click | InputModel::Text => {
                 self.select(None);
                 let input = DragInput { start: at, end: at, points: vec![at], constrain: shift };
                 let engaged = self.tool.spec().input == InputModel::Click;
@@ -359,7 +503,7 @@ impl EditorModel {
                     self.gesture = Gesture::Cropping(crop::press(&draft, &p, p.source_to_canvas.apply(at), m));
                 }
             }
-            InputModel::Inert | InputModel::Text => {}
+            InputModel::Inert => {}
         }
     }
 
@@ -370,16 +514,32 @@ impl EditorModel {
         (p, m)
     }
 
-    fn press_select(&mut self, at: Point, screen_scale: f64) {
+    /// The handle of the selected annotation within reach of `at` (Swift `handle(of:at:)`).
+    pub fn handle_at(&self, at: Point, screen_scale: f64) -> Option<HandleKind> {
+        let a = self.selected_annotation()?;
+        let reach = HANDLE_REACH / screen_scale.max(0.0001);
+        handles::handles(a).into_iter().find(|h| h.position.distance(at) <= reach).map(|h| h.kind)
+    }
+
+    fn press_select(&mut self, at: Point, screen_scale: f64, clicks: u32) {
+        if let Some(handle) = self.handle_at(at, screen_scale)
+            && let Some(a) = self.selected_annotation().cloned()
+        {
+            self.gesture = Gesture::Resizing { original: a.clone(), handle, current: a };
+            return;
+        }
         let tolerance = 6.0 / screen_scale.max(0.0001);
         let Some(id) = self.document().annotation_id_at(at, tolerance, &FontText) else {
             self.select(None);
             return;
         };
         self.select(Some(id));
-        if let Some(a) = self.selected_annotation().cloned() {
-            self.gesture = Gesture::Moving { original: a.clone(), grab: at, current: a, engaged: false };
+        let Some(a) = self.selected_annotation().cloned() else { return };
+        if clicks >= 2 && matches!(a.kind, AnnotationKind::Text { .. }) {
+            self.begin_text_edit(Some(a), at);
+            return;
         }
+        self.gesture = Gesture::Moving { original: a.clone(), grab: at, current: a, engaged: false };
     }
 
     /// Pointer moved with the button down (Swift `mouseDragged`).
@@ -411,17 +571,25 @@ impl EditorModel {
                     self.crop_draft = Some(crop::drag(&draft, d, &p, p.source_to_canvas.apply(at), m, shift));
                 }
             }
-            Gesture::Idle => {}
+            Gesture::Resizing { original, handle, current } => *current = handles::dragging(original, *handle, at, shift),
+            Gesture::Idle | Gesture::EditingText(_) => {}
         }
         self.refresh_provisional(&mut g);
         self.gesture = g;
     }
 
-    /// Pointer up (Swift `mouseUp`): commits what the gesture made.
+    /// Pointer up (Swift `mouseUp`): commits what the gesture made. A Text-tool click that did not
+    /// travel opens the inline editor there.
     pub fn release(&mut self) {
+        let screen_scale = self.screen_scale;
         match std::mem::replace(&mut self.gesture, Gesture::Idle) {
+            Gesture::Drawing { tool, engaged: false, input, .. } if tool.spec().input == InputModel::Text => {
+                self.begin_text_edit_at(input.start, screen_scale);
+            }
             Gesture::Drawing { engaged: true, provisional: Some(a), .. } => self.perform(&EditCommand::Add(a), None),
             Gesture::Moving { engaged: true, current, .. } => self.perform(&EditCommand::Update(current), None),
+            Gesture::Resizing { current, .. } => self.perform(&EditCommand::Update(current), None),
+            g @ Gesture::EditingText(_) => self.gesture = g,
             _ => {}
         }
     }

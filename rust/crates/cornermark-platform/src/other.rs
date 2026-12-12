@@ -286,3 +286,36 @@ pub mod audio {
         START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
     }
 }
+
+/// No live camera on this system yet (W3 brings Windows' capture).
+pub mod camera {
+    use crate::camera::{CameraError, OnPicture};
+
+    pub enum Stream {}
+
+    impl Stream {
+        pub fn start(_: u32, _: u32, _: OnPicture) -> Result<Stream, CameraError> {
+            Err(CameraError::NoDevice)
+        }
+        pub fn stop(self) {
+            match self {}
+        }
+    }
+
+    pub fn sessions_opened() -> u32 {
+        0
+    }
+
+    pub fn request_access(done: Box<dyn FnOnce(bool) + Send>) {
+        done(crate::camera_access() == crate::DeviceAccess::Allowed);
+    }
+
+    pub fn requests() -> u32 {
+        0
+    }
+
+    pub fn host_clock_ns() -> i64 {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
+    }
+}

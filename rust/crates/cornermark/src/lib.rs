@@ -200,6 +200,8 @@ pub fn run() {
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
     let editors = editor::install(&mut app, &capturer, editor_outputs);
     let text = text_recognition::TextRecognition::new(text_recognition::Services::live(), capturer.huds());
+    // History's Edit opens the editor; R6's seams wrap it.
+    history_services.seams = std::sync::Arc::new(editor::EditPicture { editors: editors.clone() });
     // Convert to GIF on a card or in History; the GIF is delivered as its own recording (R6).
     let gifs = recording::gif::Gifs::live(&capturer);
     let none: std::sync::Arc<dyn quick_access::Seams> = std::sync::Arc::new(quick_access::NotYet);
@@ -225,7 +227,8 @@ pub fn run() {
         }),
         std::sync::Arc::new(move |h| huds.show(h)),
     );
-    recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    let recordings = recording::install(&mut app, store_for_recording, recording_services, Some(capturer));
+    recordings.set_camera(recording::camera::CameraServices::live());
     let handle = app.handle();
     match Tray::new(tray::spec(id), move |event| match tray::click(&event) {
         tray::Click::TogglePanel => panel::toggle(),
