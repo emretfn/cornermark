@@ -17,8 +17,16 @@ fn project(name: &str) -> RecordingProject {
     from_json_bytes(&std::fs::read(golden(&format!("video/projects/{name}.project.json"))).unwrap()).unwrap()
 }
 
-const TRACKS: [&str; 8] =
-    ["clips-trimmed", "cursor-natural", "cursor-smooth", "cursor-step", "full-features", "overlays", "zoom-follow", "zoom-manual-and-adjacent"];
+const TRACKS: [&str; 8] = [
+    "clips-trimmed",
+    "cursor-natural",
+    "cursor-smooth",
+    "cursor-step",
+    "full-features",
+    "overlays",
+    "zoom-follow",
+    "zoom-manual-and-adjacent",
+];
 
 #[test]
 fn every_frames_crop_is_the_swift_zoom_follow_track() {
@@ -44,7 +52,9 @@ mod motion_blur {
     use super::*;
     use cornermark_core::clip_timeline::Clip;
     use cornermark_core::motion_blur::frame_samples;
-    use cornermark_core::project::{MotionBlur, MotionBlurScope, PointerSample, ProjectEdits, ProjectEvents, ProjectSource, Zoom, ZoomMode, ZoomPoint};
+    use cornermark_core::project::{
+        MotionBlur, MotionBlurScope, PointerSample, ProjectEdits, ProjectEvents, ProjectSource, Zoom, ZoomMode, ZoomPoint,
+    };
 
     fn blur(scope: MotionBlurScope, shutter_angle: f64) -> MotionBlur {
         MotionBlur { scope, shutter_angle }

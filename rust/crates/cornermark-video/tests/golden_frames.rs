@@ -13,11 +13,11 @@
 use std::path::{Path, PathBuf};
 
 use cornermark_core::frame_state::{ZoomRect, frame_state};
-use cornermark_core::motion_blur::frame_samples;
-use cornermark_core::video_export::{ExportPlan, ExportResolution, ExportSettings};
 use cornermark_core::geometry::Size;
+use cornermark_core::motion_blur::frame_samples;
 use cornermark_core::project::RecordingProject;
 use cornermark_core::project_json::from_json_bytes;
+use cornermark_core::video_export::{ExportPlan, ExportResolution, ExportSettings};
 use cornermark_video::{Compositor, Gpu, PixelOrder, Placement, SourcePicture};
 use serde_json::Value;
 
@@ -144,7 +144,14 @@ impl std::fmt::Display for Stats {
 
 /// Compares `ours` with the Swift picture at `theirs`, leaving out `boxes`; returns the pixel and
 /// block statistics after asserting V1's tolerance.
-fn compare(label: &str, project: &RecordingProject, placement: &Placement, ours: &[u8], theirs: &Path, boxes: &[[f64; 4]]) -> (Stats, Stats) {
+fn compare(
+    label: &str,
+    project: &RecordingProject,
+    placement: &Placement,
+    ours: &[u8],
+    theirs: &Path,
+    boxes: &[[f64; 4]],
+) -> (Stats, Stats) {
     let (w, h) = (placement.width, placement.height);
     let (ew, eh, theirs) = png_rgba(theirs);
     assert_eq!((ew, eh), (w, h), "{label}");
@@ -263,7 +270,8 @@ fn motion_blurred_frames_match_the_swift_blurred_twins_outside_the_v4_layers() {
         let mut compositor = Compositor::new(&gpu, &project, w, h, None, PixelOrder::Rgba);
         let (sw, sh, bgra) = source_bgra(f);
         compositor.set_source(SourcePicture { width: sw, height: sh, stride: sw as usize * 4, bgra: &bgra });
-        let fps = ExportPlan::new(&project, ExportSettings { resolution: ExportResolution::ShortSide(360), ..Default::default() }, None).fps;
+        let fps =
+            ExportPlan::new(&project, ExportSettings { resolution: ExportResolution::ShortSide(360), ..Default::default() }, None).fps;
         let samples = frame_samples(&project, t, fps, compositor.placement().frame().width());
         assert_eq!(samples.len() as u64, f["blurSamples"].as_u64().unwrap(), "{name} t={t}");
         compositor.draw_samples(&samples);

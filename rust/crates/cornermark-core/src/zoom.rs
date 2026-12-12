@@ -49,7 +49,7 @@ impl Zoom {
 /// Zero speed and zero acceleration at both ends, the fastest point exactly halfway (Swift
 /// `ZoomCurve.smootherstep`).
 pub fn smootherstep(u: f64) -> f64 {
-    let x = u.max(0.0).min(1.0);
+    let x = u.clamp(0.0, 1.0);
     x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
 }
 

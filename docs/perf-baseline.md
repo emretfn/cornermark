@@ -48,3 +48,21 @@ follow-cursor zooms, its pointer and its motion blur come with V3 and V4, so eac
 Swift's averages about ten (35 745 drawings for 3600 frames). In both apps the hardware encoder is the limit at this size: the Rust export spends about
 30 s of its 40 waiting for the encoder to take the next frame, so the drawing V3 adds stays under it as long as it
 runs on the GPU. Re-measure when V3 and V4 land. (The movie is 180 MB; the exported file 408 MB, as Swift's.)
+
+### One-minute export with zooms and motion blur (V3, 2026-12-12, same Mac)
+
+Same command and movie; the example now builds Swift's `heavy` project in full: three follow-cursor zooms (2.2×, 3×,
+1.8×), the moving pointer with clicks, motion blur at 180° over zooms and pointer (scenario `heavy-v3`). The pointer
+and click layers themselves are V4's, so the pointer only steers the zooms and the blur's sample counts here. As in
+Swift every frame is blurred (the pointer never rests); frames where only the pointer moves draw the recording once,
+frames where the camera moves average up to 64 placements in one GPU pass.
+
+| Runs | Wall | CPU | Peak RSS |
+| --- | --- | --- | --- |
+| 5, Mac shared with other builds (load 6–47) | 40.21 s, 41.45 s, 40.61 s, 42.74 s, 47.06 s | 22–23 s | 0.69 GB |
+
+Median **41.4 s** against Swift's 41.0 s (71 s CPU, 1.3 GB); the two runs at the lowest load, 40.2 s and 40.6 s, sit at
+V1's 40.1 s, which suggests the hardware encoder is still the limit and the GPU blur hides under it. Not a clean
+measurement: other agents' builds kept the load between 6 and 47 (three earlier runs at load 24–110 took 74–249 s).
+**Re-measure on an idle Mac.** Before the nine-fetch filter for enlarged pictures, one 2816 × 1696 frame averaging 16
+placements took 46 ms on the GPU (load ≈ 110); after it, 12 ms.

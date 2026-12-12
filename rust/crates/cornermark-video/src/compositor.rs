@@ -123,7 +123,7 @@ struct Draw {
     pad: f32,
     texels: [f32; 2],
     picture: [f32; 4],
-    /// Mode 2: how many `placements` the recording averages.
+    /// Mode 3: how many `placements` the recording averages.
     count: u32,
     pad1: [u32; 3],
     placements: [[f32; 4]; MAX_PLACEMENTS],
@@ -415,7 +415,7 @@ impl Compositor {
             let bounds = bounds.intersection(&Rect::new(0.0, 0.0, f64::from(p.width), f64::from(p.height)));
             let draw = Draw {
                 target: [w, h],
-                mode: if blurred { 2 } else { 1 },
+                mode: if blurred { 3 } else { 1 },
                 clip_on: u32::from(framed),
                 quad: rect(&bounds),
                 frame: rect(&frame),

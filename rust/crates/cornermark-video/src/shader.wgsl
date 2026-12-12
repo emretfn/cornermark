@@ -1,6 +1,6 @@
 // The video compositor's one shader (Swift `ExportFrameRenderer.draw`). Two draws per frame:
 // mode 0 copies the backdrop (fill and shadow, drawn once on the CPU) pixel for pixel; mode 1
-// draws the recording where the crop puts it, clipped to the rounded frame; mode 2 is mode 1 for
+// draws the recording where the crop puts it, clipped to the rounded frame; mode 3 is mode 1 for
 // a motion-blurred frame: the mean of the recording at every placement in `placements` (Swift
 // `SampleAccumulator`, which averages one drawing per placement). Everything is in
 // target pixels, y down, on 8-bit sRGB-encoded values as CoreGraphics composites them.
@@ -19,7 +19,7 @@ struct Draw {
     texels: vec2<f32>,
     // Where the whole picture lands (x, y, w, h).
     picture: vec4<f32>,
-    // Mode 2: how many of `placements` to average.
+    // Mode 3: how many of `placements` to average.
     count: u32,
     _pad1: u32,
     _pad2: u32,
@@ -149,7 +149,7 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     if cov <= 0.0 {
         discard;
     }
-    if d.mode == 2u {
+    if d.mode == 3u {
         var mean = vec3<f32>(0.0, 0.0, 0.0);
         for (var i = 0u; i < d.count; i = i + 1u) {
             // A placement that leaves `p` uncovered (a zoom spilling into a ratio's black bars
