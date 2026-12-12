@@ -5,7 +5,8 @@
 //! `capture-all-in-one`, …); with `--capture-countdown` the timer's countdown; with
 //! `--permission-window` the Screen Recording permission window; with `--quick-access` a Quick
 //! Access card (`card`, `card-hover`, `card-large-hover`); with `--pin` a pinned screenshot (`pin`,
-//! `pin-hover`, `pin-faded`).
+//! `pin-hover`, `pin-faded`); with `--recording-bar` the recording control bar (`bar-recording`,
+//! `bar-paused`, `bar-armed`, `bar-countdown`).
 
 // No console window behind the app on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -33,6 +34,8 @@ fn main() {
         cornermark::quick_access::card::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--quick-access")).run();
     } else if headless && args.iter().any(|a| a == "--pin") {
         cornermark::pins::view::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--pin")).run();
+    } else if headless && args.iter().any(|a| a == "--recording-bar") {
+        cornermark::recording::controls::preview_app().args(args.into_iter().skip(1).filter(|a| a != "--recording-bar")).run();
     } else if headless && args.iter().any(|a| a == "--permission-window") {
         cornermark::permission::app().args(args.into_iter().skip(1).filter(|a| a != "--permission-window")).run();
     } else if headless {

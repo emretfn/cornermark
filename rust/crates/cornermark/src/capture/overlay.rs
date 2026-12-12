@@ -51,6 +51,8 @@ pub struct Pane {
     pub width_edit: rune::TextEdit,
     pub height_edit: rune::TextEdit,
     pub aspect_menu: cornermark_design::SelectState,
+    /// What the recording panel's toggles, options and help reach (R2).
+    pub panel: super::record_panel::SharedHooks,
 }
 
 impl std::fmt::Debug for Pane {
@@ -70,6 +72,7 @@ impl Pane {
             width_edit: rune::TextEdit::default(),
             height_edit: rune::TextEdit::default(),
             aspect_menu: cornermark_design::SelectState::default(),
+            panel: super::record_panel::SharedHooks::default(),
         }
     }
 
@@ -222,13 +225,24 @@ pub fn view(pane: &Pane, cx: &mut Cx<Pane>) -> El {
     }
     if let Some(m) = machine {
         let picture = guard.as_ref().and_then(|s| s.display(pane.display.id)).map(|d| &d.image);
-        let pill = super::toolbar::place(m, super::toolbar::pill_size()).map(|(d, r)| (d.id == pane.display.id, pane.local(&r)));
+        // The all-in-one toolbar, or in a recording the recording panel. One of them, never both.
+        let recording = m.config.intent == Intent::Record;
+        let placed = if recording {
+            super::record_panel::place(m, super::record_panel::pill_size())
+        } else {
+            super::toolbar::place(m, super::toolbar::pill_size())
+        };
+        let pill = placed.map(|(d, r)| (d.id == pane.display.id, pane.local(&r)));
         let avoid = pill.and_then(|(here, r)| here.then_some(r));
         for part in chrome(pane, m, picture, avoid, t) {
             root = root.child(part);
         }
         if let Some(local) = avoid {
-            root = root.child(super::toolbar::view(pane, m, local, t, cx));
+            root = root.child(if recording {
+                super::record_panel::view(pane, m, local, t, cx)
+            } else {
+                super::toolbar::view(pane, m, local, t, cx)
+            });
         }
     }
     root
@@ -612,6 +626,18 @@ pub const SCENES: &[Scene] = &[
         p.send(Input::Down(Point::new(150.0, 330.0), m));
         p.send(Input::Drag(Point::new(450.0, 170.0), m));
         p.send(Input::Up(Point::new(450.0, 170.0), m));
+    }),
+    ("capture-recording", |p| {
+        // The recording overlay with an area selected: its panel sits in the middle of the area.
+        let displays = cornermark_capture::synthetic::golden_displays();
+        let geometry = displays.iter().map(|d| d.geometry.clone()).collect();
+        let mut config = cornermark_core::selection::MachineConfig::new(cornermark_core::selection::Flow::Adjustable, geometry);
+        config.intent = Intent::Record;
+        *p.session.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session::new(displays, config, Point::new(200.0, 250.0)));
+        let m = Modifiers::NONE;
+        p.send(Input::Down(Point::new(40.0, 380.0), m));
+        p.send(Input::Drag(Point::new(560.0, 40.0), m));
+        p.send(Input::Up(Point::new(560.0, 40.0), m));
     }),
 ];
 
