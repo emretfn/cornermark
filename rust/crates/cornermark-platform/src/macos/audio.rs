@@ -528,6 +528,73 @@ pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError
     }
 }
 
+/// Copies every video sample of `input` into `output` without decoding (the passthrough export
+/// Swift's `RecordingRecovery` runs): a fragmented file cut off by a crash becomes a plain one.
+pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
+    // SAFETY: AVFoundation calls with retained arguments; the input is fed from this thread.
+    unsafe {
+        let asset = AVURLAsset::URLAssetWithURL_options(&file_url(input), None);
+        let media = AVMediaTypeVideo.ok_or(MediaError::Unsupported)?;
+        #[allow(deprecated)]
+        let tracks = asset.tracksWithMediaType(media);
+        let track = tracks.firstObject().ok_or_else(|| MediaError::Failed("the video has no pictures".into()))?;
+        let reader = AVAssetReader::assetReaderWithAsset_error(&asset).map_err(|e| MediaError::Failed(describe(Some(e), "No reader")))?;
+        let pictures = AVAssetReaderTrackOutput::initWithTrack_outputSettings(AVAssetReaderTrackOutput::alloc(), &track, None);
+        let pictures_out: &AVAssetReaderOutput = &pictures;
+        reader.addOutput(pictures_out);
+        let file_type = AVFileTypeMPEG4.ok_or(MediaError::Unsupported)?;
+        let writer = AVAssetWriter::assetWriterWithURL_fileType_error(&file_url(output), file_type)
+            .map_err(|e| MediaError::Failed(describe(Some(e), "Could not create the writer")))?;
+        let formats = track.formatDescriptions();
+        let hint = formats.firstObject().map(|f| Retained::cast_unchecked::<CMFormatDescription>(f));
+        let input = AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings_sourceFormatHint(media, None, hint.as_deref());
+        input.setExpectsMediaDataInRealTime(false);
+        input.setTransform(track.preferredTransform());
+        if !writer.canAddInput(&input) {
+            return Err(MediaError::Failed("the track could not be added".into()));
+        }
+        writer.addInput(&input);
+        if !reader.startReading() || !writer.startWriting() {
+            let why = describe(writer.error().or_else(|| reader.error()), "the file could not be started");
+            return Err(MediaError::Failed(why));
+        }
+        writer.startSessionAtSourceTime(track.timeRange().start);
+        let started = Instant::now();
+        loop {
+            if !input.isReadyForMoreMediaData() {
+                if started.elapsed() > FINISH_TIMEOUT {
+                    writer.cancelWriting();
+                    return Err(MediaError::Failed("the pictures could not be copied in time".into()));
+                }
+                std::thread::sleep(Duration::from_micros(200));
+                continue;
+            }
+            match pictures_out.copyNextSampleBuffer() {
+                Some(sample) if input.appendSampleBuffer(&sample) => {}
+                _ => break,
+            }
+        }
+        input.markAsFinished();
+        if reader.status() == AVAssetReaderStatus::Failed {
+            writer.cancelWriting();
+            return Err(MediaError::Failed(describe(reader.error(), "the pictures could not be read")));
+        }
+        let range = track.timeRange();
+        writer.endSessionAtSourceTime(objc2_core_media::CMTimeAdd(range.start, range.duration));
+        let (tx, rx) = mpsc::channel::<()>();
+        let done = RcBlock::new(move || {
+            let _ = tx.send(());
+        });
+        writer.finishWritingWithCompletionHandler(&done);
+        rx.recv_timeout(FINISH_TIMEOUT).map_err(|_| MediaError::Failed("the file was not finished in time".into()))?;
+        if writer.status() == AVAssetWriterStatus::Completed {
+            Ok(())
+        } else {
+            Err(MediaError::Failed(describe(writer.error(), "the file could not be finished")))
+        }
+    }
+}
+
 pub fn host_clock_ns() -> i64 {
     // SAFETY: reading the host clock.
     unsafe { nanos(CMClockGetTime(&CMClockGetHostTimeClock())) }

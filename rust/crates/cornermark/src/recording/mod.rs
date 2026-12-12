@@ -16,8 +16,16 @@
 //! With the camera on, the recorder draws the camera into every frame (a GIF's too, as in Swift)
 //! and a bubble shows it over the area ([`camera`], R4).
 //!
-//! `style=gif` films a hidden video and makes the GIF from it once it ends ([`gif`], R6). A project
-//! (R7) reports "not available yet" ([`style_ticket`]).
+//! `style=gif` films a hidden video and makes the GIF from it once it ends ([`gif`], R6).
+//!
+//! `style=editing` records a project (R7): a `.cornermarkvideo` folder holding `screen.mp4` (no
+//! pointer in the picture), the pointer, clicks and keys as tracks in `project.json`, the sound
+//! tracks as `mic.m4a` and `system.m4a`, and the camera as `camera.mp4`, each on the video's
+//! timeline and byte-compatible with the Swift app ([`cornermark_core::project`]). The panel's help
+//! button explains it ([`help`]).
+//!
+//! Every recording is noted in a journal while it runs ([`journal`]); a recording the app never
+//! finished is recovered at the next launch ([`Recordings::recover`]).
 //!
 //! Sound ([`audio`], R3): with the microphone or system audio on in Settings > Audio (or the
 //! recording panel's toggles), the Microphone track and the System audio track are written beside
@@ -28,7 +36,9 @@ pub mod audio;
 pub mod camera;
 pub mod controls;
 pub mod gif;
+pub mod help;
 pub mod input;
+pub mod journal;
 pub mod self_test;
 pub mod sources;
 
@@ -47,7 +57,7 @@ use cornermark_record::{
     ScreenFrameSource, SystemEncoders, TrackKind, exclusion::ContentExclusion,
 };
 
-use crate::dispatch::{Feature, Outcome};
+use crate::dispatch::Outcome;
 use crate::hud::Hud;
 use crate::settings::{RecordingPreferences, SharedStore, lock};
 use crate::url_action::{CameraChange, FullScreen, RecordingControl, RecordingStyle, RecordingTarget};
@@ -273,8 +283,12 @@ impl Saved {
         if self.area.width() > 0.0 { f64::from(self.pixel_size.0) / self.area.width() } else { 1.0 }
     }
 
-    /// The file's name, as the HUD and the logs say it.
+    /// The file's name, as the HUD and the logs say it; a project's without its package extension
+    /// (Swift `RecordingProjectFile.displayName`).
     pub fn name(&self) -> String {
+        if self.style == RecordingStyle::Editing {
+            return cornermark_core::project::ProjectFile::display_name(&self.path);
+        }
         self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
     }
 
@@ -287,7 +301,11 @@ impl Saved {
                 Err(e) => eprintln!("cornermark: recording poster unavailable file={}: {e}", self.name()),
             }
         }
-        match cornermark_platform::media::first_frame(&self.path) {
+        let video = match self.style {
+            RecordingStyle::Editing => cornermark_core::project::ProjectFile::video_file(&self.path),
+            _ => self.path.clone(),
+        };
+        match cornermark_platform::media::first_frame(&video) {
             Ok(f) => {
                 let mut rgba = Vec::with_capacity(f.width as usize * f.height as usize * 4);
                 for y in 0..f.height {
@@ -319,19 +337,56 @@ struct Request {
     target: RecordingTarget,
     style: RecordingStyle,
     preferences: RecordingPreferences,
-    /// The file the recorder writes: the video, or a GIF's hidden video.
+    /// The file the recorder writes: the video, a GIF's hidden video, or a project's `screen.mp4`.
     path: PathBuf,
     /// The GIF made from `path` once the recording ends.
     gif: Option<PathBuf>,
+    /// A project's `.cornermarkvideo` folder, which holds `path` and the tracks.
+    project: Option<PathBuf>,
 }
 
-/// The styles this build cannot finish yet. Each is a seam its ticket fills: R7 the Project
-/// (`style=editing`, a `.cornermarkvideo` folder with the pointer and the tracks apart). Until then
-/// it records nothing and says so.
-pub fn style_ticket(style: RecordingStyle) -> Option<&'static str> {
-    match style {
-        RecordingStyle::Video | RecordingStyle::Gif => None,
-        RecordingStyle::Editing => Some("R7"),
+impl Request {
+    /// Where the recording lands (Swift `destination.location`): the MP4, the GIF or the project folder.
+    fn location(&self) -> &Path {
+        self.project.as_deref().or(self.gif.as_deref()).unwrap_or(&self.path)
+    }
+
+    fn format(&self) -> cornermark_core::capture_store::VideoFormat {
+        use cornermark_core::capture_store::VideoFormat;
+        match self.style {
+            RecordingStyle::Video => VideoFormat::Video,
+            RecordingStyle::Editing => VideoFormat::Project,
+            RecordingStyle::Gif => VideoFormat::Gif,
+        }
+    }
+
+    /// Where a sound track is written while recording (Swift `RecordingOutput.audioFile`): a
+    /// project keeps it in its folder, a video hidden beside the file until it is mixed in.
+    fn track_file(&self, kind: TrackKind) -> PathBuf {
+        use cornermark_core::project::ProjectFile;
+        match &self.project {
+            Some(folder) => folder.join(if kind == TrackKind::Microphone { ProjectFile::MICROPHONE } else { ProjectFile::SYSTEM_AUDIO }),
+            None => audio::track_file(kind, &self.path),
+        }
+    }
+}
+
+/// A project package that never overwrites: " 2", " 3" … (Swift `RecordingOutput.uniqueFolder`).
+pub fn unique_folder(folder: &Path, now: [i32; 6]) -> PathBuf {
+    unique_file(folder, now, cornermark_core::project::ProjectFile::PACKAGE_EXTENSION)
+}
+
+/// Makes the pointer source a project records (Swift `env.pointerSource`).
+pub type MakePointer = Arc<dyn Fn() -> Box<dyn cornermark_record::pointer::PointerSource> + Send + Sync>;
+
+/// The real pointer, read 120 times a second; the scripted tour in an isolated debug instance, so a
+/// scripted run never reads the developer's mouse (Swift `env.pointerSource`).
+pub fn pointer_for_this_instance() -> MakePointer {
+    use cornermark_record::pointer::{LivePointerSource, PointerSource, ScriptedPointerSource};
+    if audio::isolated() {
+        Arc::new(|| Box::new(ScriptedPointerSource::tour()) as Box<dyn PointerSource>)
+    } else {
+        Arc::new(|| Box::new(LivePointerSource::default()) as Box<dyn PointerSource>)
     }
 }
 
@@ -389,6 +444,8 @@ struct State {
     last_saved: Option<PathBuf>,
     /// The camera's look while a recording with the camera runs (Swift `cameraLook`).
     camera_look: Option<CameraLook>,
+    /// The running take's note in the journal (Swift `journalEntry`).
+    journal_entry: Option<journal::Entry>,
 }
 
 /// Hears every camera picture while a recording with the camera runs, on the camera's thread.
@@ -415,6 +472,8 @@ struct Inner {
     me: OnceLock<Weak<Inner>>,
     camera: Mutex<Option<camera::CameraServices>>,
     camera_pictures: Mutex<Option<CameraPictureListener>>,
+    pointer: Mutex<Option<MakePointer>>,
+    journal: Mutex<Option<journal::Journal>>,
 }
 
 impl Recordings {
@@ -430,6 +489,8 @@ impl Recordings {
             me: OnceLock::new(),
             camera: Mutex::default(),
             camera_pictures: Mutex::default(),
+            pointer: Mutex::default(),
+            journal: Mutex::default(),
         });
         inner.me.set(Arc::downgrade(&inner)).ok();
         Recordings(inner)
@@ -484,6 +545,58 @@ impl Recordings {
             toggles.set_access(crate::capture::record_panel::RecordingSource::Camera, services.access.clone());
         }
         *self.0.camera.lock().unwrap_or_else(|e| e.into_inner()) = Some(services);
+    }
+
+    /// Where a project's pointer track comes from (R7; Swift `env.pointerSource`). Without it a
+    /// project records no pointer.
+    pub fn set_pointer(&self, make: MakePointer) {
+        *self.0.pointer.lock().unwrap_or_else(|e| e.into_inner()) = Some(make);
+    }
+
+    /// Notes every recording in `journal` while it runs, so a crash leaves what it filmed for
+    /// [`Recordings::recover`] (Swift `env.recordingJournal`). Without it nothing is noted.
+    pub fn set_journal(&self, journal: Option<journal::Journal>) {
+        *self.0.journal.lock().unwrap_or_else(|e| e.into_inner()) = journal;
+    }
+
+    /// Finishes every recording a crash cut off, lists it unless `is_listed` says History already
+    /// has it, and says so (Swift `AppCoordinator.recoverRecordings`). Off the UI thread.
+    pub fn recover(&self, is_listed: &dyn Fn(&Path) -> bool) {
+        let inner = &self.0;
+        let Some(journal) = inner.journal.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+        for entry in journal.entries() {
+            let name = entry.location.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match journal::recover(&entry, &gif::live_convert()) {
+                Ok(finished) => {
+                    let listed = is_listed(&entry.location);
+                    let saved = Saved {
+                        path: finished.location.clone(),
+                        style: match finished.format {
+                            cornermark_core::capture_store::VideoFormat::Video => RecordingStyle::Video,
+                            cornermark_core::capture_store::VideoFormat::Project => RecordingStyle::Editing,
+                            cornermark_core::capture_store::VideoFormat::Gif => RecordingStyle::Gif,
+                        },
+                        duration: finished.duration,
+                        pixel_size: finished.pixel_size,
+                        kind: finished.kind,
+                        area: Rect::new(0.0, 0.0, entry.point_width, entry.point_height),
+                    };
+                    if !listed {
+                        inner.deliver(&saved);
+                    }
+                    eprintln!(
+                        "cornermark: recording recovered location={name} format={} seconds={:.3} size={}x{} alreadyListed={listed}",
+                        entry.format.raw(),
+                        finished.duration,
+                        finished.pixel_size.0,
+                        finished.pixel_size.1
+                    );
+                    (inner.services.notice)(Hud { message: tr("Recovered a recording that was cut off"), symbol: "arrow.uturn.backward.circle.fill" });
+                }
+                Err(e) => eprintln!("cornermark: recording not recovered location={name}: {e}"),
+            }
+            journal.close(&entry);
+        }
     }
 
     /// Hears every camera picture from now on (the bubble on screen; Swift `cameraFeed`).
@@ -561,10 +674,6 @@ impl Recordings {
     /// Starts recording `target` (Swift `AppCoordinator.startRecording` + `RecordingController.start`).
     pub fn start(&self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
         let inner = &self.0;
-        if let Some(ticket) = style_ticket(style) {
-            eprintln!("cornermark: recording refused: style {style:?} arrives with {ticket}");
-            return Outcome::NotAvailableYet(Feature::Recording);
-        }
         if inner.lock().phase.is_some() {
             eprintln!("cornermark: recording refused: one is already running");
             return Outcome::Done;
@@ -588,13 +697,24 @@ impl Recordings {
             (inner.services.notice)(Hud::warning(&tr("Could not save the recording")));
             return Outcome::Done;
         }
-        let (path, gif) = if style == RecordingStyle::Gif {
-            let gif = unique_file(&settings_folder, (inner.services.now)(), "gif");
-            (gif::film_of(&gif), Some(gif))
-        } else {
-            (unique_file(&settings_folder, (inner.services.now)(), "mp4"), None)
+        let now = (inner.services.now)();
+        let (path, gif, project) = match style {
+            RecordingStyle::Gif => {
+                let gif = unique_file(&settings_folder, now, "gif");
+                (gif::film_of(&gif), Some(gif), None)
+            }
+            RecordingStyle::Video => (unique_file(&settings_folder, now, "mp4"), None, None),
+            RecordingStyle::Editing => {
+                let folder = unique_folder(&settings_folder, now);
+                if let Err(e) = std::fs::create_dir(&folder) {
+                    eprintln!("cornermark: recording refused: cannot create the project folder: {e}");
+                    (inner.services.notice)(Hud::warning(&tr("Could not save the recording")));
+                    return Outcome::Done;
+                }
+                (folder.join(cornermark_core::project::ProjectFile::VIDEO), None, Some(folder))
+            }
         };
-        inner.launch_take(Request { target, style, preferences, path, gif }, source);
+        inner.launch_take(Request { target, style, preferences, path, gif, project }, source);
         Outcome::Done
     }
 
@@ -730,8 +850,14 @@ impl Inner {
             }
             _ => request.preferences.audio.clone(),
         };
-        let (microphone, system, hearing, sound) = self.sound(&audio, &mut *source, &request.path);
+        let (microphone, system, hearing, sound) = self.sound(&audio, &mut *source, &request);
         let mut recorder = Recorder::new(source, self.services.encoders.clone(), &request.path, options.bits_per_pixel);
+        // A finished video or GIF has its pointer in the picture, so nothing watches it.
+        if request.style == RecordingStyle::Editing
+            && let Some(make) = self.pointer.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        {
+            recorder = recorder.with_pointer(make());
+        }
         if let Some(m) = microphone {
             recorder = recorder.with_microphone(m);
         }
@@ -741,6 +867,11 @@ impl Inner {
         let (recorder, camera_look) = match self.camera_recording(&request.preferences) {
             Some(camera) => {
                 let look = camera.look.clone();
+                // A project writes the camera to its own file beside the video.
+                let camera = match &request.project {
+                    Some(folder) => camera.output(&folder.join(cornermark_core::project::ProjectFile::CAMERA)),
+                    None => camera,
+                };
                 (recorder.with_camera(camera), Some(look))
             }
             None => (recorder, None),
@@ -811,6 +942,7 @@ impl Inner {
             if let Some(r) = recorder {
                 r.lock().unwrap_or_else(|e| e.into_inner()).cancel();
             }
+            me.close_journal();
             match request.filter(|_| again) {
                 Some(request) => {
                     eprintln!("cornermark: recording restarted discarded={seconds:.3}");
@@ -877,6 +1009,7 @@ impl Inner {
             h.restart(clock_now());
         }
         self.log_audio(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
+        self.open_journal(area);
         self.log_input(&recorder.lock().unwrap_or_else(|e| e.into_inner()));
         let (writer, camera_failed) = {
             let r = recorder.lock().unwrap_or_else(|e| e.into_inner());
@@ -954,7 +1087,8 @@ impl Inner {
         match (result, request) {
             (Ok(report), Some(request)) => {
                 self.log_audio_finished(&report, &recorder.lock().unwrap_or_else(|e| e.into_inner()));
-                if !report.audio.is_empty() {
+                // Only a finished video carries its sound in the file; a project keeps its tracks apart.
+                if request.style == RecordingStyle::Video && !report.audio.is_empty() {
                     self.mix_sound(&report);
                 }
                 let v = &report.video;
@@ -966,8 +1100,33 @@ impl Inner {
                     kind: capture_kind(request.target),
                     area: report.area,
                 };
+                if let Some(folder) = &request.project {
+                    // The panel's cursor, clicks and keystrokes settings are the project's first look
+                    // (Swift `finish`). Voice cleanup is prepared by the editor (V5/V6).
+                    let mut project = report.project();
+                    project.edits.cursor.is_visible = request.preferences.show_cursor;
+                    project.edits.clicks = input::highlight(&request.preferences);
+                    project.edits.keystrokes = input::keystrokes(&request.preferences);
+                    if let Err(e) = cornermark_core::project::ProjectFile::write(&project, folder) {
+                        eprintln!("cornermark: recording failed to finish: {e}");
+                        self.reset();
+                        (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
+                        return;
+                    }
+                    saved.path = folder.clone();
+                    saved.duration = project.source.duration;
+                }
+                // A GIF's journal entry stays open until the GIF is written, so a crash while it is
+                // made is recovered at the next launch.
+                let entry = self.lock().journal_entry.take();
+                let journal = self.journal.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                if request.gif.is_none()
+                    && let (Some(e), Some(j)) = (&entry, &journal)
+                {
+                    j.close(e);
+                }
                 eprintln!(
-                    "cornermark: recording finished file={} style={} frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{}",
+                    "cornermark: recording finished file={} style={} frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{} pointerSamples={}",
                     saved.name(),
                     style_name(request.style),
                     v.frames_written,
@@ -978,14 +1137,16 @@ impl Inner {
                     v.file_bytes,
                     v.bit_rate,
                     v.format.width,
-                    v.format.height
+                    v.format.height,
+                    report.pointer.len()
                 );
                 if let Some(c) = &report.camera {
                     let b = &c.bubble;
                     eprintln!(
-                        "cornermark: recording camera finished pictures={} filled={} file=none fullScreenSpans={} shape={} size={} corner={} mirrored={}",
+                        "cornermark: recording camera finished pictures={} filled={} file={} fullScreenSpans={} shape={} size={} corner={} mirrored={}",
                         c.pictures,
                         c.filled,
+                        c.file.as_deref().and_then(Path::file_name).map_or_else(|| "none".into(), |n| n.to_string_lossy().into_owned()),
                         b.full_screen.len(),
                         b.shape.raw(),
                         b.size.raw(),
@@ -999,7 +1160,11 @@ impl Inner {
                 self.reset();
                 // The recorder is free again while the GIF is made, so a new recording can start.
                 if let Some(out) = &request.gif {
-                    match gif::finish_gif(&gif::live_convert(), out) {
+                    let finished = gif::finish_gif(&gif::live_convert(), out);
+                    if let (Some(e), Some(j)) = (&entry, &journal) {
+                        j.close(e);
+                    }
+                    match finished {
                         gif::Finished::Gif(made) => {
                             saved.path = made.path;
                             saved.duration = made.duration;
@@ -1016,13 +1181,7 @@ impl Inner {
                     }
                     self.lock().last_saved = Some(saved.path.clone());
                 }
-                let listeners = self.saved.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                if listeners.is_empty() {
-                    (self.services.notice)(Hud::done(&tr_args("Saved {name}", &[("name", saved.name().into())])));
-                }
-                for l in listeners {
-                    l(&saved);
-                }
+                self.deliver(&saved);
             }
             (Err(e), _) => {
                 eprintln!("cornermark: recording failed to finish: {e}");
@@ -1030,6 +1189,36 @@ impl Inner {
                 (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
             }
             (Ok(_), None) => self.reset(),
+        }
+    }
+
+    /// Hands a saved recording to Quick Access and History, or names it in a HUD when nothing listens.
+    fn deliver(&self, saved: &Saved) {
+        let listeners = self.saved.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if listeners.is_empty() {
+            (self.services.notice)(Hud::done(&tr_args("Saved {name}", &[("name", saved.name().into())])));
+        }
+        for l in listeners {
+            l(saved);
+        }
+    }
+
+    /// Notes the take in the journal once it films (Swift `launch`).
+    fn open_journal(&self, area: Rect) {
+        let Some(journal) = self.journal.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+        let Some((location, format, kind)) =
+            self.lock().request.as_ref().map(|r| (r.location().to_path_buf(), r.format(), capture_kind(r.target)))
+        else {
+            return;
+        };
+        let entry = journal.open(&location, format, kind, area);
+        self.lock().journal_entry = entry;
+    }
+
+    fn close_journal(&self) {
+        let entry = self.lock().journal_entry.take();
+        if let (Some(e), Some(j)) = (entry, self.journal.lock().unwrap_or_else(|e| e.into_inner()).clone()) {
+            j.close(&e);
         }
     }
 
@@ -1075,7 +1264,7 @@ impl Inner {
         &self,
         prefs: &crate::settings::AudioPreferences,
         source: &mut dyn FrameSource,
-        film: &Path,
+        request: &Request,
     ) -> (Option<AudioRecording>, Option<AudioRecording>, Option<audio::MicrophoneHearing>, Sound) {
         let services = &self.services.audio;
         let (mut microphone, mut system, mut hearing, mut sound) = (None, None, None, Sound::default());
@@ -1092,7 +1281,7 @@ impl Inner {
                     .into_iter()
                     .find(|d| Some(&d.id) == prefs.microphone_id.as_ref())
                     .map_or_else(|| "default".to_string(), |d| d.name);
-                microphone = Some(AudioRecording::new(mic, &audio::track_file(TrackKind::Microphone, film)).mono(prefs.mono).on_chunk(
+                microphone = Some(AudioRecording::new(mic, &request.track_file(TrackKind::Microphone)).mono(prefs.mono).on_chunk(
                     Arc::new(move |chunk| {
                         h.hear_chunk(chunk);
                         levels.lock().unwrap_or_else(|e| e.into_inner()).add(chunk);
@@ -1107,7 +1296,7 @@ impl Inner {
             if sound.kind == "none" {
                 sound.kind = s.kind();
             }
-            system = Some(AudioRecording::new(s, &audio::track_file(TrackKind::System, film)));
+            system = Some(AudioRecording::new(s, &request.track_file(TrackKind::System)));
         }
         sound.mono = prefs.mono;
         (microphone, system, hearing, sound)
@@ -1194,10 +1383,19 @@ impl Inner {
     }
 
     fn reset(&self) {
-        {
+        self.close_journal();
+        let project = {
             let mut s = self.lock();
+            let project = s.request.as_ref().and_then(|r| r.project.clone());
             let (saved, take) = (s.last_saved.take(), s.take);
             *s = State { last_saved: saved, take, ..State::default() };
+            project
+        };
+        // A project that never filmed leaves no empty folder behind (Swift `reset`).
+        if let Some(folder) = project
+            && std::fs::read_dir(&folder).is_ok_and(|mut d| d.next().is_none())
+        {
+            let _ = std::fs::remove_dir(&folder);
         }
         self.changed();
     }
@@ -1254,6 +1452,15 @@ pub fn install(
         capturer.set_recording_sources(Arc::new(move || state.state()), Arc::new(move |source| toggle.toggle(source)));
         let refresh = capturer.clone();
         toggles.on_change(Arc::new(move || refresh.refresh_overlay()));
+        // The panel's help button: "What is a project recording?", above the overlay, which gets
+        // the keyboard back when it closes (Swift `showHelp`).
+        let back = capturer.clone();
+        let help = help::RecordingHelp::new(app.handle(), Arc::new(move || back.return_keys()));
+        let ui = app.handle();
+        capturer.set_recording_help(Arc::new(move || {
+            let help = help.clone();
+            ui.update(move |_, _| help.show());
+        }));
         // A saved recording goes the way a capture goes after delivery: its Quick Access card,
         // or a HUD naming it when the settings want no card (Swift `recordingFinished`).
         let (delivery, notice) = (capturer.clone(), recordings.0.services.notice.clone());

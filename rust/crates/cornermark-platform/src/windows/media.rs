@@ -183,6 +183,11 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
             .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
             .map(|v| v.Anonymous.Anonymous.Anonymous.uhVal as i64 * 100)
             .unwrap_or(0);
+        let nominal_fps = reader
+            .GetNativeMediaType(stream, 0)
+            .and_then(|t| t.GetUINT64(&MF_MT_FRAME_RATE))
+            .map(|r| if r as u32 == 0 { 0.0 } else { f64::from((r >> 32) as u32) / f64::from(r as u32) })
+            .unwrap_or(0.0);
         let mut times = Vec::new();
         loop {
             let (mut flags, mut time, mut sample) = (0u32, 0i64, None);
@@ -224,6 +229,6 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
                 break;
             }
         }
-        Ok(VideoInfo { width: w, height: h, frame_times_ns: times, duration_ns: duration })
+        Ok(VideoInfo { width: w, height: h, frame_times_ns: times, duration_ns: duration, nominal_fps })
     }
 }

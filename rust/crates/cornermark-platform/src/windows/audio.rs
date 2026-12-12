@@ -208,6 +208,13 @@ pub fn read_audio(path: &Path) -> Result<DecodedAudio, MediaError> {
     }
 }
 
+/// The Media Foundation sink writer writes no fragments: a file it did not finish has no index and
+/// does not open, and one that opens is complete. So a readable file is copied as it is.
+pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
+    crate::media::video_info(input)?;
+    std::fs::copy(input, output).map(|_| ()).map_err(|e| MediaError::Failed(e.to_string()))
+}
+
 pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError> {
     const RATE: u32 = 48_000;
     const BLOCK: usize = 4800;

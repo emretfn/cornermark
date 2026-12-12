@@ -332,6 +332,12 @@ pub fn read_video(path: &Path, limit: Option<usize>, each: &mut dyn FnMut(i64, &
         }
         let duration_ns =
             if duration.timescale > 0 { (i128::from(duration.value) * 1_000_000_000 / i128::from(duration.timescale)) as i64 } else { 0 };
-        Ok(crate::media::VideoInfo { width: size.width as u32, height: size.height as u32, frame_times_ns: times, duration_ns })
+        Ok(crate::media::VideoInfo {
+            width: size.width as u32,
+            height: size.height as u32,
+            frame_times_ns: times,
+            duration_ns,
+            nominal_fps: f64::from(track.nominalFrameRate()),
+        })
     }
 }
