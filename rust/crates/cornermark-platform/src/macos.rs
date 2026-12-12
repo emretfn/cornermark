@@ -242,3 +242,75 @@ pub fn swap_paths(a: &std::path::Path, b: &std::path::Path) -> std::io::Result<(
     // SAFETY: both are valid NUL-terminated paths that outlive the call.
     if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
+
+// Activation and the global Escape monitor (Swift `CaptureSession.start`).
+
+#[link(name = "ApplicationServices", kind = "framework")]
+unsafe extern "C" {
+    fn AXIsProcessTrusted() -> u8;
+}
+
+/// The app in front before ours, by process id.
+pub fn activate_app() -> Option<i32> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSWorkspace};
+    let mtm = MainThreadMarker::new()?;
+    let me = std::process::id() as i32;
+    let previous = NSWorkspace::sharedWorkspace().frontmostApplication().map(|a| a.processIdentifier()).filter(|&pid| pid > 0 && pid != me);
+    NSApplication::sharedApplication(mtm).activate();
+    previous
+}
+
+pub fn reactivate_app(pid: i32) {
+    use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+    if let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
+        app.activateFromApplication_options(&NSRunningApplication::currentApplication(), NSApplicationActivationOptions::empty());
+    }
+}
+
+/// An `NSEvent` global monitor; removed on drop.
+pub struct KeyWatch(objc2::rc::Retained<objc2::runtime::AnyObject>);
+
+// SAFETY: the monitor token is only an opaque handle that `removeMonitor:` takes back; AppKit
+// allows removing it from any thread.
+unsafe impl Send for KeyWatch {}
+
+impl Drop for KeyWatch {
+    fn drop(&mut self) {
+        // SAFETY: the token came from `addGlobalMonitorForEventsMatchingMask:handler:`.
+        unsafe { objc2_app_kit::NSEvent::removeMonitor(&self.0) };
+    }
+}
+
+pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> {
+    use objc2_app_kit::{NSEvent, NSEventMask};
+    objc2::MainThreadMarker::new()?;
+    // A read: it never shows the Accessibility prompt. Without the grant macOS delivers no keys
+    // to a global monitor, so Swift installs none.
+    // SAFETY: no arguments; returns a Boolean.
+    if unsafe { AXIsProcessTrusted() } == 0 {
+        return None;
+    }
+    let block = block2::RcBlock::new(move |event: std::ptr::NonNull<NSEvent>| {
+        // SAFETY: AppKit hands the handler a live event for the duration of the call.
+        if unsafe { event.as_ref() }.keyCode() == 53 {
+            on_escape();
+        }
+    });
+    NSEvent::addGlobalMonitorForEventsMatchingMask_handler(NSEventMask::KeyDown, &block).map(KeyWatch)
+}
+
+/// The frame and visible frame of the screen under the pointer, in global points.
+pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    use objc2_app_kit::{NSEvent, NSScreen};
+    let mtm = objc2::MainThreadMarker::new()?;
+    let p = NSEvent::mouseLocation();
+    let screens = NSScreen::screens(mtm);
+    let rect = |r: objc2_foundation::NSRect| [r.origin.x, r.origin.y, r.size.width, r.size.height];
+    let under = screens.iter().find(|s| {
+        let f = s.frame();
+        p.x >= f.origin.x && p.x < f.origin.x + f.size.width && p.y >= f.origin.y && p.y < f.origin.y + f.size.height
+    });
+    let screen = under.or_else(|| NSScreen::mainScreen(mtm))?;
+    Some((rect(screen.frame()), rect(screen.visibleFrame())))
+}

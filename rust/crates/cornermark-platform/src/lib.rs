@@ -168,6 +168,39 @@ pub fn play_capture_sound() {
     os::play_capture_sound();
 }
 
+/// Brings the app to the front so its overlay can take the keys (Swift `NSApp.activate()` in
+/// `CaptureSession.start`), and answers the app that was in front, by process id, so a cancelled
+/// capture can give it the focus back. Main thread only; `None` elsewhere and off macOS.
+pub fn activate_app() -> Option<i32> {
+    os::activate_app()
+}
+
+/// Gives the focus back to the app [`activate_app`] answered (Swift `previousApp?.activate()`).
+pub fn reactivate_app(pid: i32) {
+    os::reactivate_app(pid);
+}
+
+/// A running global key watch; dropping it removes it.
+pub struct KeyWatch {
+    _watch: os::KeyWatch,
+}
+
+/// Calls `on_escape` whenever Escape is pressed in any app, without taking the key from it (Swift
+/// `NSEvent.addGlobalMonitorForEvents` in `CaptureSession.start`). macOS installs it only when
+/// the app is trusted for Accessibility (read, never asked), as Swift does; Windows watches with a
+/// low-level keyboard hook, which needs no permission. Install it on the UI thread; `None` when
+/// nothing can watch.
+pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> {
+    os::watch_escape(on_escape).map(|w| KeyWatch { _watch: w })
+}
+
+/// The frame and the visible frame (without the menu bar and the Dock) of the display under the
+/// pointer, `[x, y, width, height]` in global points (Swift `NSScreen` under `mouseLocation`).
+/// Main thread only; `None` elsewhere and on systems not read yet.
+pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
+    os::pointer_screen()
+}
+
 /// Still pictures of the screen (the Capture boundary's system side). Coordinates are global
 /// AppKit points: y up, origin at the bottom left of the main display.
 ///

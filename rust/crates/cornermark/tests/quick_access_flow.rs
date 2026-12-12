@@ -75,6 +75,7 @@ fn a_capture_shows_a_card_whose_buttons_copy_and_save_and_a_swipe_dismisses_it()
             screen_permission: Arc::new(|| true),
             pointer: Arc::new(|| Some(Point::new(50.0, 350.0))),
             ask_permission: Arc::new(|| {}),
+            desktop: Arc::new(Arc::new(cornermark::capture::desktop::FakeDesktop::default())),
         },
     );
     let start = Instant::now();
