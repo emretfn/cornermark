@@ -87,6 +87,10 @@ pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
     save_file(name, &["cornermark"])
 }
 
+pub fn save_video_project_file(name: &str) -> Option<std::path::PathBuf> {
+    save_file(name, &["cornermarkvideo"])
+}
+
 pub use image::decode_image;
 
 fn save_file(name: &str, extensions: &[&str]) -> Option<std::path::PathBuf> {
