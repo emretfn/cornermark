@@ -76,3 +76,31 @@ fn a_paused_preview_shows_the_frame_at_the_playhead_and_playing_follows_the_cloc
     let f = wait(&rx, &preview, |f| f.rgba[0..3] != first.rgba[0..3]);
     assert_eq!(f.time, 0.0);
 }
+
+#[test]
+fn the_preview_follows_zooms_and_shows_motion_blur_only_while_paused() {
+    use cornermark_core::project::{Zoom, ZoomMode, ZoomPoint};
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("p.cornermarkvideo");
+    let Some(mut project) = support::project(&folder, 320, 180, 30, 60, &[]) else { return };
+    project.edits.zooms = vec![Zoom { mode: ZoomMode::Manual, center: ZoomPoint { x: 0.25, y: 0.5 }, ..Zoom::new(0.2, 1.8) }];
+    let (tx, rx) = mpsc::channel();
+    let notify = std::sync::Arc::new(move || {
+        let _ = tx.send(());
+    });
+    let preview = Preview::new(Gpu::new().expect("a GPU"), folder.join("screen.mp4"), project, None, (320, 180), notify);
+    wait(&rx, &preview, |_| true);
+    // Paused in the move in: the blurred frame. In the hold: sharp, at 2× on the left half, so
+    // x = 200 shows source block 3 (frame 30 = 0b0000011110: black) instead of block 6 (white).
+    preview.pause(0.5);
+    assert!(wait(&rx, &preview, |f| f.time == 0.5).blurred);
+    preview.pause(1.0);
+    let held = wait(&rx, &preview, |f| f.time == 1.0);
+    assert!(!held.blurred);
+    let i = (90 * 320 + 200) * 4;
+    assert!(held.rgba[i..i + 3].iter().all(|&c| c < 60), "{:?}", &held.rgba[i..i + 3]);
+    // Playing through the move out: every frame sharp.
+    preview.play(1.2, Instant::now());
+    let playing = wait(&rx, &preview, |f| f.time > 1.3 && f.time < 1.7);
+    assert!(!playing.blurred);
+}

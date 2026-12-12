@@ -1,0 +1,454 @@
+//! Zooms in the editor (Swift `ZoomLaneView`, `ZoomPanel` and `VideoEditorWindowController`'s
+//! zoom edits): the zoom lane above the clips, where a click adds a zoom of the default length and
+//! a drag one over the dragged stretch, a zoom's body moves it and its edges resize it; the picked
+//! zoom's settings (level, mode, apply to all, remove) take the settings column over; ⌘B, Delete
+//! and Esc reach the picked zoom before the clips. Every edit is a [`ZoomLane`] edit from core.
+
+use cornermark_core::document::Uuid;
+use cornermark_core::frame_state::frame_state;
+use cornermark_core::project::{Zoom, ZoomMode, ZoomPoint, pointer_position};
+use cornermark_core::zoom::{ZoomEdge, ZoomLane};
+use cornermark_design::look::ButtonVariant;
+use cornermark_design::{Button, ComponentSize, Role, SegmentStyle, Segments, Slider, Theme, glyph, radius, size, space, text as type_};
+use cornermark_l10n::{tr, tr_args};
+use rune::{El, Tx, col, el, row, text};
+
+use super::timeline::{Layout, Scrub};
+use super::window::{VideoEditorWindow, timecode_text};
+
+/// Points of a zoom's edge that resize it instead of moving it.
+const EDGE_GRAB: f64 = 6.0;
+/// A press that moves less than this is a click.
+const DRAG_SLOP: f64 = 3.0;
+
+/// What a press on the zoom lane is doing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gesture {
+    Adding {
+        from: f64,
+        to: f64,
+    },
+    Moving {
+        id: Uuid,
+        grab: f64,
+        down: f64,
+        moved: bool,
+    },
+    /// `offset` is the edge's time less the pressed time, so the edge stays under the pointer.
+    Resizing {
+        id: Uuid,
+        edge: ZoomEdge,
+        offset: f64,
+    },
+}
+
+/// The picked zoom and a press under way on the lane.
+#[derive(Default)]
+pub struct ZoomState {
+    pub selected: Option<Uuid>,
+    gesture: Option<Gesture>,
+}
+
+pub fn mode_title(mode: ZoomMode) -> String {
+    match mode {
+        ZoomMode::FollowCursor => tr("Follow Cursor"),
+        ZoomMode::Manual => tr("Manual"),
+    }
+}
+
+fn mode_note(mode: ZoomMode) -> String {
+    match mode {
+        ZoomMode::FollowCursor => tr("Holds still, then drifts after the cursor."),
+        ZoomMode::Manual => tr("Holds the spot framed below."),
+    }
+}
+
+fn mode_detail(mode: ZoomMode) -> String {
+    match mode {
+        ZoomMode::FollowCursor => tr("The camera holds while the cursor stays near the middle of the view, then drifts to follow it."),
+        ZoomMode::Manual => tr("The camera holds the spot framed below. Drag the frame or use the arrow keys to move it."),
+    }
+}
+
+fn level(scale: f64) -> String {
+    crate::pins::model::percent((scale * 100.0).round() as u32)
+}
+
+const MODES: [ZoomMode; 2] = [ZoomMode::FollowCursor, ZoomMode::Manual];
+
+impl VideoEditorWindow {
+    /// The project's zooms as the lane edits them: ordered, apart, inside the finished video.
+    pub fn zoom_lane(&self) -> ZoomLane {
+        ZoomLane::new(self.project.edits.zooms.clone(), self.transport.duration())
+    }
+
+    /// The picked zoom, while it is still there (an undo can take it away).
+    pub fn picked_zoom(&self) -> Option<&Zoom> {
+        let id = self.zooms.selected?;
+        self.project.edits.zooms.iter().find(|z| z.id == id)
+    }
+
+    fn commit_zooms(&mut self, lane: ZoomLane, key: Option<String>) {
+        let mut edits = self.project.edits.clone();
+        edits.zooms = lane.into_zooms();
+        self.commit(edits, key, None, None);
+    }
+
+    /// Adds a zoom over `from…to`, or of the default length at `from`, aimed where the pointer was
+    /// halfway through it, and picks it (Swift `addZoom`).
+    pub fn add_zoom(&mut self, from: f64, to: Option<f64>) -> Option<Uuid> {
+        let (lane, zoom) = self.zoom_lane().adding(from, to, ZoomPoint::MIDDLE)?;
+        let center = self.pointer_center((zoom.start + zoom.end) / 2.0);
+        let lane = lane.updating(zoom.id, |z| z.center = center);
+        self.timeline.selection = None;
+        self.commit_zooms(lane, None);
+        self.zooms.selected = Some(zoom.id);
+        Some(zoom.id)
+    }
+
+    /// Where the recording's pointer was at `t` of the finished video, as fractions of the area.
+    fn pointer_center(&self, t: f64) -> ZoomPoint {
+        let source = &self.project.source;
+        if source.point_width <= 0.0 || source.point_height <= 0.0 {
+            return ZoomPoint::MIDDLE;
+        }
+        match pointer_position(&self.project.events.pointer, frame_state(&self.project, t).source_time) {
+            Some((x, y)) => ZoomPoint { x: (x / source.point_width).clamp(0.0, 1.0), y: (y / source.point_height).clamp(0.0, 1.0) },
+            None => ZoomPoint::MIDDLE,
+        }
+    }
+
+    /// `None` lets go of the picked zoom. Picking one lets the picked clip go.
+    pub fn select_zoom(&mut self, id: Option<Uuid>) {
+        self.zooms.selected = id.filter(|id| self.project.edits.zooms.iter().any(|z| z.id == *id));
+        if self.zooms.selected.is_some() {
+            self.timeline.selection = None;
+        }
+    }
+
+    pub fn set_zoom_scale(&mut self, id: Uuid, scale: f64, dragging: bool) {
+        let s = scale.clamp(Zoom::SCALE_RANGE.0, Zoom::SCALE_RANGE.1);
+        let key = dragging.then(|| format!("zoom.scale-{id}"));
+        let lane = self.zoom_lane().updating(id, |z| z.scale = s);
+        self.commit_zooms(lane, key);
+    }
+
+    pub fn set_zoom_mode(&mut self, id: Uuid, mode: ZoomMode) {
+        let lane = self.zoom_lane().updating(id, |z| z.mode = mode);
+        self.commit_zooms(lane, None);
+    }
+
+    pub fn apply_zoom_level_to_all(&mut self, id: Uuid) {
+        let lane = self.zoom_lane();
+        let Some(scale) = lane.zoom(id).map(|z| z.scale) else { return };
+        self.commit_zooms(lane.setting_scale(scale), None);
+    }
+
+    /// Cuts the zoom at the playhead in two and picks the second part.
+    pub fn split_zoom(&mut self, id: Uuid) -> bool {
+        let Some((lane, second)) = self.zoom_lane().splitting(id, self.playhead()) else { return false };
+        self.commit_zooms(lane, None);
+        self.zooms.selected = Some(second.id);
+        true
+    }
+
+    pub fn duplicate_zoom(&mut self, id: Uuid) -> bool {
+        let Some((lane, copy)) = self.zoom_lane().duplicating(id) else { return false };
+        self.commit_zooms(lane, None);
+        self.zooms.selected = Some(copy.id);
+        true
+    }
+
+    pub fn remove_zoom(&mut self, id: Uuid) {
+        let lane = self.zoom_lane().removing(id);
+        self.commit_zooms(lane, None);
+        if self.zooms.selected == Some(id) {
+            self.zooms.selected = None;
+        }
+    }
+
+    /// ⌘B: the picked zoom at the playhead, else `None` and the clip under it is the caller's.
+    pub fn split_picked_zoom(&mut self) -> Option<bool> {
+        let id = self.picked_zoom()?.id;
+        Some(self.split_zoom(id))
+    }
+
+    /// Delete: removes the picked zoom; false when none is picked.
+    pub fn delete_picked_zoom(&mut self) -> bool {
+        let Some(id) = self.picked_zoom().map(|z| z.id) else { return false };
+        self.remove_zoom(id);
+        true
+    }
+
+    /// Esc: lets the picked zoom go; false when none is picked.
+    pub fn escape_zoom(&mut self) -> bool {
+        if self.zooms.selected.take().is_some() {
+            return true;
+        }
+        false
+    }
+
+    /// A press, drag or release on the zoom lane at timeline point `x` (Swift `ZoomLaneView`'s
+    /// mouse handling). True when the zoom lane takes it: a press inside the lane, and every move
+    /// and release of a press that began there.
+    pub fn zoom_pointer(&mut self, layout: &Layout, x: f64, y: f64, phase: Scrub) -> bool {
+        let scale = layout.scale();
+        match phase {
+            Scrub::Began => {
+                let lane = layout.zoom_lane_rect();
+                if !(x >= lane[0] && x <= lane[0] + lane[2] && y >= lane[1] && y <= lane[1] + lane[3]) {
+                    self.zooms.gesture = None;
+                    return false;
+                }
+                let gesture = match self.hit(&scale, x) {
+                    None => Gesture::Adding { from: x, to: x },
+                    Some((zoom, None)) => {
+                        self.select_zoom(Some(zoom.id));
+                        Gesture::Moving { id: zoom.id, grab: scale.time(x) - zoom.start, down: x, moved: false }
+                    }
+                    Some((zoom, Some(edge))) => {
+                        self.select_zoom(Some(zoom.id));
+                        let at = if edge == ZoomEdge::Start { zoom.start } else { zoom.end };
+                        Gesture::Resizing { id: zoom.id, edge, offset: at - scale.time(x) }
+                    }
+                };
+                self.zooms.gesture = Some(gesture);
+                true
+            }
+            Scrub::Moved | Scrub::Ended => {
+                let Some(gesture) = self.zooms.gesture else { return false };
+                let lane = layout.zoom_lane_rect();
+                let x = x.clamp(lane[0], lane[0] + lane[2]);
+                match gesture {
+                    Gesture::Adding { from, .. } if phase == Scrub::Ended => {
+                        let (a, b) = (scale.time(from), scale.time(x));
+                        self.add_zoom(a, ((x - from).abs() >= DRAG_SLOP).then_some(b));
+                    }
+                    Gesture::Adding { from, .. } => self.zooms.gesture = Some(Gesture::Adding { from, to: x }),
+                    Gesture::Moving { id, grab, down, moved } => {
+                        if moved || (x - down).abs() >= DRAG_SLOP {
+                            self.zooms.gesture = Some(Gesture::Moving { id, grab, down, moved: true });
+                            let lane = self.zoom_lane().moving(id, scale.time(x) - grab);
+                            self.commit_zooms(lane, Some("zoom.drag".into()));
+                        }
+                    }
+                    Gesture::Resizing { id, edge, offset } => {
+                        let lane = self.zoom_lane().resizing(id, edge, scale.time(x) + offset);
+                        self.commit_zooms(lane, Some("zoom.drag".into()));
+                    }
+                }
+                if phase == Scrub::Ended {
+                    self.zooms.gesture = None;
+                    self.end_coalescing();
+                }
+                true
+            }
+        }
+    }
+
+    /// The zoom under timeline point `x`, and the edge when the press is on one.
+    fn hit(&self, scale: &cornermark_video::transport::TimelineScale, x: f64) -> Option<(Zoom, Option<ZoomEdge>)> {
+        for zoom in &self.project.edits.zooms {
+            let (x0, x1) = block_span(scale, zoom);
+            if x < x0 - 2.0 || x > x1 + 2.0 {
+                continue;
+            }
+            let grab = EDGE_GRAB.min((x1 - x0) / 3.0);
+            let edge = if x <= x0 + grab {
+                Some(ZoomEdge::Start)
+            } else if x >= x1 - grab {
+                Some(ZoomEdge::End)
+            } else {
+                None
+            };
+            return Some((zoom.clone(), edge));
+        }
+        None
+    }
+}
+
+fn block_span(scale: &cornermark_video::transport::TimelineScale, zoom: &Zoom) -> (f64, f64) {
+    let (x0, x1) = (scale.x(zoom.start).round(), scale.x(zoom.end).round());
+    (x0, x1.max(x0 + 2.0))
+}
+
+/// The lane's contents, in timeline points: one block per zoom, the stretch a drag is adding, and
+/// a hint while it is empty.
+pub fn lane(s: &VideoEditorWindow, layout: &Layout, t: Theme) -> El {
+    let r = layout.zoom_lane_rect();
+    let scale = layout.scale();
+    let (lx, ly, lw, lh) = (r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32);
+    let mut out = el()
+        .key(super::timeline::ZOOM_LANE_KEY)
+        .absolute(lx, ly)
+        .size(lw, lh)
+        .radius(radius::SM)
+        .continuous_corners()
+        .fill(t.c(Role::BgSunken))
+        .role("group")
+        .label(tr("Zooms"))
+        .help(tr("Click or drag to add a zoom"));
+    let zooms = &s.project.edits.zooms;
+    if zooms.is_empty() && s.transport.duration() > 0.0 && !matches!(s.zooms.gesture, Some(Gesture::Adding { .. })) {
+        out = out.child(
+            row()
+                .absolute(0.0, 0.0)
+                .size(lw, lh)
+                .center()
+                .gap(space::S4)
+                .child(glyph::glyph("plus", size::ICON_SMALL, t.c(Role::TextSecondary)))
+                .child(text(tr("Click or drag to add a zoom")).font(type_::CAPTION).color(t.c(Role::TextSecondary)))
+                .a11y_hidden(),
+        );
+    }
+    for (i, zoom) in zooms.iter().enumerate() {
+        let (x0, x1) = block_span(&scale, zoom);
+        out = out.child(block(s, zoom, i, (x0 - r[0]) as f32, (x1 - x0) as f32, lh, t));
+    }
+    if let Some(Gesture::Adding { from, to }) = s.zooms.gesture
+        && (to - from).abs() >= DRAG_SLOP
+    {
+        let x = (from.min(to) - r[0]) as f32;
+        out = out.child(
+            el().absolute(x, 2.0)
+                .size(((to - from).abs() as f32).max(2.0), lh - 4.0)
+                .radius(radius::XS)
+                .fill(t.c(Role::BgControlHover))
+                .border(1.0, t.c(Role::BorderStrong))
+                .a11y_hidden(),
+        );
+    }
+    out
+}
+
+fn block(s: &VideoEditorWindow, zoom: &Zoom, i: usize, x: f32, w: f32, h: f32, t: Theme) -> El {
+    let picked = s.zooms.selected == Some(zoom.id);
+    let (ink, quiet) = if picked { (Role::AccentText, Role::AccentText) } else { (Role::TextPrimary, Role::TextSecondary) };
+    let mut b = el()
+        .key(format!("video.zoom.{i}"))
+        .absolute(x, 2.0)
+        .size(w, h - 4.0)
+        .radius(radius::SM)
+        .continuous_corners()
+        .fill(t.c(if picked { Role::AccentSubtle } else { Role::BgControlActive }))
+        .border(1.0, t.c(if picked { Role::AccentBorder } else { Role::BorderStrong }))
+        .clip_rounded(radius::SM)
+        .role("button")
+        .label(tr_args(
+            "Zoom {level}, {start} to {end}",
+            &[("level", level(zoom.scale).into()), ("start", timecode_text(zoom.start).into()), ("end", timecode_text(zoom.end).into())],
+        ))
+        // Presses reach the timeline's drag, which picks, moves and resizes (`zoom_pointer`).
+        .checked(picked);
+    // Level and mode sit between the handles; what does not fit is left out, the level last.
+    let room = w - 2.0 * (EDGE_GRAB as f32 + space::S6);
+    let label = level(zoom.scale);
+    let label_width = label.chars().count() as f32 * type_::READOUT.size * 0.6;
+    if room >= size::ICON_SMALL + space::S4 + label_width {
+        let mut line = row()
+            .absolute(EDGE_GRAB as f32 + space::S6, 0.0)
+            .h(h - 4.0)
+            .items_center()
+            .gap(space::S4)
+            .child(glyph::glyph("plus.magnifyingglass", size::ICON_SMALL, t.c(ink)))
+            .child(text(label).font(type_::READOUT).color(t.c(ink)));
+        if room >= size::ICON_SMALL + space::S4 + label_width + space::S6 + 80.0 {
+            line = line.child(el().w(space::S2)).child(text(mode_title(zoom.mode)).font(type_::CAPTION).color(t.c(quiet)).truncate());
+        }
+        b = b.child(line.a11y_hidden());
+    } else if w - 2.0 * EDGE_GRAB as f32 >= label_width {
+        b = b.child(
+            row().absolute(0.0, 0.0).size(w, h - 4.0).center().child(text(label).font(type_::READOUT).color(t.c(ink))).a11y_hidden(),
+        );
+    }
+    // Handles at both ends, so the edges read as grabbable.
+    if f64::from(w) > 3.0 * EDGE_GRAB {
+        let grip = space::S16.min(h - 4.0 - 2.0 * space::S6);
+        for gx in [2.0, w - 5.0] {
+            b = b.child(el().absolute(gx, (h - 4.0 - grip) / 2.0).size(3.0, grip).radius(1.5).fill(t.c(quiet)).a11y_hidden());
+        }
+    }
+    b
+}
+
+/// The picked zoom's settings, in place of the settings column's sections (Swift `ZoomPanel`).
+pub fn panel(s: &VideoEditorWindow, zoom: &Zoom, t: Theme, inner: f32, label_width: f32, readout_width: f32) -> El {
+    let id = zoom.id;
+    let shown = level(zoom.scale);
+    let slider = Slider::new(tr("Zoom level"), zoom.scale, Zoom::SCALE_RANGE.0, Zoom::SCALE_RANGE.1)
+        .value_text(shown.clone())
+        .detents(&Zoom::LEVELS)
+        .width(inner - label_width - space::S8 - readout_width)
+        .build(t, move |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
+            // Whole percents, and the presets snap the slider when it passes within a step of one.
+            let mut v = (v * 100.0).round() / 100.0;
+            if let Some(near) = Zoom::LEVELS.iter().find(|l| (*l - v).abs() < 0.03) {
+                v = *near;
+            }
+            s.set_zoom_scale(id, v, true);
+            tx.instant();
+        })
+        .key("video.zoom.level");
+    let labels: Vec<String> = MODES.iter().map(|&m| mode_title(m)).collect();
+    let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let mode = Segments::labels(&refs)
+        .style(SegmentStyle::Track)
+        .size(ComponentSize::Small)
+        .selected(MODES.iter().position(|&m| m == zoom.mode).unwrap_or(0))
+        .fill_width(inner - label_width, &[])
+        .build(t, move |s: &mut VideoEditorWindow, i, tx: &mut Tx| {
+            if let Some(&m) = MODES.get(i) {
+                s.set_zoom_mode(id, m);
+            }
+            tx.instant();
+        })
+        .key("video.zoom.mode")
+        .label(tr("Zoom mode"))
+        .help(mode_detail(zoom.mode));
+    let label = |name: String| text(name).font(type_::CAPTION).color(t.c(Role::TextSecondary)).w(label_width).truncate();
+    let count = s.project.edits.zooms.len();
+    let apply = Button::new(tr("Apply Level to All"))
+        .variant(ButtonVariant::Secondary)
+        .size(ComponentSize::Small)
+        .disabled(count < 2)
+        .build(t)
+        .key("video.zoom.applyToAll")
+        .on_press(move |s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.apply_zoom_level_to_all(id);
+            tx.instant();
+        });
+    let remove = Button::new(tr("Remove Zoom"))
+        .variant(ButtonVariant::DangerGhost)
+        .size(ComponentSize::Small)
+        .build(t)
+        .key("video.zoom.remove")
+        .on_press(move |s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.remove_zoom(id);
+            tx.instant();
+        });
+    col()
+        .key("video.zoom.panel")
+        .w(inner)
+        .gap(space::S8)
+        .role("group")
+        .label(tr("Zoom settings"))
+        .child(
+            row().h(size::CONTROL).items_center().child(label(tr("Level"))).child(
+                row()
+                    .gap(space::S8)
+                    .items_center()
+                    .child(slider)
+                    .child(text(shown).font(type_::READOUT).color(t.c(Role::TextSecondary)).w(readout_width).a11y_hidden()),
+            ),
+        )
+        .child(row().h(size::CONTROL).items_center().child(label(tr("Mode"))).child(mode))
+        .child(
+            text(mode_note(zoom.mode))
+                .font(type_::CAPTION)
+                .color(t.c(Role::TextSecondary))
+                .wrap()
+                .key("video.zoom.modeNote")
+                .help(mode_detail(zoom.mode)),
+        )
+        .child(row().gap(space::S8).child(apply).child(remove))
+}

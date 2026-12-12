@@ -7,7 +7,7 @@
 //! its end.
 //!
 //! [`Layout`] is the geometry (pure, tested); [`view`] draws it; the `impl VideoEditorWindow`
-//! below holds the clip edits. The zoom lane is drawn empty: V3 fills it (`ZOOM_LANE_KEY`).
+//! below holds the clip edits. The zoom lane's zooms are [`super::zooms`]' (`ZOOM_LANE_KEY`).
 
 use cornermark_core::clip_timeline::{ClipTimeline, Edge};
 use cornermark_design::{Role, Theme, glyph, radius, size, text as type_};
@@ -216,6 +216,10 @@ impl VideoEditorWindow {
     pub fn select_clip(&mut self, index: Option<usize>) {
         let count = self.clips().clips.len();
         self.timeline.selection = index.filter(|&i| i < count);
+        // A picked clip lets the picked zoom go (Swift `selectClip`).
+        if self.timeline.selection.is_some() {
+            self.zooms.selected = None;
+        }
     }
 
     fn target_clip(&self, clips: &ClipTimeline) -> usize {
@@ -307,6 +311,9 @@ impl VideoEditorWindow {
             Scrub::Began => {
                 self.cancel_trim();
                 let layout = Layout { timeline: &clips, width, trim: None };
+                if self.zoom_pointer(&layout, x, y, phase) {
+                    return;
+                }
                 if let Some((index, edge)) = layout.edge_at(x, y) {
                     self.timeline.trim = Some(Trim {
                         index,
@@ -326,6 +333,7 @@ impl VideoEditorWindow {
                 }
                 self.scrub(layout.scale().time(x), Scrub::Began);
             }
+            _ if self.zoom_pointer(&Layout { timeline: &clips, width, trim: None }, x, y, phase) => {}
             _ if self.timeline.trim.is_some() => {
                 self.move_trim(x, phase);
                 if phase == Scrub::Ended {
@@ -515,7 +523,7 @@ pub fn view(s: &VideoEditorWindow, t: Theme) -> El {
         label_end = lx + label_width;
     }
 
-    // The lanes' glyphs in the gutter, and the zoom lane V3 fills.
+    // The lanes' glyphs in the gutter, and the zoom lane with its zooms.
     let (zoom_lane, clip_lane) = (layout.zoom_lane_rect(), layout.clip_lane_rect());
     for (symbol, lane) in [("plus.magnifyingglass", zoom_lane), ("film", clip_lane)] {
         root = root.child(
@@ -526,14 +534,7 @@ pub fn view(s: &VideoEditorWindow, t: Theme) -> El {
                 .a11y_hidden(),
         );
     }
-    root = root.child(
-        el().key(ZOOM_LANE_KEY)
-            .absolute(zoom_lane[0] as f32, zoom_lane[1] as f32)
-            .size(zoom_lane[2] as f32, zoom_lane[3] as f32)
-            .radius(radius::SM)
-            .continuous_corners()
-            .fill(t.c(Role::BgSunken)),
-    );
+    root = root.child(super::zooms::lane(s, &layout, t));
 
     // The clips, clipped to the lanes' column so a trim that shifts the scale stays inside.
     if duration > 0.0 {

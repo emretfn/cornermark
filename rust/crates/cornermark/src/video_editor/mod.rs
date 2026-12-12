@@ -9,6 +9,7 @@
 //! - [`window`]: the Rune window (header, settings column, preview, transport, export panel),
 //!   its keys and the project's saving and undo.
 //! - [`panel`]: the Background settings (fill, ratio, padding, shadow, corners).
+//! - [`motion_blur`]: the Motion blur settings (scope, shutter angle), below Background.
 //! - [`VideoEditors`]: opens one window per project folder and reaches the rest of the app.
 //!
 //! - [`timeline`]: the ruler, the zoom lane and the clip lane with split, trim and delete (V2).
@@ -17,10 +18,12 @@
 //! Frame, V5/V6 Track levels and Voice cleanup (sections beside Background in the settings column).
 
 pub mod audio;
+pub mod motion_blur;
 pub mod panel;
 pub mod sections;
 pub mod timeline;
 pub mod window;
+pub mod zooms;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
