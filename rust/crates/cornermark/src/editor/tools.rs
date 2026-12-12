@@ -1,7 +1,8 @@
 //! The editor's tools (Swift `EditorTool`, `ToolRegistry`, `ToolStyle`, `Palette`).
 //!
-//! **Seam for E2–E4.** Every Swift tool is listed here in Swift's order, with its title, icon,
-//! key, input model, base style and the function that builds its annotation from a gesture.
+//! **Seam for E3–E4.** Every Swift tool is listed here in Swift's order, with its title, icon,
+//! key, input model, property-bar controls, base style and the function that builds its
+//! annotation from a gesture.
 //! [`Tool::available`] says which ones this port offers yet: the toolbar shows only those, and
 //! their keys are the only ones that answer. A new tool is one `spec` entry (its `build`), one
 //! `available` line, and, for an input model other than `Drag`, a branch in
@@ -223,11 +224,10 @@ impl Tool {
         Tool::Background,
     ];
 
-    /// Whether this port offers the tool yet (E1: Select and Arrow; E3: the pixel effects,
-    /// crop and background).
+    /// Whether this port offers the tool yet: all of Swift's (E1 select and arrow, E2 shapes,
+    /// text, counter, pencil and highlighter, E3 the pixel effects, crop and background).
     pub fn available(self) -> bool {
-        matches!(self, Tool::Select | Tool::Arrow)
-            || matches!(self, Tool::Blur | Tool::Pixelate | Tool::Spotlight | Tool::Crop | Tool::Background)
+        Tool::ALL.contains(&self)
     }
 
     /// The style controls the property bar shows for the tool (Swift `ToolSpec.properties`).

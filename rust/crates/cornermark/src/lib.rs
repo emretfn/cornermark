@@ -198,6 +198,8 @@ pub fn run() {
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);
     let pinned = pins::install(&mut app, capturer.huds(), pin_services);
     let editors = editor::install(&mut app, &capturer, editor_outputs);
+    // History's Edit opens the editor; R6's seams wrap it.
+    history_services.seams = std::sync::Arc::new(editor::EditPicture { editors: editors.clone() });
     let annotate = std::sync::Arc::new(editor::Annotate { editors, others: std::sync::Arc::new(pins::PinSeam(pinned)) });
     // Convert to GIF on a card or in History; the GIF is delivered as its own recording.
     let gifs = recording::gif::Gifs::live(&capturer);
