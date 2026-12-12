@@ -265,3 +265,10 @@ pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
     let screen = under.or_else(|| NSScreen::mainScreen(mtm))?;
     Some((rect(screen.frame()), rect(screen.visibleFrame())))
 }
+
+/// Overlay panels already join every Space (Rune's collection behaviour): nothing to move.
+pub fn follow_current_desktop() {}
+
+pub fn pointer_pixels() -> Option<(f64, f64)> {
+    None
+}

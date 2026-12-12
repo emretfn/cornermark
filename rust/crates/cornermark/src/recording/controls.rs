@@ -427,13 +427,13 @@ fn visible_of(native: Option<rune::NativeDisplayId>, frame: &Rect) -> Rect {
 /// visible frame.
 fn placement_for(area: &Rect) -> (DisplayTarget, Rect, Rect) {
     match display_of(area) {
-        Some((id, frame)) if cfg!(target_os = "macos") => {
-            let native = rune::NativeDisplayId::MacOS(id);
+        // CGDirectDisplayID on macOS, HMONITOR on Windows.
+        Some((id, frame)) if cfg!(any(target_os = "macos", windows)) => {
+            let native = cornermark_platform::screen::native_display(id);
             (DisplayTarget::Native(native), frame, visible_of(Some(native), &frame))
         }
-        // Windows before W2 maps HMONITORs: the primary display.
-        Some((_, frame)) => (DisplayTarget::Primary, frame, visible_of(None, &frame)),
         // A display the system does not have (the synthetic one).
+        Some((_, frame)) => (DisplayTarget::Primary, frame, frame),
         None => (DisplayTarget::Primary, cornermark_record::synthetic::DISPLAY_FRAME, cornermark_record::synthetic::DISPLAY_FRAME),
     }
 }
@@ -643,6 +643,7 @@ impl Controls {
                 b.armed = None;
             });
             self.put_bar(frame, origin, width);
+            cornermark_platform::follow_current_desktop();
             bar.show();
             if status.dims {
                 let dim = self.dim();

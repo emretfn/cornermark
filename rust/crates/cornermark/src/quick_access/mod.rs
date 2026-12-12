@@ -180,12 +180,14 @@ impl Services {
 }
 
 /// The display under the pointer (else the primary one) and its visible part, from Rune's
-/// displays. Windows has no pointer reading yet (W2), so cards go to the primary display there.
+/// displays.
 pub fn live_screen() -> Option<Screen> {
     let displays = rune::displays();
     let primary = displays.iter().find(|d| d.primary).or(displays.first())?;
-    // AppKit's pointer is y up from the primary display's bottom; Rune's macOS bounds are y down.
-    let pointer = cornermark_platform::pointer_location().map(|(x, y)| (x, primary.native_bounds()[3] - y));
+    // Rune's native bounds: macOS points y down (AppKit's pointer is y up from the primary
+    // display's bottom), Windows desktop pixels.
+    let pointer = cornermark_platform::pointer_pixels()
+        .or_else(|| cornermark_platform::pointer_location().map(|(x, y)| (x, primary.native_bounds()[3] - y)));
     let display = pointer
         .and_then(|(x, y)| {
             displays.iter().find(|d| {

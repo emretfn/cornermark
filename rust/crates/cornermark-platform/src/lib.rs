@@ -25,6 +25,7 @@ use other as os;
 pub mod media;
 pub mod stream;
 pub mod windows_privacy;
+pub mod windows_screen;
 
 /// Prepares this process to be the app's one running instance, before any window or tray icon
 /// exists. `app_id` is the bundle identifier; `schemes` are the URL schemes the app owns.
@@ -141,10 +142,17 @@ pub fn local_now() -> [i32; 6] {
     os::local_now()
 }
 
-/// Where the pointer is, in global AppKit points (y up), or `None` where it is not read yet
-/// (Windows: W2). A read; no permission involved.
+/// Where the pointer is, in global AppKit points (y up), or `None` where it cannot be read. On
+/// Windows the desktop's pixels are laid into points per display ([`windows_screen::Layout`]).
+/// A read; no permission involved.
 pub fn pointer_location() -> Option<(f64, f64)> {
     os::pointer_location()
+}
+
+/// Where the pointer is in desktop pixels (Windows' `GetCursorPos`, Rune's native display
+/// space there); `None` on macOS, whose native space is points ([`pointer_location`]).
+pub fn pointer_pixels() -> Option<(f64, f64)> {
+    os::pointer_pixels()
 }
 
 /// The CPU time this process has used so far, user and system together, for the recording CPU
@@ -154,7 +162,8 @@ pub fn process_cpu_time() -> Option<std::time::Duration> {
 }
 
 /// The sound after a capture: macOS plays "Grab" (or the alert sound when the system has no
-/// such sound), as the Swift app does. Windows plays nothing yet (docs/windows-deviations.md).
+/// such sound), as the Swift app does. Windows has no capture sound and plays nothing
+/// (docs/windows-deviations.md).
 pub fn play_capture_sound() {
     os::play_capture_sound();
 }
@@ -186,10 +195,17 @@ pub fn watch_escape(on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyW
 }
 
 /// The frame and the visible frame (without the menu bar and the Dock) of the display under the
-/// pointer, `[x, y, width, height]` in global points (Swift `NSScreen` under `mouseLocation`).
-/// Main thread only; `None` elsewhere and on systems not read yet.
+/// pointer, `[x, y, width, height]` in global points (Swift `NSScreen` under `mouseLocation`;
+/// Windows: the monitor's rect and work area). macOS: main thread only. `None` when unknown.
 pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
     os::pointer_screen()
+}
+
+/// Brings this app's overlays to the virtual desktop in front before one shows (Windows keeps a
+/// window on the desktop it was first shown on). macOS overlays join every Space already, so it
+/// does nothing there. Call on the UI thread.
+pub fn follow_current_desktop() {
+    os::follow_current_desktop();
 }
 
 /// Still pictures of the screen (the Capture boundary's system side). Coordinates are global
@@ -201,7 +217,7 @@ pub mod screen {
     /// A connected display.
     #[derive(Clone, Debug, PartialEq)]
     pub struct Display {
-        /// `CGDirectDisplayID` on macOS.
+        /// `CGDirectDisplayID` on macOS, the `HMONITOR` on Windows ([`super::windows_screen::id`]).
         pub id: u32,
         /// `[x, y, width, height]` in global points.
         pub frame: [f64; 4],
@@ -212,7 +228,7 @@ pub mod screen {
     /// A window on screen.
     #[derive(Clone, Debug, PartialEq)]
     pub struct Window {
-        /// `CGWindowID` on macOS.
+        /// `CGWindowID` on macOS, the `HWND` on Windows.
         pub id: u32,
         pub title: String,
         pub app_name: String,
@@ -241,7 +257,8 @@ pub mod screen {
         Other(String),
     }
 
-    /// The connected displays, read from the display configuration (no capture, no permission).
+    /// The connected displays, read from the display configuration (no capture, no permission),
+    /// the main/primary display first.
     pub fn displays() -> Result<Vec<Display>, ScreenError> {
         super::os::screen::displays()
     }
@@ -263,10 +280,21 @@ pub mod screen {
         super::os::screen::shared_display_count()
     }
 
-    /// One window by itself through a single-window filter, whatever covers it.
+    /// One window by itself through a single-window filter, whatever covers it. Windows draws no
+    /// window shadow into a capture, so `include_shadow` does nothing there.
     pub fn capture_window(id: u32, include_shadow: bool) -> Result<Image, ScreenError> {
         super::os::screen::capture_window(id, include_shadow)
     }
+
+    /// The overlay target for display `id` (Rune names Windows displays by `HMONITOR`).
+    pub fn native_display(id: u32) -> rune::NativeDisplayId {
+        if cfg!(windows) { rune::NativeDisplayId::Windows(super::windows_screen::handle(id)) } else { rune::NativeDisplayId::MacOS(id) }
+    }
+
+    /// A window of this process for tests on Windows: four coloured quadrants
+    /// ([`test_window::COLOURS`]), closed on drop. Tests capture only this window.
+    #[cfg(windows)]
+    pub use super::os::screen::test_window;
 }
 
 /// UTC now as `[year, month, day, hour, minute, second]` (civil-from-days), for systems whose

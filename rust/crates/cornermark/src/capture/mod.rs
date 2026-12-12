@@ -200,12 +200,8 @@ pub fn pane_name(id: u32) -> &'static str {
 }
 
 fn display_target(id: u32) -> DisplayTarget {
-    if cfg!(target_os = "macos") {
-        DisplayTarget::Native(rune::NativeDisplayId::MacOS(id))
-    } else {
-        // Windows displays are named by HMONITOR; the Windows source (W2) maps them.
-        DisplayTarget::Primary
-    }
+    // macOS names displays by CGDirectDisplayID, Windows by HMONITOR: the ids the source gave.
+    DisplayTarget::Native(cornermark_platform::screen::native_display(id))
 }
 
 impl Capturer {
