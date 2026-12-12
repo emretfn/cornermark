@@ -15,6 +15,7 @@ use cornermark_platform::screen::{self, ScreenError};
 use cornermark_platform::stream::{self, Filter, Stream, StreamConfig, StreamTarget};
 
 use crate::RecordingError;
+use crate::audio::{LoopbackAudio, StreamAudio};
 use crate::exclusion::{App, ExclusionTracker, Plan, Window};
 use crate::options::{FrameFormat, RecordingOptions, frame_format, global_area, source_rect};
 use crate::source::{FailureSink, FrameSink, FrameSource, Link, VideoFrame};
@@ -89,11 +90,21 @@ pub struct ScreenFrameSource {
     point_area: Rect,
     link: Arc<Link<Arc<Stream>>>,
     refresh: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
+    /// The stream's sound, once asked for.
+    audio: Option<StreamAudio>,
 }
 
 impl ScreenFrameSource {
     pub fn new(target: RecordingTarget, options: RecordingOptions) -> ScreenFrameSource {
-        ScreenFrameSource { target, options, prepared: None, point_area: Rect::ZERO, link: Arc::default(), refresh: None }
+        ScreenFrameSource {
+            target,
+            options,
+            prepared: None,
+            point_area: Rect::ZERO,
+            link: Arc::default(),
+            refresh: None,
+            audio: None,
+        }
     }
 }
 
@@ -157,7 +168,11 @@ impl FrameSource for ScreenFrameSource {
                 failed(RecordingError::Source(reason));
             }
         });
-        let stream = match Stream::start(p.target, p.config, &filter, on_frame, on_stop) {
+        let started = match self.audio.clone() {
+            Some(audio) => Stream::start_with_audio(p.target, p.config, &filter, on_frame, Box::new(move |packet| audio.receive(packet)), on_stop),
+            None => Stream::start(p.target, p.config, &filter, on_frame, on_stop),
+        };
+        let stream = match started {
             Ok(s) => Arc::new(s),
             Err(e) => {
                 self.link.close();
@@ -189,6 +204,17 @@ impl FrameSource for ScreenFrameSource {
         }
         drop(stream);
         Ok(())
+    }
+
+    /// macOS: the stream's own sound, without this app's sounds. Windows: WASAPI loopback of the
+    /// default output (docs/windows-deviations.md).
+    fn system_audio(&mut self) -> Option<Box<dyn crate::audio::AudioSource>> {
+        if cfg!(target_os = "macos") {
+            let audio = self.audio.get_or_insert_with(StreamAudio::default).clone();
+            Some(Box::new(audio))
+        } else {
+            Some(Box::new(LoopbackAudio::default()))
+        }
     }
 
     fn stop(&mut self) {

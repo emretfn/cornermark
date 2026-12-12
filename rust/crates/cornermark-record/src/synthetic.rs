@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use cornermark_core::geometry::Rect;
 
 use crate::RecordingError;
+use crate::audio::Clicks;
 use crate::options::{FrameFormat, PixelDensity, RecordingOptions, frame_format, global_area, source_rect};
 use crate::source::{BgraFrame, FailureSink, FrameSink, FrameSource, Pixels, VideoFrame};
 
@@ -122,6 +123,15 @@ struct Geometry {
     display: (f64, f64),
 }
 
+/// Draws frame `number`; a white frame when `flash` says a click happened since the last one.
+fn render_at(g: &Geometry, number: u32, flash: Option<Clicks>, time_ns: i64) -> BgraFrame {
+    if flash.is_some_and(|c| c.is_first_frame(time_ns as f64 / 1e9, g.format.fps)) {
+        let (w, h) = (g.format.width, g.format.height);
+        return BgraFrame::packed(w, h, vec![255u8; w as usize * h as usize * 4]);
+    }
+    render(g, number)
+}
+
 /// Draws frame `number`.
 fn render(g: &Geometry, number: u32) -> BgraFrame {
     let (w, h) = (g.format.width as usize, g.format.height as usize);
@@ -163,6 +173,7 @@ pub struct SyntheticFrameSource {
     running: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     delivered: Arc<std::sync::atomic::AtomicU32>,
+    flash: Option<Clicks>,
 }
 
 impl SyntheticFrameSource {
@@ -179,7 +190,15 @@ impl SyntheticFrameSource {
             running: Arc::default(),
             thread: None,
             delivered: Arc::default(),
+            flash: None,
         }
+    }
+
+    /// Whole white pictures, each the first frame at or after a click of `clicks`, for measuring
+    /// sound against the picture (Swift `FixtureFrameSource.flash`).
+    pub fn with_flash(mut self, clicks: Clicks) -> SyntheticFrameSource {
+        self.flash = Some(clicks);
+        self
     }
 
     /// Pictures delivered so far.
@@ -217,16 +236,19 @@ impl FrameSource for SyntheticFrameSource {
         // Exactly i/fps seconds, without the rounding of one frame's length piling up.
         let at = move |i: u32| i64::from(i) * 1_000_000_000 / fps;
         let delivered = self.delivered.clone();
+        let flash = self.flash;
         match &self.pacing {
             Pacing::Scripted { frames, skipping, origin_ns } => {
                 for i in (0..*frames).filter(|i| !skipping.contains(i)) {
-                    deliver(VideoFrame { pixels: Pixels::Bgra(render(&g, i)), time_ns: origin_ns + at(i) });
+                    let t = origin_ns + at(i);
+                    deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, i, flash, t)), time_ns: t });
                     delivered.fetch_add(1, Ordering::SeqCst);
                 }
             }
             Pacing::Realtime => {
                 // The first picture right away, as a live stream sends one when it starts.
-                deliver(VideoFrame { pixels: Pixels::Bgra(render(&g, 0)), time_ns: clock_ns() });
+                let t = clock_ns();
+                deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, 0, flash, t)), time_ns: t });
                 delivered.fetch_add(1, Ordering::SeqCst);
                 self.running.store(true, Ordering::SeqCst);
                 let running = self.running.clone();
@@ -241,7 +263,8 @@ impl FrameSource for SyntheticFrameSource {
                         if !running.load(Ordering::SeqCst) {
                             break;
                         }
-                        deliver(VideoFrame { pixels: Pixels::Bgra(render(&g, n)), time_ns: clock_ns() });
+                        let t = clock_ns();
+                        deliver(VideoFrame { pixels: Pixels::Bgra(render_at(&g, n, flash, t)), time_ns: t });
                         delivered.fetch_add(1, Ordering::SeqCst);
                         n += 1;
                     }

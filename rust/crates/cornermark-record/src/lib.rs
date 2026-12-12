@@ -16,18 +16,23 @@
 //!
 //! Nothing here is unsafe; the system calls live in `cornermark-platform`.
 
+pub mod audio;
 pub mod encoder;
 pub mod exclusion;
+pub mod mix;
 pub mod options;
 pub mod recorder;
 pub mod screen;
 pub mod source;
 pub mod synthetic;
+pub mod track;
 pub mod writer;
 
-pub use encoder::{Encoders, SystemEncoders, VideoEncoder};
+pub use audio::{AudioChunk, AudioSource, AudioUnavailable};
+pub use encoder::{AudioEncoder, Encoders, SystemEncoders, VideoEncoder};
 pub use options::{FrameFormat, PixelDensity, RecordingOptions};
-pub use recorder::{Recorder, RecordingReport};
+pub use recorder::{AudioRecording, Recorder, RecordingReport};
+pub use track::{AudioTrackReport, TrackKind};
 pub use screen::{RecordingTarget, ScreenFrameSource};
 pub use source::{FrameSource, Pixels, VideoFrame};
 

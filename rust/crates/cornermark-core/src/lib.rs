@@ -5,6 +5,7 @@
 
 pub mod annotation_geometry;
 pub mod arrow_shape;
+pub mod audio_level;
 pub mod crop_geometry;
 pub mod document;
 pub mod document_json;

@@ -4,6 +4,7 @@
 use std::path::Path;
 
 pub use cornermark_platform::media::VideoSettings;
+use cornermark_platform::audio::{AacWriter, AudioSettings};
 use cornermark_platform::media::{Mp4Writer, Pixels};
 
 use crate::RecordingError;
@@ -19,9 +20,39 @@ pub trait VideoEncoder: Send {
     fn cancel(self: Box<Self>);
 }
 
+/// One sound track being encoded (AAC in M4A). Samples follow on without gaps from time 0.
+pub trait AudioEncoder: Send {
+    /// Interleaved samples, the track's channels per frame.
+    fn append(&mut self, interleaved: &[f32]) -> Result<(), String>;
+    fn finish(self: Box<Self>) -> Result<(), String>;
+    /// Stops and deletes the file.
+    fn cancel(self: Box<Self>);
+}
+
 /// Opens encoders. The recorder asks for one per file.
 pub trait Encoders: Send + Sync {
     fn open(&self, path: &Path, settings: &VideoSettings) -> Result<Box<dyn VideoEncoder>, RecordingError>;
+
+    /// A sound track's encoder: the system's AAC encoder unless an implementation says otherwise.
+    fn open_audio(&self, path: &Path, settings: &AudioSettings) -> Result<Box<dyn AudioEncoder>, RecordingError> {
+        AacWriter::create(path, settings)
+            .map(|w| Box::new(SystemAudio(w)) as Box<dyn AudioEncoder>)
+            .map_err(|e| RecordingError::Writer(e.to_string()))
+    }
+}
+
+struct SystemAudio(AacWriter);
+
+impl AudioEncoder for SystemAudio {
+    fn append(&mut self, interleaved: &[f32]) -> Result<(), String> {
+        self.0.append(interleaved).map_err(|e| e.to_string())
+    }
+    fn finish(self: Box<Self>) -> Result<(), String> {
+        self.0.finish().map_err(|e| e.to_string())
+    }
+    fn cancel(self: Box<Self>) {
+        self.0.cancel();
+    }
 }
 
 /// The system's hardware (or, on a GPU-less Windows runner, software) H.264 encoder.

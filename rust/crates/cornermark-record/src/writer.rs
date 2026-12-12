@@ -70,6 +70,18 @@ struct State {
     pauses: Vec<RecordingPause>,
 }
 
+/// How source times land on the video's timeline so far (Swift `RecordingWriter.Mapping`). Sound
+/// recorded beside the video follows it, so a pause leaves the same stretch out of both. Seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mapping {
+    /// The first frame's time on the source clock.
+    pub origin: Option<f64>,
+    pub pauses: Vec<RecordingPause>,
+    /// The source time, after the first frame, up to which no later pause can change the answer.
+    pub settled: f64,
+    pub paused: bool,
+}
+
 pub struct RecordingWriter {
     state: Mutex<State>,
     path: PathBuf,
@@ -183,6 +195,13 @@ impl RecordingWriter {
 
     pub fn is_paused(&self) -> bool {
         self.lock().paused
+    }
+
+    /// How source times land on the video's timeline so far.
+    pub fn mapping(&self) -> Mapping {
+        let s = self.lock();
+        let settled = if s.written == 0 { 0.0 } else { secs(s.last) + secs(s.removed) + 1.0 / f64::from(self.format.fps) };
+        Mapping { origin: s.origin.map(secs), pauses: s.pauses.clone(), settled, paused: s.paused }
     }
 
     /// The length of the video so far, which a pause does not grow.
