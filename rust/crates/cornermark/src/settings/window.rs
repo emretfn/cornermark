@@ -158,7 +158,7 @@ impl SettingsWindow {
             match self.system.open_microphone(id.clone()).map(|source| Listening::start(id.clone(), source)) {
                 Some(Ok(listening)) => self.listening = Some(listening),
                 Some(Err(e)) => {
-                    eprintln!("cornermark: settings microphone not opened: {e}");
+                    crate::log::error(&format!("settings microphone not opened: {e}"));
                     self.meter_failed = Some(id);
                 }
                 None => self.meter_failed = Some(id),

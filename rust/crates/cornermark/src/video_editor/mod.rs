@@ -188,7 +188,7 @@ impl VideoEditors {
         let project = match read_project(&key_path) {
             Ok(p) => p,
             Err(e) => {
-                eprintln!("cornermark: video editor refused {name}: {e:?}");
+                crate::log::error(&format!("video editor refused {name}: {e:?}"));
                 (self.services.notify)(Hud::warning(&e.message()));
                 return None;
             }
@@ -250,7 +250,7 @@ impl VideoEditors {
                 self.open(&folder, false);
             }
             Err(e) => {
-                eprintln!("cornermark: video not opened file={}: {e:?}", file.display());
+                crate::log::error(&format!("video not opened file={}: {e:?}", file.display()));
                 (self.services.notify)(Hud::warning(&import_failure(&e)));
             }
         }
@@ -371,13 +371,13 @@ pub fn list_export(
 /// An exported frame becomes a capture (Swift `frameExported`): copied, saved and listed as the
 /// capture settings say, with the kind of the recording it came from (Area when History does not
 /// list it); a failure shows a HUD. Any thread.
-pub fn frame_to_capture(capturer: crate::capture::Capturer, history: Arc<OnceLock<crate::history::History>>) -> OnFrameExported {
+pub fn frame_to_capture(capturer: crate::capture::Capturer, history: Option<crate::history::History>) -> OnFrameExported {
     Arc::new(move |folder: &Path, result: Result<FrameExport, String>| {
         let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         match result {
             Ok(frame) => {
                 let kind = history
-                    .get()
+                    .as_ref()
                     .and_then(|h| {
                         h.list(&cornermark_core::capture_store::CaptureFilter { recordings: Some(true), ..Default::default() })
                             .iter()
@@ -396,7 +396,7 @@ pub fn frame_to_capture(capturer: crate::capture::Capturer, history: Arc<OnceLoc
                 capturer.deliver_picture(crate::capture::session::CaptureOutput { image, kind, point_scale: frame.point_scale });
             }
             Err(message) => {
-                eprintln!("cornermark: video frame export failed project={name}: {message}");
+                crate::log::error(&format!("video frame export failed project={name}: {message}"));
                 capturer.huds().show(Hud::warning(&tr(
                     "Could not export the frame. Check that the recording's video is still in its project, then try again.",
                 )));
@@ -406,24 +406,25 @@ pub fn frame_to_capture(capturer: crate::capture::Capturer, history: Arc<OnceLoc
 }
 
 /// The live app's services: HUDs, History's incoming folder, History and a card for a finished
-/// export, the system's open panel and colour picker. History and the cards are made after the
-/// editors, so they arrive through `history` and `cards` once they exist.
+/// export, the system's open panel and colour picker, and an exported frame as a capture.
 pub fn live_services(
-    huds: crate::hud::Huds,
+    capturer: &crate::capture::Capturer,
     settings: crate::settings::SharedStore,
     default_folder: Arc<dyn Fn() -> PathBuf + Send + Sync>,
-    history: Arc<OnceLock<crate::history::History>>,
-    cards: Arc<OnceLock<crate::quick_access::QuickAccess>>,
+    history: Option<crate::history::History>,
+    cards: crate::quick_access::QuickAccess,
 ) -> Services {
+    let huds = capturer.huds();
+    let frame_exported = frame_to_capture(capturer.clone(), history.clone());
     let (incoming, exported, listed, copied) = (history.clone(), history.clone(), history.clone(), history);
     let card_settings = settings.clone();
     Services {
         notify: Arc::new(move |hud| huds.show(hud)),
-        export_folder: Arc::new(move || incoming.get().map_or_else(std::env::temp_dir, |h| h.store().incoming_directory())),
+        export_folder: Arc::new(move || incoming.as_ref().map_or_else(std::env::temp_dir, |h| h.store().incoming_directory())),
         exported: Arc::new(move |project, report| {
-            let Some(history) = exported.get() else { return };
+            let Some(history) = &exported else { return };
             let show_card = crate::settings::lock(&card_settings).value().recording.show_quick_access;
-            list_export(history, cards.get(), show_card, project, report);
+            list_export(history, Some(&cards), show_card, project, report);
         }),
         open_image: Arc::new(cornermark_platform::open_image_file),
         pick_color: Arc::new(|c: cornermark_core::document::Rgba| {
@@ -432,17 +433,16 @@ pub fn live_services(
         gpu: shared_gpu(),
         save_folder: Arc::new(move || crate::settings::lock(&settings).value().resolved_save_folder(&default_folder())),
         listed_project: Arc::new(move |folder, project| {
-            if let Some(h) = listed.get() {
+            if let Some(h) = &listed {
                 list_project(h, folder, project, cornermark_core::document::CaptureKind::Imported);
             }
         }),
         sound_output: cornermark_video::sound::system_output(),
-        // Set by the app once the capturer exists (`frame_to_capture`).
-        frame_exported: Arc::new(|_, _| {}),
+        frame_exported,
         choose_save_location: Arc::new(cornermark_platform::save_video_project_file),
         // The copy joins History as the kind of recording it was copied from (Swift `onSaveAs`).
         saved_as: Arc::new(move |from, to, project| {
-            let Some(h) = copied.get() else { return };
+            let Some(h) = &copied else { return };
             let from = std::fs::canonicalize(from).unwrap_or_else(|_| from.to_path_buf());
             let kind = h
                 .list(&cornermark_core::capture_store::CaptureFilter { recordings: Some(true), ..Default::default() })

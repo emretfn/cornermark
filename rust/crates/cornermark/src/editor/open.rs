@@ -61,7 +61,7 @@ fn jfif_dpi(bytes: &[u8]) -> Option<f64> {
 /// says so in a HUD.
 pub fn open_file(history: &History, file: &Path) -> Outcome {
     let Some((image, dpi)) = std::fs::read(file).ok().and_then(|bytes| decode(&bytes)) else {
-        eprintln!("cornermark: could not read the image {}", file.display());
+        crate::log::error(&format!("could not read the image {}", file.display()));
         history.hud(Hud::warning(&tr("Could not read the image")));
         return Outcome::Done;
     };

@@ -242,9 +242,9 @@ pub struct LiveUi {
 
 impl UpdateUi for LiveUi {
     fn notice(&self, hud: crate::capture::output::Hud) {
-        eprintln!("cornermark: {}", hud.message);
-        if let Some(huds) = &self.huds {
-            huds.show(hud);
+        match &self.huds {
+            Some(huds) => huds.show(hud),
+            None => crate::log::notice(&format!("hud {}", hud.message)),
         }
     }
 

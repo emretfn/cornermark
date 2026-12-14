@@ -103,7 +103,7 @@ pub fn deliver(image: &Bitmap, settings: &Settings, outputs: &dyn Outputs) -> De
                 done.saved = Some(path);
             }
             Err(e) => {
-                eprintln!("cornermark: save failed: {e}");
+                crate::log::error(&format!("save failed: {e}"));
                 done.hud = Some(Hud::warning(&tr("Could not save")));
             }
         }

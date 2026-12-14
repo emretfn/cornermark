@@ -87,7 +87,7 @@ impl Editors {
         let (doc, assets) = match project::open(folder, point_scale) {
             Ok(opened) => opened,
             Err(e) => {
-                eprintln!("cornermark: could not open {} in the editor: {e}", folder.display());
+                crate::log::error(&format!("could not open {} in the editor: {e}", folder.display()));
                 (self.services.notify)(crate::capture::output::Hud::warning(&cornermark_l10n::tr("Could not open the capture")));
                 return None;
             }
@@ -98,7 +98,7 @@ impl Editors {
         // Swift `storeEdit`: the edit lives beside the capture, so reopening it brings it back.
         let store: window::OnClose = std::sync::Arc::new(move |doc, assets| {
             if let Err(e) = project::write(doc, assets, &folder) {
-                eprintln!("cornermark: project save failed: {e}");
+                crate::log::error(&format!("project save failed: {e}"));
             }
         });
         let on_save_project = store.clone();

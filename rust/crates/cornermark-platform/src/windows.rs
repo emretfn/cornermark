@@ -604,3 +604,7 @@ pub fn beep() {
 pub fn system_log(subsystem: &str, category: &str, level: super::LogLevel, line: &str) {
     let _ = (subsystem, category, level, line);
 }
+
+pub fn natural_scrolling() -> bool {
+    true
+}

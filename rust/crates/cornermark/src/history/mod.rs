@@ -318,7 +318,7 @@ impl History {
                 Some(record)
             }
             Err(e) => {
-                eprintln!("cornermark: history write failed: {e}");
+                crate::log::error(&format!("history write failed: {e}"));
                 self.hud(Hud::warning(&tr("Could not store the capture")));
                 None
             }
@@ -350,17 +350,17 @@ impl History {
                 if let Some(card) = card {
                     self.0.card_of.lock().unwrap_or_else(|e| e.into_inner()).insert(record.id, card);
                 }
-                eprintln!(
-                    "cornermark: recording listed record={} format={} seconds={:.3}",
+                crate::log::notice(&format!(
+                    "recording listed record={} format={} seconds={:.3}",
                     record.id,
                     format.raw(),
                     recording.duration.as_secs_f64()
-                );
+                ));
                 self.changed();
                 Some(record)
             }
             Err(e) => {
-                eprintln!("cornermark: history write failed for a recording: {e}");
+                crate::log::error(&format!("history write failed for a recording: {e}"));
                 let name = recording.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 self.hud(Hud::done(&cornermark_l10n::tr_args("Saved {name}", &[("name", name.into())])));
                 None
@@ -387,7 +387,7 @@ impl History {
                 Some(record)
             }
             Err(e) => {
-                eprintln!("cornermark: video export not listed: {e}");
+                crate::log::error(&format!("video export not listed: {e}"));
                 None
             }
         }
@@ -452,7 +452,7 @@ impl History {
         if self.0.store.has_project(record) {
             match crate::editor::project::render_saved(&paths.directory) {
                 Ok(image) => return Some(image.encode_png(None)),
-                Err(e) => eprintln!("cornermark: history: saved edit unreadable, using the original: {e}"),
+                Err(e) => crate::log::error(&format!("history: saved edit unreadable, using the original: {e}")),
             }
         }
         std::fs::read(paths.image).ok()
@@ -529,7 +529,7 @@ impl History {
     pub fn delete(&self, record: &CaptureRecord) {
         self.forget(record.id);
         if let Err(e) = self.0.store.delete(record.id) {
-            eprintln!("cornermark: history delete failed: {e}");
+            crate::log::error(&format!("history delete failed: {e}"));
         }
         self.changed();
     }
@@ -551,7 +551,7 @@ impl History {
         let removed = match self.0.store.prune(age, model::since_reference(self.now())) {
             Ok(removed) => removed,
             Err(e) => {
-                eprintln!("cornermark: history prune failed: {e}");
+                crate::log::error(&format!("history prune failed: {e}"));
                 return 0;
             }
         };
@@ -580,10 +580,22 @@ pub fn install(
     let store = match CaptureStore::open(&root) {
         Ok(store) => store,
         Err(e) => {
-            eprintln!("cornermark: history unavailable at {}: {e}", root.display());
+            crate::log::error(&format!("history unavailable at {}: {e}", root.display()));
             return None;
         }
     };
+    Some(install_store(app, settings, capturer, cards, store, services))
+}
+
+/// [`install`] with the store already open (the app opens it first, and quits when it cannot).
+pub fn install_store(
+    app: &mut rune::App<Shell>,
+    settings: SharedStore,
+    capturer: &Capturer,
+    cards: Option<QuickAccess>,
+    store: CaptureStore,
+    services: Services,
+) -> History {
     let history = History::new(store, settings, services, Some(capturer.huds()), cards.clone());
     // The entry is written before the capture is copied, saved or shown (Swift `handleCaptured`).
     let writer = history.clone();
@@ -616,7 +628,7 @@ pub fn install(
     // An open menu panel shows a new capture among its recents at once.
     history.on_change(move || shell.update(|s, _| crate::panel::refresh(s.panel_inputs())));
     live::install(app, history.clone());
-    Some(history)
+    history
 }
 
 /// Deletes expired captures now and then once a day (Swift `startMaintenance`), off the UI thread.

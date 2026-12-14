@@ -146,7 +146,7 @@ impl System for Live {
         if let Some(url) = url
             && !cornermark_platform::open_settings_link(url)
         {
-            eprintln!("cornermark: could not open {url}");
+            crate::log::error(&format!("could not open {url}"));
         }
     }
 
@@ -157,12 +157,12 @@ impl System for Live {
     fn request(&self, what: Request) {
         match what {
             Request::Microphone => {
-                eprintln!("cornermark: microphone access requested");
+                crate::log::notice("microphone access requested");
                 (AudioServices::for_this_instance().request_microphone)(Box::new(|granted| {
-                    eprintln!("cornermark: microphone access answer granted={granted}");
+                    crate::log::notice(&format!("microphone access answer granted={granted}"));
                 }));
             }
-            _ => eprintln!("cornermark: {what:?} access is asked for by the capture and recording flows, not yet built"),
+            _ => crate::log::error(&format!("{what:?} access is asked for by the capture and recording flows, not yet built")),
         }
     }
 

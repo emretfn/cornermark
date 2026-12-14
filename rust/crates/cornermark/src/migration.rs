@@ -75,7 +75,7 @@ pub fn import_once(preferences: &Path, folder: &Path) -> Import {
     {
         match write(&settings, &bytes) {
             Ok(()) => imported.settings = true,
-            Err(e) => eprintln!("cornermark: swift import: settings not written: {e}"),
+            Err(e) => crate::log::error(&format!("swift import: settings not written: {e}")),
         }
     }
 
@@ -102,7 +102,7 @@ pub fn import_once(preferences: &Path, folder: &Path) -> Import {
         if !added.is_empty() {
             match write(&editor, to_swift_json(&Json::Object(object), false).as_bytes()) {
                 Ok(()) => imported.editor_keys = added,
-                Err(e) => eprintln!("cornermark: swift import: editor presets not written: {e}"),
+                Err(e) => crate::log::error(&format!("swift import: editor presets not written: {e}")),
             }
         }
     }
@@ -112,7 +112,7 @@ pub fn import_once(preferences: &Path, folder: &Path) -> Import {
         && !asked.exists()
         && let Err(e) = write(&asked, b"")
     {
-        eprintln!("cornermark: swift import: input monitoring flag not written: {e}");
+        crate::log::error(&format!("swift import: input monitoring flag not written: {e}"));
     }
 
     let note = serde_json::json!({
@@ -121,7 +121,7 @@ pub fn import_once(preferences: &Path, folder: &Path) -> Import {
         INPUT_MONITORING_ASKED_KEY: imported.input_monitoring_asked,
     });
     if let Err(e) = write(&record, to_swift_json(&note, false).as_bytes()) {
-        eprintln!("cornermark: swift import: not recorded, will run again: {e}");
+        crate::log::error(&format!("swift import: not recorded, will run again: {e}"));
     }
     Import::Done(imported)
 }
@@ -141,12 +141,12 @@ pub fn at_launch(id: Identity) -> Option<Import> {
     let folder = crate::settings::location(id)?.parent()?.to_path_buf();
     let import = import_once(&swift_preferences(id, &home), &folder);
     if let Import::Done(i) = &import {
-        eprintln!(
-            "cornermark: swift import settings={} editor={} inputMonitoringAsked={}",
+        crate::log::notice(&format!(
+            "swift import settings={} editor={} inputMonitoringAsked={}",
             i.settings,
             i.editor_keys.len(),
             i.input_monitoring_asked
-        );
+        ));
     }
     Some(import)
 }

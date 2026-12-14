@@ -72,7 +72,7 @@ impl Shell {
         match result {
             Err(error) => {
                 self.set_update_state(UpdateState::Idle);
-                eprintln!("cornermark: {}update check failed: {error:?}", if manual { "" } else { "automatic " });
+                crate::log::error(&format!("{}update check failed: {error:?}", if manual { "" } else { "automatic " }));
                 if manual {
                     ui.alert(&UpdateAlert {
                         title: tr("Cornermark could not check for updates"),
@@ -137,14 +137,14 @@ impl Shell {
     }
 
     fn fail_install(&mut self, release: AppRelease, error: UpdateError, tx: &mut Tx) {
-        eprintln!("cornermark: update failed: {error:?}");
+        crate::log::error(&format!("update failed: {error:?}"));
         self.set_update_state(UpdateState::Available(release.clone()));
         let alert =
             UpdateAlert { title: tr("Cornermark could not install the update"), message: error.message(), offers_release_page: true };
         if self.updates.ui.alert(&alert)
             && let Err(e) = tx.open_url(&release.page_url)
         {
-            eprintln!("cornermark: could not open the release page: {e:?}");
+            crate::log::error(&format!("could not open the release page: {e:?}"));
         }
     }
 

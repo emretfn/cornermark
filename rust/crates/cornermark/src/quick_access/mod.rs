@@ -692,7 +692,7 @@ impl Inner {
                 self.huds.show(Hud::done(&tr_args("Saved {name}", &[("name", name.into())])));
             }
             Err(e) => {
-                eprintln!("cornermark: save failed: {e}");
+                crate::log::error(&format!("save failed: {e}"));
                 self.huds.show(Hud::warning(&tr("Could not save")));
             }
         }
@@ -708,7 +708,7 @@ impl Inner {
         match write_png(&png, &self.services.drag_folder, card.created) {
             Ok(path) => Some(path),
             Err(e) => {
-                eprintln!("cornermark: drag file not written: {e}");
+                crate::log::error(&format!("drag file not written: {e}"));
                 None
             }
         }

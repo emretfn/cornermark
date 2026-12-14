@@ -493,3 +493,22 @@ mod system_log {
 }
 
 pub use system_log::system_log;
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFPreferencesGetAppBooleanValue(
+        key: *const objc2_core_foundation::CFString,
+        application: *const objc2_core_foundation::CFString,
+        valid: *mut u8,
+    ) -> u8;
+    static kCFPreferencesAnyApplication: *const objc2_core_foundation::CFString;
+}
+
+pub fn natural_scrolling() -> bool {
+    let key = objc2_core_foundation::CFString::from_static_str("com.apple.swipescrolldirection");
+    let mut valid = 0u8;
+    // SAFETY: a preference read in the global domain with a valid key; `valid` outlives the call.
+    let on = unsafe { CFPreferencesGetAppBooleanValue(&*key, kCFPreferencesAnyApplication, &mut valid) };
+    // Unset means the default: natural.
+    valid == 0 || on != 0
+}

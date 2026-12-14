@@ -34,7 +34,7 @@ impl SettingsStore {
             Ok(text) => {
                 let looks_like_settings = serde_json::from_str::<serde_json::Value>(&text).is_ok_and(|v| v.is_object());
                 if !looks_like_settings {
-                    eprintln!("cornermark: settings value unreadable, using defaults");
+                    crate::log::error("settings value unreadable, using defaults");
                 }
                 Settings::from_json(&text)
             }
@@ -63,7 +63,7 @@ impl SettingsStore {
         if let Some(path) = &self.path
             && let Err(e) = write(path, &next.to_json())
         {
-            eprintln!("cornermark: settings not saved: {e}");
+            crate::log::error(&format!("settings not saved: {e}"));
         }
         Some((old, next))
     }

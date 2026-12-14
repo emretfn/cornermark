@@ -259,7 +259,7 @@ impl Features for ShellFeatures {
             return editors.open_video(&video);
         }
         let Ok(image) = crate::url_action::validated_image(&raw) else {
-            eprintln!("cornermark: not an image file: {}", file.display());
+            crate::log::error(&format!("not an image file: {}", file.display()));
             return Outcome::Done;
         };
         match &self.history {

@@ -441,7 +441,7 @@ impl Capturer {
             }),
             ..output::Delivery::default()
         };
-        eprintln!("cornermark: recording listed file={} card={show_card}", saved.name());
+        crate::log::notice(&format!("recording listed file={} card={show_card}", saved.name()));
         let listeners = self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
         for listener in listeners {
             listener(&shot, &done);
@@ -521,7 +521,7 @@ impl Inner {
         if failure == CaptureFailure::PermissionDenied {
             (self.services.ask_permission)();
         } else {
-            eprintln!("cornermark: capture failed: {failure}");
+            crate::log::error(&format!("capture failed: {failure}"));
             self.huds.show(Hud::warning(&cornermark_l10n::tr("Capture failed")));
         }
     }

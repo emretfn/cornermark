@@ -143,7 +143,7 @@ impl TextRecognition {
             }
             Err(Failure::Unsupported) => self.unsupported(),
             Err(failure) => {
-                eprintln!("cornermark: text recognition failed: {failure}");
+                crate::log::error(&format!("text recognition failed: {failure}"));
                 self.huds.show(model::failed());
                 Outcome::Done
             }
