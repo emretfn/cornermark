@@ -102,6 +102,26 @@ pub fn app_data_folder() -> Option<std::path::PathBuf> {
     }
 }
 
+/// What this system lets the app do that some settings depend on. A setting whose feature the
+/// system lacks is hidden (decided 2026-12-14; docs/windows-deviations.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Supports {
+    /// A sound after a capture (the system's screenshot sound).
+    pub capture_sound: bool,
+    /// A window capture with or without the window's shadow.
+    pub window_shadow: bool,
+    /// Leaving the desktop icons out of a recording.
+    pub hide_desktop_icons: bool,
+    /// Leaving notifications out of a recording.
+    pub hide_notifications: bool,
+}
+
+/// This system's [`Supports`]: everything on macOS, none of these on Windows or elsewhere.
+pub const SUPPORTS: Supports = {
+    let mac = cfg!(target_os = "macos");
+    Supports { capture_sound: mac, window_shadow: mac, hide_desktop_icons: mac, hide_notifications: mac }
+};
+
 /// Whether the app may use a camera or microphone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceAccess {

@@ -1290,7 +1290,11 @@ impl Inner {
             let access = (services.microphone_access)();
             if access != cornermark_platform::DeviceAccess::Allowed {
                 eprintln!("cornermark: recording microphone unavailable: access={access:?}, recording without it");
-                (self.services.notice)(Hud::warning(&tr("Turn on microphone access in System Settings to record your voice")));
+                (self.services.notice)(Hud::warning(&if crate::actions::KeyLabels::windows_wording() {
+                    tr("Turn on microphone access in Settings to record your voice")
+                } else {
+                    tr("Turn on microphone access in System Settings to record your voice")
+                }));
             } else if let Some(mic) = (services.microphone)(prefs.microphone_id.clone()) {
                 let heard = audio::MicrophoneHearing::new(clock_now());
                 let (h, levels) = (heard.clone(), Mutex::new(audio::MicrophoneLevelLog::default()));

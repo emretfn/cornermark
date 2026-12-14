@@ -78,7 +78,11 @@ impl RecordingSource {
                 "speaker.wave.2.fill",
                 "speaker.slash",
                 tr("Record system audio"),
-                tr("Records what your Mac plays. Record GIF never records sound."),
+                if crate::actions::KeyLabels::windows_wording() {
+                    tr("Records what your PC plays. Record GIF never records sound.")
+                } else {
+                    tr("Records what your Mac plays. Record GIF never records sound.")
+                },
             ),
             RecordingSource::Camera => ("video.fill", "video.slash", tr("Show camera"), tr("Shows your camera in a bubble.")),
             RecordingSource::Clicks => {
@@ -245,6 +249,14 @@ pub fn outcome(style: RecordingStyle) -> String {
 }
 
 fn key_name(style: RecordingStyle) -> String {
+    if crate::actions::KeyLabels::windows_wording() {
+        let enter = cornermark_l10n::tr_ctx("Enter", "Windows key name");
+        return match style {
+            RecordingStyle::Video => enter,
+            RecordingStyle::Editing => crate::actions::windows_shortcut(crate::actions::modifiers::SHIFT, &enter),
+            RecordingStyle::Gif => crate::actions::windows_shortcut(crate::actions::modifiers::OPTION, &enter),
+        };
+    }
     match style {
         RecordingStyle::Video => tr("Return"),
         RecordingStyle::Editing => tr("Shift-Return"),

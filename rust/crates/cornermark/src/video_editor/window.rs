@@ -1013,6 +1013,13 @@ fn view(s: &VideoEditorWindow, cx: &mut Cx<VideoEditorWindow>) -> El {
 fn header(s: &VideoEditorWindow, t: Theme) -> El {
     let status = match s.save_state() {
         SaveState::Unchanged => None,
+        SaveState::Edited if crate::actions::KeyLabels::windows_wording() => Some((
+            tr("Edited"),
+            tr_args(
+                "Your edits are saved when you close the window. Press {shortcut} to save now.",
+                &[("shortcut", crate::actions::windows_shortcut(crate::actions::modifiers::CONTROL, "S").into())],
+            ),
+        )),
         SaveState::Edited => Some((tr("Edited"), tr("Your edits are saved when you close the window. Press Command-S to save now."))),
         SaveState::Saved => Some((tr("Saved"), tr("Your edits are saved in the project."))),
     };
@@ -1107,12 +1114,9 @@ fn transport(s: &VideoEditorWindow, t: Theme) -> El {
     let readout = tr_args("{current} / {duration}", &[("current", current.clone().into()), ("duration", total.clone().into())]);
     let spoken = tr_args("{current} of {duration}", &[("current", current.into()), ("duration", total.into())]);
     let (can_split, can_delete) = (s.can_split(), s.can_delete());
-    let split =
-        IconButton::new("scissors", tr("Split Clip at Playhead (\u{2318}B)")).disabled(!can_split).build(t).key("video.split").on_press(
-            press(|s| {
-                s.split_at_playhead();
-            }),
-        );
+    let split = IconButton::new("scissors", split_help()).disabled(!can_split).build(t).key("video.split").on_press(press(|s| {
+        s.split_at_playhead();
+    }));
     let keeps_one = tr("A video keeps at least one clip");
     let mut delete =
         IconButton::new("trash", tr("Delete Clip (\u{232B})")).disabled(!can_delete).build(t).key("video.deleteClip").on_press(press(
@@ -1325,5 +1329,17 @@ pub fn quality_title(q: ExportQuality) -> String {
         ExportQuality::Low => tr("Low"),
         ExportQuality::Medium => cornermark_l10n::tr_ctx("Medium", "quality"),
         ExportQuality::High => tr("High"),
+    }
+}
+
+/// The Split button's tooltip with this platform's keys.
+fn split_help() -> String {
+    if crate::actions::KeyLabels::windows_wording() {
+        tr_args(
+            "Split Clip at Playhead ({shortcut})",
+            &[("shortcut", crate::actions::windows_shortcut(crate::actions::modifiers::CONTROL, "B").into())],
+        )
+    } else {
+        tr("Split Clip at Playhead (\u{2318}B)")
     }
 }

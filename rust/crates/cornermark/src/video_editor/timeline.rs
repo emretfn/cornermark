@@ -427,6 +427,22 @@ impl VideoEditorWindow {
 
 /// Swift `TimelineView.keyHelp`.
 pub fn key_help() -> String {
+    if crate::actions::KeyLabels::windows_wording() {
+        let name = crate::actions::windows_key_name;
+        return cornermark_l10n::tr_args(
+            "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.",
+            &[
+                ("alt", name(crate::actions::modifiers::OPTION).into()),
+                (
+                    "both",
+                    crate::actions::windows_modifiers(crate::actions::modifiers::CONTROL | crate::actions::modifiers::OPTION)
+                        .join("+")
+                        .into(),
+                ),
+                ("shift", name(crate::actions::modifiers::SHIFT).into()),
+            ],
+        );
+    }
     tr(
         "Left and Right move the playhead a frame. Option with Left or Right moves the clip's start, Option-Command its end. Shift makes each step a second.",
     )

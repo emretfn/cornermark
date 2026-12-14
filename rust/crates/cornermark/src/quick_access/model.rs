@@ -123,6 +123,7 @@ impl CardAction {
             CardAction::Play => tr("Play"),
             CardAction::Edit => tr("Edit"),
             CardAction::MakeGif => tr("Convert to GIF"),
+            CardAction::Reveal if crate::actions::KeyLabels::windows_wording() => tr("Show in Explorer"),
             CardAction::Reveal => tr("Reveal in Finder"),
             CardAction::Close => tr("Close"),
         }
