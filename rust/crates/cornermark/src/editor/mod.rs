@@ -133,6 +133,25 @@ impl Editors {
         key
     }
 
+    /// Opens a capture: its history entry when it has one (Swift `openEditor(record)`, one
+    /// editor per entry, the edit stored with it on close), else the bare picture.
+    pub fn open_capture(
+        &self,
+        bitmap: &Bitmap,
+        point_scale: f64,
+        stored: Option<&crate::capture::output::StoredCapture>,
+    ) -> Option<String> {
+        match stored {
+            Some(s) => self.open_record(s.record.id, &s.folder, point_scale),
+            None => Some(self.open(bitmap, point_scale)),
+        }
+    }
+
+    /// The window key of the editor open on history entry `record`, if any.
+    pub fn editor_of(&self, record: Uuid) -> Option<String> {
+        self.records.lock().unwrap_or_else(|e| e.into_inner()).get(&record).map(|(key, _)| key.clone())
+    }
+
     /// How many editors were opened.
     pub fn opened(&self) -> u64 {
         self.opened.load(Ordering::Relaxed)
@@ -149,7 +168,7 @@ pub struct Annotate {
 
 impl crate::quick_access::Seams for Annotate {
     fn annotate(&self, card: &Card) -> Outcome {
-        self.editors.open(&card.image, card.point_scale);
+        self.editors.open_capture(&card.image, card.point_scale, card.stored.as_ref());
         Outcome::Done
     }
     fn pin(&self, card: &Card) -> Outcome {
@@ -189,13 +208,19 @@ pub fn install(
         services.prefs = prefs::Prefs::open(dir.join("editor.json"));
     }
     let editors = Editors::new(app.handle(), services);
+    open_after_capture(capturer, &editors);
+    editors
+}
+
+/// A capture whose settings ask for the editor opens in it: its history entry when History
+/// listed it (Swift `handleCaptured`'s `openEditor(record)`), so the edit is stored with it.
+pub fn open_after_capture(capturer: &crate::capture::Capturer, editors: &Editors) {
     let opener = editors.clone();
     capturer.on_delivered(move |shot, done| {
         if done.open_editor {
-            opener.open(&shot.image, shot.point_scale);
+            opener.open_capture(&shot.image, shot.point_scale, done.stored.as_ref());
         }
     });
-    editors
 }
 
 /// History's Edit (C8's [`crate::history::Seams`]): a picture opens in the editor with its saved

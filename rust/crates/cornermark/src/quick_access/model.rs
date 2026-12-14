@@ -329,6 +329,9 @@ pub struct Card {
     pub remaining: Option<f64>,
     /// A recording's card: its file, whose first frame is the picture (R2).
     pub recording: Option<crate::capture::output::DeliveredRecording>,
+    /// The capture's history entry (Swift's card holds its `record`): Annotate opens it, so the
+    /// edit reaches History.
+    pub stored: Option<crate::capture::output::StoredCapture>,
 }
 
 impl Card {
@@ -381,6 +384,7 @@ impl Stack {
             state: CardState::Visible,
             remaining: auto_close,
             recording: None,
+            stored: None,
         };
         self.set_hidden(false, now);
         self.cards.insert(0, card);
@@ -391,6 +395,12 @@ impl Stack {
     pub fn attach_recording(&mut self, id: u64, recording: crate::capture::output::DeliveredRecording) {
         if let Some(card) = self.cards.iter_mut().find(|c| c.id == id) {
             card.recording = Some(recording);
+        }
+    }
+
+    pub fn attach_stored(&mut self, id: u64, stored: crate::capture::output::StoredCapture) {
+        if let Some(card) = self.cards.iter_mut().find(|c| c.id == id) {
+            card.stored = Some(stored);
         }
     }
 

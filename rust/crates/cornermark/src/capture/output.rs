@@ -1,8 +1,8 @@
 //! What happens to a capture once it is taken (Swift `AppCoordinator.handleCaptured`/`save` and
 //! `ImageOutput`): the sound, the copy, the saved file, and what the HUD says.
 //!
-//! Not here yet: the history entry Swift writes first (C8), the Quick Access card (C2) and
-//! opening the editor (E1). [`Delivery::show_card`] says the card was asked for.
+//! The history entry Swift writes first is written by the capturer before [`deliver`] runs
+//! ([`crate::capture::Capturer::store_with`]); the card and the editor are delivery listeners.
 
 use std::path::{Path, PathBuf};
 
@@ -43,8 +43,15 @@ impl Hud {
     }
 }
 
+/// A capture's history entry and the folder that holds it (its picture and saved edit).
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredCapture {
+    pub record: cornermark_core::capture_store::CaptureRecord,
+    pub folder: PathBuf,
+}
+
 /// What [`deliver`] did.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Delivery {
     /// The last confirmation to show; a later one replaces an earlier one, as Swift's HUD does.
     pub hud: Option<Hud>,
@@ -56,6 +63,9 @@ pub struct Delivery {
     pub open_editor: bool,
     /// A saved recording rather than a picture (R2): the picture is its first frame.
     pub recording: Option<DeliveredRecording>,
+    /// The history entry written before delivery (Swift `handleCaptured`'s `record`): the editor
+    /// opens it and the card keeps it, so edits reach History. `None` without History.
+    pub stored: Option<StoredCapture>,
 }
 
 /// A recording that went through delivery: the card offers its file, history lists it.

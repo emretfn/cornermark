@@ -41,16 +41,27 @@ struct Run {
     outputs: Arc<Recorded>,
     asked: Arc<Mutex<u32>>,
     history: Option<history::History>,
+    editors: cornermark::editor::Editors,
     result: Result<(), String>,
 }
 
 /// Runs the app headless with `events` over the fake `source`, saving into a temp folder.
 fn run(name: &str, source: FakeScreenSource, permission: bool, events: &str) -> Run {
+    run_with(name, source, permission, events, |_| {})
+}
+
+/// [`run`], with `before` called on the history folder once it exists and before the app runs.
+fn run_with(name: &str, source: FakeScreenSource, permission: bool, events: &str, before: impl FnOnce(&Path)) -> Run {
+    run_after(name, source, permission, events, AfterCapture(AfterCapture::COPY.0 | AfterCapture::SAVE.0), before)
+}
+
+/// [`run_with`], with the After capture settings `after`.
+fn run_after(name: &str, source: FakeScreenSource, permission: bool, events: &str, after: AfterCapture, before: impl FnOnce(&Path)) -> Run {
     let dir = std::env::temp_dir().join(format!("cornermark-capture-flow-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let store: SharedStore = shared(SettingsStore::memory());
-    lock(&store).update(|v| v.after_capture = AfterCapture(AfterCapture::COPY.0 | AfterCapture::SAVE.0));
+    lock(&store).update(|v| v.after_capture = after);
     let (mut app, _) = hot_keys::install(cornermark::app(), store.clone());
     let shell_store = store.clone();
     app.handle().update(move |s, _| s.settings = shell_store);
@@ -75,12 +86,15 @@ fn run(name: &str, source: FakeScreenSource, permission: bool, events: &str) -> 
         seams: Arc::new(history::NotYet),
     };
     let history = history::install(&mut app, store, &capturer, None, dir.join("History"), history_services);
+    let editors = cornermark::editor::Editors::new(app.handle(), cornermark::editor::window::Services::inert());
+    cornermark::editor::open_after_capture(&capturer, &editors);
+    before(&dir.join("History"));
     let script = dir.join("script.json");
     std::fs::write(&script, events).unwrap();
     let tree = dir.join("tree.json");
     let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400"];
     let result = app.args(args.map(String::from)).try_run().map(|_| ());
-    Run { dir, outputs, asked, history, result }
+    Run { dir, outputs, asked, history, editors, result }
 }
 
 fn wait_for(path: &Path) -> bool {
@@ -124,8 +138,58 @@ fn a_delivered_capture_is_listed_in_history_with_its_picture() {
     let want = area::composite(&cornermark_core::geometry::Rect::new(100.0, 200.0, 200.0, 150.0), &displays).unwrap().image;
     let stored = Bitmap::decode_png(&std::fs::read(history.store().paths(r).image).unwrap()).unwrap();
     assert_eq!(stored, want, "history keeps the captured pixels");
+    // The entry is written first; the copy follows it.
+    while run.outputs.copied.lock().unwrap().is_empty() && start.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     assert_eq!(run.outputs.copied.lock().unwrap().len(), 1, "copy still ran");
     // The menu panel's recents read it.
     assert_eq!(history.recent().len(), 1);
+    std::fs::remove_dir_all(&run.dir).unwrap();
+}
+
+/// Swift `handleCaptured` writes the history entry first and stops when it cannot: nothing is
+/// copied or saved, and the HUD says the capture could not be stored.
+#[cfg(unix)]
+#[test]
+fn a_capture_history_cannot_store_is_neither_copied_nor_saved() {
+    use std::os::unix::fs::PermissionsExt;
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let displays = synthetic::golden_displays();
+    let events = format!(r#"[{{"t": 0.1, "shortcut": "ctrl+alt+shift+2"}}, {DRAG}]"#);
+    let read_only = |folder: &Path| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let run = run_with("history-refused", FakeScreenSource::new(displays), true, &events, read_only);
+    run.result.as_ref().unwrap();
+    let history = run.history.as_ref().expect("history opened its folder");
+    let start = Instant::now();
+    while history.last_hud().is_none() && start.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(history.last_hud().map(|h| h.message), Some("Could not store the capture".to_owned()));
+    assert!(history.list(&CaptureFilter::default()).is_empty());
+    assert!(run.outputs.copied.lock().unwrap().is_empty(), "nothing copied");
+    assert!(!run.dir.join("Desktop").exists(), "nothing saved");
+    std::fs::set_permissions(run.dir.join("History"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::remove_dir_all(&run.dir).unwrap();
+}
+
+/// The editor opened after a capture edits its history entry (Swift `openEditor(record)`), so
+/// the edit is stored with it, and the entry has one editor.
+#[test]
+fn the_editor_opened_after_a_capture_edits_its_history_entry() {
+    if !rune::render::Gpu::test_adapter_available() {
+        return;
+    }
+    let displays = synthetic::golden_displays();
+    let events = format!(r#"[{{"t": 0.1, "shortcut": "ctrl+alt+shift+2"}}, {DRAG}, {{"t": 1.5, "type": "move", "x": 5, "y": 5}}]"#);
+    let run = run_after("history-editor", FakeScreenSource::new(displays), true, &events, AfterCapture::OPEN_EDITOR, |_| {});
+    run.result.as_ref().unwrap();
+    let history = run.history.as_ref().expect("history opened its folder");
+    let records = history.list(&CaptureFilter::default());
+    assert_eq!(records.len(), 1);
+    assert!(run.editors.editor_of(records[0].id).is_some(), "the editor is open on the entry");
+    assert_eq!(run.editors.opened(), 1);
     std::fs::remove_dir_all(&run.dir).unwrap();
 }

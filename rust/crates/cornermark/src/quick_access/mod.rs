@@ -339,6 +339,11 @@ impl QuickAccess {
     /// Shows a card for a new capture (Swift `add(record:image:)`). Any thread: the thumbnail is
     /// made on the calling one. Returns the card's id.
     pub fn add(&self, image: Bitmap, point_scale: f64) -> u64 {
+        self.add_stored(image, point_scale, None)
+    }
+
+    /// [`QuickAccess::add`] for a capture History listed: the card keeps its entry.
+    pub fn add_stored(&self, image: Bitmap, point_scale: f64, stored: Option<output::StoredCapture>) -> u64 {
         let inner = &self.0;
         let thumbnail = model::thumbnail(&image, model::THUMBNAIL_PIXELS);
         let created = inner.services.outputs.now();
@@ -347,6 +352,9 @@ impl QuickAccess {
         let id = {
             let mut stack = inner.stack();
             let id = stack.add(image, thumbnail, point_scale, created, auto_close, now);
+            if let Some(stored) = stored {
+                stack.attach_stored(id, stored);
+            }
             inner.start_timer();
             id
         };
@@ -422,6 +430,11 @@ impl QuickAccess {
     /// The open cards, newest first.
     pub fn cards(&self) -> Vec<Card> {
         self.0.stack().cards().to_vec()
+    }
+
+    /// The open card that shows history entry `record`.
+    pub fn card_of(&self, record: cornermark_core::document::Uuid) -> Option<u64> {
+        self.0.stack().cards().iter().find(|c| c.stored.as_ref().is_some_and(|s| s.record.id == record)).map(|c| c.id)
     }
 
     /// The cards that can be restored, oldest first.
@@ -864,7 +877,7 @@ pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, capturer: &Cap
         if done.show_card {
             match &done.recording {
                 Some(recording) => added.add_recording(shot.image.clone(), shot.point_scale, recording.clone()),
-                None => added.add(shot.image.clone(), shot.point_scale),
+                None => added.add_stored(shot.image.clone(), shot.point_scale, done.stored.clone()),
             };
         }
     });
@@ -909,6 +922,7 @@ mod tests {
             state: model::CardState::Visible,
             remaining: None,
             recording: None,
+            stored: None,
         };
         let file = std::path::Path::new("a.mov");
         let none = CardSeams::default();
