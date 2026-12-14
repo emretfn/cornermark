@@ -216,20 +216,21 @@ From the port notes (user-decisions.md, decided on 2026-12-11; confirm them here
    and carry the announced version, and it is swapped in atomically. On Windows the setup runs silently (`/S /R`)
    and reopens the app.
 
+Decided by the maintainer on 2026-12-14 (done in the review pass):
+
+4. **Windows wording.** Windows-only catalog keys, translated into all 40 languages
+   ([windows-deviations.md, decision 1](windows-deviations.md#maintainer-decisions)).
+5. **Modifier names are localized on Windows** (German "Strg"), decision 2 there.
+6. **Password fields with All keys on Windows.** Keys typed while UI Automation reports a focused password field are
+   dropped; All keys stays (decision 3 there).
+7. **Settings that do nothing on Windows** (Play a sound, Window shadow, Hide notifications, Keep desktop icons out)
+   are hidden there (decision 4 there).
+9. **Still-image rendering runs on the CPU** (tiny-skia, as Swift's CoreGraphics); the video compositor stays on the
+   GPU. See [ADR 0001](adr/0001-still-images-render-on-the-cpu.md).
+
 Still open:
 
-4. **Windows wording.** The catalogs have no Windows strings: "Reveal in Finder", Mac key symbols in hints and
-   tooltips, "Taken by another app or macOS", "System Settings > …", and more. Should Windows-only keys be added and
-   translated into all 40 languages? See [windows-deviations.md, decision 1](windows-deviations.md#maintainer-decisions).
-5. **Modifier names are not localized on Windows.** German Windows prints "Strg", but the app shows Ctrl. Keep this,
-   or add per-language key names (decision 2 there)?
-6. **Password fields with All keys on Windows (security).** Windows has no secure-input flag, so with All keys on,
-   a password typed during a recording ends up in the video. Check UI Automation's `IsPassword`, or allow only
-   Shortcuts only on Windows (decision 3 there)?
-7. **Settings that do nothing on Windows:** Play a sound, Window shadow, Hide notifications, and Keep desktop icons
-   out. Hide them, or keep the panes the same (decision 4 there)?
 8. **Pins and cards on Windows virtual desktops** stay on the desktop they opened on. Accept this (decision 5 there)?
-9. **Still-image rendering runs on the CPU** (tiny-skia, as Swift's CoreGraphics). The spec said GPU. Accept?
 10. **JPEG bytes differ from ImageIO's.** The pictures match within tolerance, but the files are not byte-identical.
     Accept?
 11. **Logging.** The Rust app logs to stderr, not to the `os_log` subsystem `local.emretufan.cornermark`, so the
