@@ -663,10 +663,14 @@ fn resize_panel(s: &EditorWindow, t: Theme) -> El {
     let slider = Slider::new(tr("Resize"), scale * 100.0, 5.0, 400.0)
         .width(4.0 * 60.0 + 3.0 * space::S8)
         .value_text(crate::video_editor::audio::percent(scale))
-        .build(t, |s: &mut EditorWindow, v, _: &mut Tx| {
-            s.model.perform(&EditCommand::SetOutputScale(v / 100.0), Some(cornermark_core::edit::CoalescingKey("outputScale".into())));
-            s.refresh();
-        })
+        .build_ending(
+            t,
+            |s: &mut EditorWindow, v, _: &mut Tx| {
+                s.model.perform(&EditCommand::SetOutputScale(v / 100.0), Some(cornermark_core::edit::CoalescingKey("outputScale".into())));
+                s.refresh();
+            },
+            |s: &mut EditorWindow, _: &mut Tx| s.model.end_coalescing(),
+        )
         .key("resize.scale");
     let mut presets = row().gap(space::S8);
     for pct in RESIZE_PRESETS {
@@ -684,8 +688,25 @@ fn resize_panel(s: &EditorWindow, t: Theme) -> El {
         );
     }
     let exports = tr_args("Exports at {size} px", &[("size", crate::capture::overlay::readout_size(size.width, size.height).into())]);
-    let [gx, gy, _, gh] = s.geometry_rect;
-    Surface::new(SurfaceStyle::Raised).build(t).key("editor.resize").absolute(gx, gy + gh + space::S4).px(space::S16).py(space::S16).child(
+    let [gx, gy, gw, gh] = s.geometry_rect;
+    // Swift's popover is transient: a press outside closes it and goes on to what it hit, except
+    // on the Resize segment, whose own press closes it. Escape closes it too.
+    let resize_segment = [gw * 3.0 / 4.0, -(gh + space::S4), gw / 4.0, gh];
+    let panel = Surface::new(SurfaceStyle::Raised)
+        .build(t)
+        .key("editor.resize")
+        .absolute(gx, gy + gh + space::S4)
+        .on_any_press(move |s: &mut EditorWindow, _: rune::PointerButton, p: rune::PointerEvent, _: &mut Tx| {
+            let inside = |r: [f32; 4]| p.x >= r[0] && p.y >= r[1] && p.x <= r[0] + r[2] && p.y <= r[1] + r[3];
+            if !inside([0.0, 0.0, p.w, p.h]) && !inside(resize_segment) {
+                s.resize_open = false;
+            }
+        })
+        .on_escape(|s: &mut EditorWindow, tx: &mut Tx| {
+            tx.instant();
+            s.resize_open = false;
+        });
+    panel.px(space::S16).py(space::S16).child(
         col()
             .gap(space::S12)
             .child(text(tr("Resize")).font(type_::HEADING).color(t.c(Role::TextPrimary)))

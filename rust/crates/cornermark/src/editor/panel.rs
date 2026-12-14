@@ -332,10 +332,14 @@ fn slider_row(t: Theme, label: &str, key: &'static str, value: f64, max: f64, se
     let slider = Slider::new(label.to_owned(), value, 0.0, max)
         .value_text(shown.clone())
         .width(CONTROL_WIDTH - space::S8 - READOUT_WIDTH)
-        .build(t, move |s: &mut EditorWindow, v: f64, tx: &mut Tx| {
-            s.edit_background(|b| set(b, v.round()), Some(key));
-            tx.instant();
-        });
+        .build_ending(
+            t,
+            move |s: &mut EditorWindow, v: f64, tx: &mut Tx| {
+                s.edit_background(|b| set(b, v.round()), Some(key));
+                tx.instant();
+            },
+            |s: &mut EditorWindow, _: &mut Tx| s.model.end_coalescing(),
+        );
     row().h(cornermark_design::size::CONTROL).center_y().child(label_column(t, label)).child(
         row()
             .gap(space::S8)

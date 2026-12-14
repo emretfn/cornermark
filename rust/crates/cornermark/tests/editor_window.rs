@@ -513,3 +513,40 @@ fn the_drag_handle_writes_the_rendered_png_to_drag() {
     assert_eq!(std::fs::read(&file).unwrap(), w.rt.state.png());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Each drag of the Resize slider is one undo step (Swift ends coalescing when tracking ends),
+/// and a click outside the panel closes it (Swift's popover is transient).
+#[test]
+fn the_resize_slider_undoes_a_drag_at_a_time_and_an_outside_click_closes_the_panel() {
+    let mut w = world();
+    let [x, y, gw, gh] = w.find("toolbar.geometry").rect;
+    w.rt.pointer_down(x + gw * 3.5 / 4.0, y + gh / 2.0);
+    w.rt.pointer_up(x + gw * 3.5 / 4.0, y + gh / 2.0);
+    w.frame();
+    let slide = |w: &mut World, from: f32, to: f32| {
+        let [sx, sy, sw, sh] = w.find("resize.scale").rect;
+        let (a, b, my) = (sx + sw * from, sx + sw * to, sy + sh / 2.0);
+        w.rt.pointer_move(a, my);
+        w.rt.pointer_down(a, my);
+        w.frame();
+        w.rt.pointer_move((a + b) / 2.0, my);
+        w.rt.frame(1.0 / 60.0);
+        w.rt.pointer_move(b, my);
+        w.rt.frame(1.0 / 60.0);
+        w.rt.pointer_up(b, my);
+        w.frame();
+    };
+    slide(&mut w, 0.1, 0.5);
+    let first = w.rt.state.model.document().output_scale;
+    slide(&mut w, 0.5, 0.9);
+    assert!(w.rt.state.model.document().output_scale > first);
+    w.rt.state.undo();
+    assert_eq!(w.rt.state.model.document().output_scale, first, "undo takes back the second drag only");
+
+    assert!(w.rt.state.resize_open);
+    let [cx, cy, _, _] = w.find("editor.canvas").rect;
+    w.rt.pointer_down(cx + 5.0, cy + 5.0);
+    w.rt.pointer_up(cx + 5.0, cy + 5.0);
+    w.frame();
+    assert!(!w.rt.state.resize_open, "a click outside closes the panel");
+}
