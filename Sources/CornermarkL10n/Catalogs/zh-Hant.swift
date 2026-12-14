@@ -286,6 +286,7 @@ extension Catalogs {
   "Down Arrow" : "下方向鍵",
   "Downloading Cornermark {version}" : "正在下載 Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "將框拖移到縮放要對準的位置，或使用方向鍵。按住 Shift 鍵可移動更多。",
+  "Drag the rendered image into Explorer or any app" : "將輸出的影像拖移到檔案總管或任何 App",
   "Drag the rendered image into Finder or any app" : "將輸出的影像拖移到 Finder 或任何 App",
   "Drag to light up an area and dim the rest" : "拖移以照亮一個區域並調暗其餘部分",
   "Drag to move" : "拖移以移動",

@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Pfeil nach unten",
   "Downloading Cornermark {version}" : "Cornermark {version} wird geladen",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Ziehe den Rahmen dorthin, wohin der Zoom zeigen soll, oder verwende die Pfeiltasten. Mit Umschalt bewegt er sich weiter.",
+  "Drag the rendered image into Explorer or any app" : "Ziehe das fertige Bild in den Explorer oder eine beliebige App",
   "Drag the rendered image into Finder or any app" : "Ziehe das fertige Bild in den Finder oder eine beliebige App",
   "Drag to light up an area and dim the rest" : "Ziehen, um einen Bereich aufzuhellen und den Rest abzudunkeln",
   "Drag to move" : "Zum Bewegen ziehen",

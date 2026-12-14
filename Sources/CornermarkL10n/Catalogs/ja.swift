@@ -286,6 +286,7 @@ extension Catalogs {
   "Down Arrow" : "下矢印",
   "Downloading Cornermark {version}" : "Cornermark {version}をダウンロード中",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "ズームで見せたい場所に枠をドラッグするか、矢印キーを使います。Shiftキーを押すと大きく移動します。",
+  "Drag the rendered image into Explorer or any app" : "レンダリングされた画像をエクスプローラーやほかのアプリにドラッグ",
   "Drag the rendered image into Finder or any app" : "レンダリングされた画像をFinderやほかのアプリにドラッグ",
   "Drag to light up an area and dim the rest" : "ドラッグして範囲を明るくし、ほかを暗くします",
   "Drag to move" : "ドラッグして移動",

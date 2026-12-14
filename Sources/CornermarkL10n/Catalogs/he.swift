@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "חץ למטה",
   "Downloading Cornermark {version}" : "מוריד את Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "גרור את המסגרת למקום שבו הזום צריך להתמקד, או השתמש במקשי החצים. Shift מזיז אותה רחוק יותר.",
+  "Drag the rendered image into Explorer or any app" : "גרור את התמונה המעובדת אל סייר הקבצים או לכל יישום",
   "Drag the rendered image into Finder or any app" : "גרור את התמונה המעובדת אל Finder או לכל יישום",
   "Drag to light up an area and dim the rest" : "גרור כדי להאיר אזור ולהחשיך את השאר",
   "Drag to move" : "גרור כדי להזיז",

@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Κάτω βέλος",
   "Downloading Cornermark {version}" : "Λήψη του Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Σύρετε το πλαίσιο εκεί που πρέπει να εστιάζει το ζουμ ή χρησιμοποιήστε τα πλήκτρα βέλους. Με το Shift μετακινείται περισσότερο.",
+  "Drag the rendered image into Explorer or any app" : "Σύρετε την τελική εικόνα στην Εξερεύνηση αρχείων ή σε οποιαδήποτε εφαρμογή",
   "Drag the rendered image into Finder or any app" : "Σύρετε την τελική εικόνα στο Finder ή σε οποιαδήποτε εφαρμογή",
   "Drag to light up an area and dim the rest" : "Σύρετε για να φωτίσετε μια περιοχή και να σκιάσετε την υπόλοιπη",
   "Drag to move" : "Σύρετε για μετακίνηση",

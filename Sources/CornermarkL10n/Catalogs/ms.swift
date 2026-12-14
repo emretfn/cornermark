@@ -286,6 +286,7 @@ extension Catalogs {
   "Down Arrow" : "Anak Panah Bawah",
   "Downloading Cornermark {version}" : "Memuat turun Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Seret bingkai ke tempat yang patut dilihat oleh zum, atau gunakan kekunci anak panah. Shift mengalihkannya lebih jauh.",
+  "Drag the rendered image into Explorer or any app" : "Seret imej yang dipaparkan ke Penjelajah Fail atau mana-mana apl",
   "Drag the rendered image into Finder or any app" : "Seret imej yang dipaparkan ke Finder atau mana-mana apl",
   "Drag to light up an area and dim the rest" : "Seret untuk menerangkan sesuatu kawasan dan memalapkan selebihnya",
   "Drag to move" : "Seret untuk mengalihkan",

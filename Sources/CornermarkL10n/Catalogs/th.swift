@@ -286,6 +286,7 @@ extension Catalogs {
   "Down Arrow" : "ลูกศรลง",
   "Downloading Cornermark {version}" : "กำลังดาวน์โหลด Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "ลากกรอบไปยังจุดที่ต้องการซูม หรือใช้ปุ่มลูกศร กด Shift เพื่อเลื่อนได้ไกลขึ้น",
+  "Drag the rendered image into Explorer or any app" : "ลากภาพที่เรนเดอร์แล้วไปยังตัวสำรวจไฟล์หรือแอปใดก็ได้",
   "Drag the rendered image into Finder or any app" : "ลากภาพที่เรนเดอร์แล้วไปยัง Finder หรือแอปใดก็ได้",
   "Drag to light up an area and dim the rest" : "ลากเพื่อทำให้พื้นที่สว่างและหรี่ส่วนที่เหลือ",
   "Drag to move" : "ลากเพื่อย้าย",

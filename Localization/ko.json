@@ -876,5 +876,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "왼쪽 및 오른쪽 화살표는 재생헤드를 한 프레임씩 이동합니다. {alt} 키와 왼쪽 또는 오른쪽 화살표는 클립의 시작을, {both} 키는 끝을 이동합니다. {shift} 키를 누르면 한 번에 1초씩 이동합니다.",
   "Zoom out ({shortcut})": "축소 ({shortcut})",
   "Zoom in ({shortcut})": "확대 ({shortcut})",
-  "Fit to window ({shortcut})": "윈도우에 맞추기 ({shortcut})"
+  "Fit to window ({shortcut})": "윈도우에 맞추기 ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "렌더링된 이미지를 파일 탐색기나 다른 앱으로 드래그"
 }

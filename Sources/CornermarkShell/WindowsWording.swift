@@ -31,6 +31,7 @@ enum WindowsWording {
             tr("Zoom out ({shortcut})"),
             tr("Zoom in ({shortcut})"),
             tr("Fit to window ({shortcut})"),
+            tr("Drag the rendered image into Explorer or any app"),
             tr("Split Clip at Playhead ({shortcut})"),
             tr("Your edits are saved when you close the window. Press {shortcut} to save now."),
             tr("Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second."),

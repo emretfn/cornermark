@@ -876,5 +876,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "左右矢印キーで再生ヘッドを1フレーム移動します。{alt}キーと左右矢印キーでクリップの開始位置、{both}キーで終了位置を移動します。{shift}キーを押すと1回の移動が1秒になります。",
   "Zoom out ({shortcut})": "縮小 ({shortcut})",
   "Zoom in ({shortcut})": "拡大 ({shortcut})",
-  "Fit to window ({shortcut})": "ウインドウに合わせる ({shortcut})"
+  "Fit to window ({shortcut})": "ウインドウに合わせる ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "レンダリングされた画像をエクスプローラーやほかのアプリにドラッグ"
 }

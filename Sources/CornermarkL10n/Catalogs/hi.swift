@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "नीचे तीर",
   "Downloading Cornermark {version}" : "Cornermark {version} डाउनलोड हो रहा है",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "फ़्रेम को वहाँ ड्रैग करें जहाँ ज़ूम दिखना चाहिए, या ऐरो कुंजियों का इस्तेमाल करें। Shift से यह ज़्यादा दूर खिसकता है।",
+  "Drag the rendered image into Explorer or any app" : "रेंडर की गई इमेज को फ़ाइल एक्सप्लोरर या किसी भी ऐप में ड्रैग करें",
   "Drag the rendered image into Finder or any app" : "रेंडर की गई इमेज को Finder या किसी भी ऐप में ड्रैग करें",
   "Drag to light up an area and dim the rest" : "किसी क्षेत्र को रोशन करने और बाक़ी को मंद करने के लिए ड्रैग करें",
   "Drag to move" : "हिलाने के लिए ड्रैग करें",

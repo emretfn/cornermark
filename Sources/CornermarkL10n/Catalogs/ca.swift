@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "Fletxa avall",
   "Downloading Cornermark {version}" : "Descarregant el Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Arrossega el marc cap on ha de mirar el zoom o fes servir les tecles de fletxa. Amb Majúscules es mou més.",
+  "Drag the rendered image into Explorer or any app" : "Arrossega la imatge generada a l’Explorador de fitxers o a qualsevol app",
   "Drag the rendered image into Finder or any app" : "Arrossega la imatge generada al Finder o a qualsevol app",
   "Drag to light up an area and dim the rest" : "Arrossega per il·luminar una àrea i enfosquir la resta",
   "Drag to move" : "Arrossega per moure",

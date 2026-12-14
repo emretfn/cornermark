@@ -921,5 +921,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "ينقل السهمان الأيسر والأيمن رأس التشغيل إطارًا واحدًا. ينقل {alt} مع السهم الأيسر أو الأيمن بداية المقطع، و{both} نهايته. يجعل {shift} كل خطوة ثانية واحدة.",
   "Zoom out ({shortcut})": "تصغير ({shortcut})",
   "Zoom in ({shortcut})": "تكبير ({shortcut})",
-  "Fit to window ({shortcut})": "ملاءمة للنافذة ({shortcut})"
+  "Fit to window ({shortcut})": "ملاءمة للنافذة ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "اسحب الصورة الناتجة إلى مستكشف الملفات أو أي تطبيق"
 }

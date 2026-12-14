@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "Flèche vers le bas",
   "Downloading Cornermark {version}" : "Téléchargement de Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Faites glisser le cadre là où le zoom doit regarder, ou utilisez les touches fléchées. Maj le déplace plus loin.",
+  "Drag the rendered image into Explorer or any app" : "Faites glisser l’image rendue dans l’Explorateur de fichiers ou dans n’importe quelle app",
   "Drag the rendered image into Finder or any app" : "Faites glisser l’image rendue dans le Finder ou dans n’importe quelle app",
   "Drag to light up an area and dim the rest" : "Faites glisser pour éclairer une zone et assombrir le reste",
   "Drag to move" : "Faire glisser pour déplacer",

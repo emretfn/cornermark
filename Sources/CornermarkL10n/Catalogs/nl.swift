@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Pijl omlaag",
   "Downloading Cornermark {version}" : "Cornermark {version} downloaden",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Sleep het kader naar waar de zoom moet kijken, of gebruik de pijltoetsen. Met Shift gaat het verder.",
+  "Drag the rendered image into Explorer or any app" : "Sleep de gegenereerde afbeelding naar Verkenner of een andere app",
   "Drag the rendered image into Finder or any app" : "Sleep de gegenereerde afbeelding naar de Finder of een andere app",
   "Drag to light up an area and dim the rest" : "Sleep om een gebied op te lichten en de rest te dimmen",
   "Drag to move" : "Sleep om te verplaatsen",

@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "Seta para baixo",
   "Downloading Cornermark {version}" : "Baixando o Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Arraste a moldura para onde o zoom deve focar ou use as teclas de seta. Com Shift, ela se move mais.",
+  "Drag the rendered image into Explorer or any app" : "Arraste a imagem renderizada para o Explorador de Arquivos ou qualquer app",
   "Drag the rendered image into Finder or any app" : "Arraste a imagem renderizada para o Finder ou qualquer app",
   "Drag to light up an area and dim the rest" : "Arraste para iluminar uma área e escurecer o resto",
   "Drag to move" : "Arraste para mover",

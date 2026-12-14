@@ -331,6 +331,7 @@ extension Catalogs {
   "Down Arrow" : "سهم لأسفل",
   "Downloading Cornermark {version}" : "جارٍ تنزيل Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "اسحب الإطار إلى حيث يجب أن يتجه التكبير، أو استخدم مفاتيح الأسهم. يحرّكه Shift مسافة أكبر.",
+  "Drag the rendered image into Explorer or any app" : "اسحب الصورة الناتجة إلى مستكشف الملفات أو أي تطبيق",
   "Drag the rendered image into Finder or any app" : "اسحب الصورة الناتجة إلى Finder أو أي تطبيق",
   "Drag to light up an area and dim the rest" : "اسحب لإضاءة منطقة وتعتيم الباقي",
   "Drag to move" : "اسحب للنقل",

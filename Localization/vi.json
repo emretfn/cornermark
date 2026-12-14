@@ -876,5 +876,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Trái và Phải di chuyển đầu phát một khung hình. {alt} kèm Trái hoặc Phải di chuyển điểm đầu của clip, {both} di chuyển điểm cuối. {shift} khiến mỗi bước là một giây.",
   "Zoom out ({shortcut})": "Thu nhỏ ({shortcut})",
   "Zoom in ({shortcut})": "Phóng to ({shortcut})",
-  "Fit to window ({shortcut})": "Vừa cửa sổ ({shortcut})"
+  "Fit to window ({shortcut})": "Vừa cửa sổ ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Kéo ảnh đã kết xuất vào Trình khám phá Tệp hoặc bất kỳ ứng dụng nào"
 }

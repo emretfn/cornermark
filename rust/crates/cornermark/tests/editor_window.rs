@@ -500,3 +500,16 @@ fn pictures_dropped_on_the_canvas_join_it() {
     assert_eq!(w.rt.state.model.selection(), Some(last));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The drag handle in the toolbar (Swift `DragHandleView`) hands other apps the rendered picture
+/// as a PNG file named like a screenshot.
+#[test]
+fn the_drag_handle_writes_the_rendered_png_to_drag() {
+    let w = world();
+    assert!(w.find("toolbar.dragHandle").rect[2] > 0.0);
+    let dir = std::env::temp_dir().join(format!("cornermark-editor-drag-{}", std::process::id()));
+    let file = w.rt.state.drag_file_in(&dir).expect("written");
+    assert_eq!(file.file_name().unwrap().to_str(), Some("Cornermark 2026-12-12 at 10.00.00.png"));
+    assert_eq!(std::fs::read(&file).unwrap(), w.rt.state.png());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -171,14 +171,7 @@ impl Services {
     /// `CornermarkDrag` (`CornermarkDevDrag` for the dev build). In an isolated instance,
     /// `<root>/drag`.
     pub fn live(outputs: Arc<dyn Outputs>) -> Services {
-        let isolated = crate::places::isolated_root();
-        let drag_folder = match isolated {
-            Some(root) => root.join("drag"),
-            None => {
-                let name = if crate::identity::current() == crate::identity::DEV { "CornermarkDevDrag" } else { "CornermarkDrag" };
-                std::env::temp_dir().join(name)
-            }
-        };
+        let drag_folder = drag_folder();
         let start = Instant::now();
         Services {
             outputs,
@@ -870,7 +863,21 @@ impl Inner {
 
 /// Writes `png` into `folder` (made if missing) under the capture's file name for `when`, a free
 /// one, and returns its path.
-fn write_png(png: &[u8], folder: &std::path::Path, when: [i32; 6]) -> std::io::Result<PathBuf> {
+/// Where dragged pictures are written: the temporary folder's `CornermarkDrag`
+/// (`CornermarkDevDrag` for the dev build); in an isolated instance, `<root>/drag`.
+pub fn drag_folder() -> PathBuf {
+    match crate::places::isolated_root() {
+        Some(root) => root.join("drag"),
+        None => {
+            let name = if crate::identity::current() == crate::identity::DEV { "CornermarkDevDrag" } else { "CornermarkDrag" };
+            std::env::temp_dir().join(name)
+        }
+    }
+}
+
+/// Writes `png` into `folder` (made if missing) under a screenshot's name for `when`, whole or
+/// not at all.
+pub(crate) fn write_png(png: &[u8], folder: &std::path::Path, when: [i32; 6]) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(folder)?;
     let path = output::unique_path(folder, when, SaveFormat::Png);
     let partial = folder.join(format!(".{}.partial", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));

@@ -894,5 +894,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "As setas para a esquerda e para a direita movem o indicador de reprodução um fotograma. {alt} com essas setas move o início do clip; {both}, o fim. Com {shift}, cada passo é de um segundo.",
   "Zoom out ({shortcut})": "Reduzir ({shortcut})",
   "Zoom in ({shortcut})": "Ampliar ({shortcut})",
-  "Fit to window ({shortcut})": "Ajustar à janela ({shortcut})"
+  "Fit to window ({shortcut})": "Ajustar à janela ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Arraste a imagem final para o Explorador de Ficheiros ou para qualquer app"
 }

@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "Săgeată jos",
   "Downloading Cornermark {version}" : "Se descarcă Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Trage chenarul acolo unde trebuie să privească zoomul sau folosește tastele săgeți. Cu Shift se mută mai mult.",
+  "Drag the rendered image into Explorer or any app" : "Trage imaginea generată în Explorer sau în orice aplicație",
   "Drag the rendered image into Finder or any app" : "Trage imaginea generată în Finder sau în orice aplicație",
   "Drag to light up an area and dim the rest" : "Trage pentru a lumina o zonă și a întuneca restul",
   "Drag to move" : "Trage pentru a muta",

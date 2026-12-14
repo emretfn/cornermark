@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "پیکان‌های چپ و راست هد پخش را یک فریم جابه‌جا می‌کنند. {alt} همراه با چپ یا راست ابتدای کلیپ را جابه‌جا می‌کند و {both} انتهای آن را. {shift} هر گام را یک ثانیه می‌کند.",
   "Zoom out ({shortcut})": "کوچک‌نمایی ({shortcut})",
   "Zoom in ({shortcut})": "بزرگ‌نمایی ({shortcut})",
-  "Fit to window ({shortcut})": "متناسب با پنجره ({shortcut})"
+  "Fit to window ({shortcut})": "متناسب با پنجره ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "تصویر نهایی را به کاوشگر فایل یا هر برنامه‌ای بکشید"
 }

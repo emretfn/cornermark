@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Vasen ja oikea nuoli siirtävät toistokohtaa yhden ruudun. {alt} ja vasen tai oikea nuoli siirtävät leikkeen alkua, {both} sen loppua. {shift}-näppäimellä jokainen askel on sekunti.",
   "Zoom out ({shortcut})": "Pienennä ({shortcut})",
   "Zoom in ({shortcut})": "Suurenna ({shortcut})",
-  "Fit to window ({shortcut})": "Sovita ikkunaan ({shortcut})"
+  "Fit to window ({shortcut})": "Sovita ikkunaan ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Vedä valmis kuva Resurssienhallintaan tai mihin tahansa appiin"
 }

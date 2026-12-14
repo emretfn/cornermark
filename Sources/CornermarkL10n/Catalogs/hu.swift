@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Le nyíl",
   "Downloading Cornermark {version}" : "A Cornermark {version} letöltése",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Húzza a keretet oda, ahová a nagyításnak irányulnia kell, vagy használja a nyílbillentyűket. A Shift billentyűvel nagyobb lépésekben mozog.",
+  "Drag the rendered image into Explorer or any app" : "Húzza a kész képet a Fájlkezelőbe vagy bármely alkalmazásba",
   "Drag the rendered image into Finder or any app" : "Húzza a kész képet a Finderbe vagy bármely alkalmazásba",
   "Drag to light up an area and dim the rest" : "Húzással kivilágíthat egy területet, a többit pedig elsötétítheti",
   "Drag to move" : "Húzza az áthelyezéshez",

@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "Šipka dolů",
   "Downloading Cornermark {version}" : "Stahování Cornermarku {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Přetáhněte rámeček tam, kam má přiblížení mířit, nebo použijte šipky. Se Shiftem se posune dál.",
+  "Drag the rendered image into Explorer or any app" : "Přetáhněte hotový obrázek do Průzkumníka souborů nebo jakékoli aplikace",
   "Drag the rendered image into Finder or any app" : "Přetáhněte hotový obrázek do Finderu nebo jakékoli aplikace",
   "Drag to light up an area and dim the rest" : "Tažením rozsvítíte oblast a ztmavíte zbytek",
   "Drag to move" : "Přesuňte tažením",

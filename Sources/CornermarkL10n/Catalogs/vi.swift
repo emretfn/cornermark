@@ -286,6 +286,7 @@ extension Catalogs {
   "Down Arrow" : "Mũi tên xuống",
   "Downloading Cornermark {version}" : "Đang tải xuống Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Kéo khung đến nơi cần thu phóng hoặc dùng các phím mũi tên. Giữ Shift để di chuyển xa hơn.",
+  "Drag the rendered image into Explorer or any app" : "Kéo ảnh đã kết xuất vào Trình khám phá Tệp hoặc bất kỳ ứng dụng nào",
   "Drag the rendered image into Finder or any app" : "Kéo ảnh đã kết xuất vào Finder hoặc bất kỳ ứng dụng nào",
   "Drag to light up an area and dim the rest" : "Kéo để làm sáng một vùng và làm tối phần còn lại",
   "Drag to move" : "Kéo để di chuyển",

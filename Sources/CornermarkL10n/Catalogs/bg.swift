@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Стрелка надолу",
   "Downloading Cornermark {version}" : "Изтегляне на Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Плъзнете рамката там, където трябва да гледа увеличението, или използвайте клавишите със стрелки. Shift я мести по-далеч.",
+  "Drag the rendered image into Explorer or any app" : "Плъзнете готовото изображение във Файловия мениджър или в друга програма",
   "Drag the rendered image into Finder or any app" : "Плъзнете готовото изображение във Finder или в друга програма",
   "Drag to light up an area and dim the rest" : "Плъзнете, за да осветите област и да затъмните останалото",
   "Drag to move" : "Плъзнете, за да преместите",

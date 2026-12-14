@@ -304,6 +304,7 @@ extension Catalogs {
   "Down Arrow" : "Strelica dolje",
   "Downloading Cornermark {version}" : "Preuzimanje Cornermarka {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Povucite okvir onamo kamo zumiranje treba gledati ili upotrijebite tipke sa strelicama. Sa Shiftom se pomiče dalje.",
+  "Drag the rendered image into Explorer or any app" : "Povucite gotovu sliku u Eksplorer za datoteke ili bilo koju aplikaciju",
   "Drag the rendered image into Finder or any app" : "Povucite gotovu sliku u Finder ili bilo koju aplikaciju",
   "Drag to light up an area and dim the rest" : "Povucite kako biste osvijetlili područje i zatamnili ostatak",
   "Drag to move" : "Povucite za pomicanje",

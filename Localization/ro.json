@@ -894,5 +894,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Stânga și Dreapta mută capul de redare cu un cadru. {alt} cu Stânga sau Dreapta mută începutul clipului, iar {both} sfârșitul. Cu {shift}, fiecare pas este de o secundă.",
   "Zoom out ({shortcut})": "Micșorează ({shortcut})",
   "Zoom in ({shortcut})": "Mărește ({shortcut})",
-  "Fit to window ({shortcut})": "Potrivește în fereastră ({shortcut})"
+  "Fit to window ({shortcut})": "Potrivește în fereastră ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Trage imaginea generată în Explorer sau în orice aplicație"
 }

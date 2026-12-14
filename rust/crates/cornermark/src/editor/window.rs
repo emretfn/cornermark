@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use cornermark_core::document::{Annotation, AnnotationKind, Document, EditCommand, Rgba, TextStylePreset};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, Tracking, space};
+use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, Tracking, radius, size, space};
 use cornermark_l10n::{Subscription, tr, tr_args};
 use cornermark_render::{Assets, FontText, Image, dpi, render};
 use rune::{
@@ -470,6 +470,18 @@ impl EditorWindow {
         true
     }
 
+    /// Writes the finished picture into `folder` as a PNG named like a screenshot, for the drag
+    /// handle to hand another app (Swift `makeDragFile`).
+    pub fn drag_file_in(&self, folder: &std::path::Path) -> Option<PathBuf> {
+        match crate::quick_access::write_png(&self.png(), folder, self.services.outputs.now()) {
+            Ok(path) => Some(path),
+            Err(e) => {
+                crate::log::error(&format!("editor drag file not written: {e}"));
+                None
+            }
+        }
+    }
+
     /// Picture files dropped at `at` (window points; the middle of what shows when the system
     /// gives no place) join the canvas, each 24 pixels further on than the one before (Swift
     /// `handleDrop`). False when none could be read.
@@ -731,6 +743,25 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         }
         tx.instant();
     });
+    // The drag grip: dragging it hands the rendered PNG to Finder, Mail or any app that takes
+    // files (Swift `DragHandleView`).
+    let drag_handle = el()
+        .key("toolbar.dragHandle")
+        .size(size::CONTROL, size::CONTROL)
+        .radius(radius::SM)
+        .continuous_corners()
+        .fill(t.c(Role::BgControl))
+        .border(1.0, t.c(Role::Border))
+        .center()
+        .child(cornermark_design::glyph::glyph("hand.draw", size::ICON, t.c(Role::TextSecondary)))
+        .cursor(Cursor::Grab)
+        .help(if crate::actions::KeyLabels::windows_wording() {
+            tr("Drag the rendered image into Explorer or any app")
+        } else {
+            tr("Drag the rendered image into Finder or any app")
+        })
+        .hit()
+        .drag_out(|s: &EditorWindow| Some(rune::DragItem::new().file(s.drag_file_in(&crate::quick_access::drag_folder())?)));
     let pin = IconButton::new("pin", tr("Pin to screen")).build(t).key("toolbar.pin").on_press(|s: &mut EditorWindow, _: &mut Tx| {
         s.pin();
     });
@@ -765,6 +796,7 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         .child(el().w(1.0).h(20.0).fill(t.c(Role::Separator)))
         .child(geometry.key("toolbar.geometry").on_layout(|s: &mut EditorWindow, r| s.geometry_rect = r))
         .child(el().grow(1.0))
+        .child(drag_handle)
         .child(pin)
         .child(save)
         .child(copy)

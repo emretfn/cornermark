@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Venstre og Høyre flytter spillehodet ett bilde. {alt} med Venstre eller Høyre flytter starten på klippet, {both} slutten. Med {shift} blir hvert steg ett sekund.",
   "Zoom out ({shortcut})": "Zoom ut ({shortcut})",
   "Zoom in ({shortcut})": "Zoom inn ({shortcut})",
-  "Fit to window ({shortcut})": "Tilpass til vindu ({shortcut})"
+  "Fit to window ({shortcut})": "Tilpass til vindu ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Dra det ferdige bildet til Filutforsker eller en hvilken som helst app"
 }

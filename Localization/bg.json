@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелките наляво и надясно местят маркера за възпроизвеждане с един кадър. {alt} със стрелка наляво или надясно мести началото на клипа, {both} – края му. {shift} прави всяка стъпка една секунда.",
   "Zoom out ({shortcut})": "Намали ({shortcut})",
   "Zoom in ({shortcut})": "Увеличи ({shortcut})",
-  "Fit to window ({shortcut})": "Побиране в прозореца ({shortcut})"
+  "Fit to window ({shortcut})": "Побиране в прозореца ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Плъзнете готовото изображение във Файловия мениджър или в друга програма"
 }

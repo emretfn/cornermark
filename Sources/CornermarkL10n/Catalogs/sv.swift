@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Nedåtpil",
   "Downloading Cornermark {version}" : "Hämtar Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Dra ramen dit zoomningen ska titta, eller använd piltangenterna. Skift flyttar den längre.",
+  "Drag the rendered image into Explorer or any app" : "Dra den färdiga bilden till Utforskaren eller valfri app",
   "Drag the rendered image into Finder or any app" : "Dra den färdiga bilden till Finder eller valfri app",
   "Drag to light up an area and dim the rest" : "Dra för att lysa upp ett område och dämpa resten",
   "Drag to move" : "Dra för att flytta",

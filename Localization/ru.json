@@ -903,5 +903,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелки влево и вправо сдвигают точку воспроизведения на кадр. {alt} со стрелкой влево или вправо сдвигает начало клипа, {both} — его конец. С {shift} каждый шаг равен секунде.",
   "Zoom out ({shortcut})": "Уменьшить ({shortcut})",
   "Zoom in ({shortcut})": "Увеличить ({shortcut})",
-  "Fit to window ({shortcut})": "По размеру окна ({shortcut})"
+  "Fit to window ({shortcut})": "По размеру окна ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Перетяните готовое изображение в Проводник или любую программу"
 }

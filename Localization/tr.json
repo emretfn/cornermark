@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Sol ve Sağ ok tuşları oynatma başını bir kare taşır. {alt} ile Sol veya Sağ ok klibin başlangıcını, {both} ile bitişini taşır. {shift} her adımı bir saniye yapar.",
   "Zoom out ({shortcut})": "Uzaklaştır ({shortcut})",
   "Zoom in ({shortcut})": "Yakınlaştır ({shortcut})",
-  "Fit to window ({shortcut})": "Pencereye sığdır ({shortcut})"
+  "Fit to window ({shortcut})": "Pencereye sığdır ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Oluşturulan resmi Dosya Gezgini'ne veya herhangi bir uygulamaya sürükleyin"
 }

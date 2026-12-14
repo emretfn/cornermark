@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "இடது, வலது அம்புக்குறிகள் பிளேஹெட்டை ஒரு ஃப்ரேம் நகர்த்தும். {alt} உடன் இடது அல்லது வலது கிளிப்பின் தொடக்கத்தை நகர்த்தும், {both} அதன் இறுதியை நகர்த்தும். {shift} ஒவ்வொரு படியையும் ஒரு வினாடியாக்கும்.",
   "Zoom out ({shortcut})": "சிறிதாக்கு ({shortcut})",
   "Zoom in ({shortcut})": "பெரிதாக்கு ({shortcut})",
-  "Fit to window ({shortcut})": "சாளரத்திற்குப் பொருத்து ({shortcut})"
+  "Fit to window ({shortcut})": "சாளரத்திற்குப் பொருத்து ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "ரெண்டர் செய்த படத்தை கோப்பு எக்ஸ்ப்ளோரர் அல்லது ஏதேனும் ஆப்பிற்கு இழுக்கவும்"
 }

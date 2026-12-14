@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "கீழ் அம்புக்குறி",
   "Downloading Cornermark {version}" : "Cornermark {version} ஐப் பதிவிறக்குகிறது",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "ஜூம் பார்க்க வேண்டிய இடத்திற்கு ஃப்ரேமை இழுக்கவும், அல்லது அம்புக்குறி விசைகளைப் பயன்படுத்தவும். Shift அதை இன்னும் அதிகமாக நகர்த்தும்.",
+  "Drag the rendered image into Explorer or any app" : "ரெண்டர் செய்த படத்தை கோப்பு எக்ஸ்ப்ளோரர் அல்லது ஏதேனும் ஆப்பிற்கு இழுக்கவும்",
   "Drag the rendered image into Finder or any app" : "ரெண்டர் செய்த படத்தை Finder அல்லது ஏதேனும் ஆப்பிற்கு இழுக்கவும்",
   "Drag to light up an area and dim the rest" : "ஒரு பகுதியை ஒளிரச் செய்து மீதியை இருட்டாக்க இழுக்கவும்",
   "Drag to move" : "நகர்த்த இழுக்கவும்",

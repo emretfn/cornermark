@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "پیکان پایین",
   "Downloading Cornermark {version}" : "در حال بارگیری Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "قاب را به جایی که زوم باید به آن نگاه کند بکشید، یا از کلیدهای پیکان استفاده کنید. Shift آن را بیشتر جابه‌جا می‌کند.",
+  "Drag the rendered image into Explorer or any app" : "تصویر نهایی را به کاوشگر فایل یا هر برنامه‌ای بکشید",
   "Drag the rendered image into Finder or any app" : "تصویر نهایی را به Finder یا هر برنامه‌ای بکشید",
   "Drag to light up an area and dim the rest" : "بکشید تا ناحیه‌ای روشن و بقیه تیره شود",
   "Drag to move" : "برای جابه‌جایی بکشید",

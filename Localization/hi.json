@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "बायाँ और दायाँ तीर प्लेहेड को एक फ़्रेम खिसकाते हैं। {alt} के साथ बायाँ या दायाँ तीर क्लिप की शुरुआत खिसकाता है, {both} उसका अंत। {shift} से हर कदम एक सेकंड का हो जाता है।",
   "Zoom out ({shortcut})": "ज़ूम आउट करें ({shortcut})",
   "Zoom in ({shortcut})": "ज़ूम इन करें ({shortcut})",
-  "Fit to window ({shortcut})": "विंडो में फ़िट करें ({shortcut})"
+  "Fit to window ({shortcut})": "विंडो में फ़िट करें ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "रेंडर की गई इमेज को फ़ाइल एक्सप्लोरर या किसी भी ऐप में ड्रैग करें"
 }

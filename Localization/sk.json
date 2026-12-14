@@ -894,5 +894,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Šípky vľavo a vpravo posúvajú prehrávaciu hlavu o snímku. {alt} so šípkou vľavo alebo vpravo posúva začiatok klipu, {both} jeho koniec. S klávesom {shift} je každý krok sekunda.",
   "Zoom out ({shortcut})": "Zmenšiť ({shortcut})",
   "Zoom in ({shortcut})": "Zväčšiť ({shortcut})",
-  "Fit to window ({shortcut})": "Prispôsobiť oknu ({shortcut})"
+  "Fit to window ({shortcut})": "Prispôsobiť oknu ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Potiahnite hotový obrázok do Prieskumníka alebo akejkoľvek aplikácie"
 }

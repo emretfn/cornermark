@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Alanuoli",
   "Downloading Cornermark {version}" : "Ladataan: Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "Vedä kehys kohtaan, johon zoomauksen pitää kohdistua, tai käytä nuolinäppäimiä. Vaihto-näppäimellä se siirtyy pidemmälle.",
+  "Drag the rendered image into Explorer or any app" : "Vedä valmis kuva Resurssienhallintaan tai mihin tahansa appiin",
   "Drag the rendered image into Finder or any app" : "Vedä valmis kuva Finderiin tai mihin tahansa appiin",
   "Drag to light up an area and dim the rest" : "Valaise alue vetämällä ja tummenna muut",
   "Drag to move" : "Siirrä vetämällä",

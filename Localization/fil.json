@@ -885,5 +885,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Inililipat ng Left at Right ang playhead nang isang frame. Inililipat ng {alt} kasama ang Left o Right ang simula ng clip, at ng {both} ang dulo nito. Ginagawang isang segundo ng {shift} ang bawat hakbang.",
   "Zoom out ({shortcut})": "Mag-zoom out ({shortcut})",
   "Zoom in ({shortcut})": "Mag-zoom in ({shortcut})",
-  "Fit to window ({shortcut})": "Ipagkasya sa window ({shortcut})"
+  "Fit to window ({shortcut})": "Ipagkasya sa window ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "I-drag ang na-render na larawan sa File Explorer o anumang app"
 }

@@ -286,6 +286,7 @@ extension Catalogs {
   "Down Arrow" : "아래쪽 화살표",
   "Downloading Cornermark {version}" : "Cornermark {version} 다운로드 중",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "줌이 보여줄 곳으로 프레임을 드래그하거나 화살표 키를 사용하십시오. Shift를 누르면 더 많이 이동합니다.",
+  "Drag the rendered image into Explorer or any app" : "렌더링된 이미지를 파일 탐색기나 다른 앱으로 드래그",
   "Drag the rendered image into Finder or any app" : "렌더링된 이미지를 Finder나 다른 앱으로 드래그",
   "Drag to light up an area and dim the rest" : "드래그하여 영역을 밝게 하고 나머지는 어둡게",
   "Drag to move" : "드래그하여 이동",

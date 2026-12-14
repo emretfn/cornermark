@@ -295,6 +295,7 @@ extension Catalogs {
   "Down Arrow" : "Pababang arrow",
   "Downloading Cornermark {version}" : "Dina-download ang Cornermark {version}",
   "Drag the frame to where the zoom should look, or use the arrow keys. Shift moves it further." : "I-drag ang frame sa dapat tingnan ng zoom, o gamitin ang mga arrow key. Mas malayo itong ililipat ng Shift.",
+  "Drag the rendered image into Explorer or any app" : "I-drag ang na-render na larawan sa File Explorer o anumang app",
   "Drag the rendered image into Finder or any app" : "I-drag ang na-render na larawan sa Finder o anumang app",
   "Drag to light up an area and dim the rest" : "I-drag para ilawan ang isang area at padilimin ang iba",
   "Drag to move" : "I-drag para ilipat",

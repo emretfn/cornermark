@@ -903,5 +903,6 @@
   "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Strzałki w lewo i w prawo przesuwają głowicę odtwarzania o klatkę. {alt} ze strzałką w lewo lub w prawo przesuwa początek klipu, {both} jego koniec. Z klawiszem {shift} każdy krok to sekunda.",
   "Zoom out ({shortcut})": "Pomniejsz ({shortcut})",
   "Zoom in ({shortcut})": "Powiększ ({shortcut})",
-  "Fit to window ({shortcut})": "Dopasuj do okna ({shortcut})"
+  "Fit to window ({shortcut})": "Dopasuj do okna ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Przeciągnij gotowy obrazek do Eksploratora plików lub dowolnej aplikacji"
 }
