@@ -51,7 +51,7 @@ Open questions the maintainer has to answer (wording, a security gap, settings t
 | URL actions: file paths | `open?path=`, `edit-recording?path=` and `record/test-window?editor=` take a path starting with `/` or a `file://` URL. | Also a drive or UNC path (`C:\…`, `file:///C:/…`). Image and video types are judged by file extension, using the list macOS gives for `public.image` and MP4/QuickTime. | Windows paths start with a drive or `\\`; Windows has no uniform type identifiers. | [S4] |
 | URL scheme registration | The bundle declares the scheme. | The installer registers it under `HKCU\Software\Classes\<scheme>` (`"<exe>" "%1"`). | Windows registers schemes in the registry. | [S4], [W1] |
 | Permission status | Screen Recording, Input Monitoring, microphone and camera status read from the system; macOS asks the first time. | Screen and input need no permission and read Allowed. Microphone and camera read the privacy switches (group policy, the device-wide and user switches, "Let desktop apps access"): Not allowed when any is off, else Allowed. There is never a "not asked" state or a prompt; Open System Settings opens `ms-settings:privacy-microphone` / `privacy-webcam`. | Windows never asks a desktop app; access is a switch in Settings. | [S2], [W1], [R3] |
-| Video project folders | `.cornermarkvideo` is a package Finder opens with the app. | A plain folder: Explorer opens it as a folder, so no file association is registered; projects open from the app or `cornermark://edit-recording`. Save As writes the folder through the shell's save dialog. | Windows has no packages. | [W1], [V2] |
+| Video project folders | `.cornermarkvideo` is a package Finder opens with the app. | A plain folder: Explorer opens it as a folder, since Windows associates no extension with a folder. The installer adds a folder verb, "Open in Cornermark" (English), shown only on folders named `*.cornermarkvideo` (`Directory\shell` with `AppliesTo`), which opens the project in the app. Save As writes the folder through the shell's save dialog. | Windows has no packages. | [W1], [V2] |
 | Editor image projects | Save Project (⇧⌘S) writes a `.cornermark` package. | Save Project (Ctrl+Shift+S) writes a folder named `….cornermark`; the save dialog filters `*.cornermark`. | Windows has no packages. | [E4] |
 | Importing the Swift app's data | The first launch reads the Swift app's preferences once (settings, editor favourites and presets) and keeps its history folder. | Nothing to import. | There was never a Swift app on Windows. | [M1] |
 | Capture sound | "Grab" (or the alert sound) after a capture when Play a sound is on. | No sound; the Play a sound setting is hidden. | Windows has no capture sound (Snipping Tool and Win+Print Screen play none). | [C1], [W2] |
@@ -153,7 +153,7 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 ### Video editor ([V1], [V2], [V6], [W4])
 
 - [ ] The editor window opens and plays with sound; F11 toggles the full-screen preview; Ctrl+Alt+arrow trims a clip's end.
-- [ ] Save As writes a `….cornermarkvideo` folder that opens again.
+- [ ] Save As writes a `….cornermarkvideo` folder that opens again, also from Explorer's "Open in Cornermark" on the folder.
 - [ ] Export on a hardware GPU and encoder; measure the export time.
 - [ ] Noise removal on a real voice recording sounds acceptable next to the macOS result.
 
