@@ -274,6 +274,7 @@ fn shortcuts_record_a_new_key_refuse_one_without_modifiers_and_switch_off_with_d
     w.key(Key::Text("k".into()), Mods::default());
     assert_eq!(w.settings().custom_shortcuts.get("area"), Some(&custom), "a key without modifiers is refused");
     assert!(w.rt.state.recorder.is_recording(ActionId::Area), "and recording goes on");
+    assert_eq!(w.fake.get().refused_keys, 1, "the refused key beeps (Swift `playRefusedSound`)");
 
     w.key(Key::Escape, Mods::default());
     assert!(

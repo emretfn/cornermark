@@ -592,3 +592,10 @@ pub fn desktop_folder() -> Option<std::path::PathBuf> {
         read.ok().filter(|p| !p.is_empty()).map(std::path::PathBuf::from)
     }
 }
+
+pub fn beep() {
+    use ::windows::Win32::System::Diagnostics::Debug::MessageBeep;
+    use ::windows::Win32::UI::WindowsAndMessaging::MB_OK;
+    // SAFETY: plays the default sound; nothing is read back.
+    let _ = unsafe { MessageBeep(MB_OK) };
+}

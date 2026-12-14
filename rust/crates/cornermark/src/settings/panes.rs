@@ -227,7 +227,7 @@ fn general(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
                 vec![
                     Row {
                         title: tr("Save folder"),
-                        caption: Some(Caption::new(folder).key("general.folder")),
+                        caption: Some(Caption::new(folder).key("general.folder").truncate_middle()),
                         control: Some(folder_buttons),
                     },
                     row_of(tr("Format"), None, format),

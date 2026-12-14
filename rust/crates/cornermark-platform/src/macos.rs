@@ -425,3 +425,7 @@ pub fn pointer_pixels() -> Option<(f64, f64)> {
 pub fn desktop_folder() -> Option<std::path::PathBuf> {
     None
 }
+
+pub fn beep() {
+    objc2_app_kit::NSBeep();
+}

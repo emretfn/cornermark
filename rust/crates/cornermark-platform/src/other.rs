@@ -385,3 +385,5 @@ pub mod input {
 pub fn desktop_folder() -> Option<std::path::PathBuf> {
     None
 }
+
+pub fn beep() {}

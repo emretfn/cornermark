@@ -27,11 +27,20 @@ pub struct Caption {
     pub text: String,
     pub role: Role,
     pub key: Option<String>,
+    /// One line that keeps its start and end (a folder path, Swift `.truncationMode(.middle)`)
+    /// instead of wrapping.
+    pub middle: bool,
 }
 
 impl Caption {
     pub fn new(text: impl Into<String>) -> Caption {
-        Caption { text: text.into(), role: Role::TextSecondary, key: None }
+        Caption { text: text.into(), role: Role::TextSecondary, key: None, middle: false }
+    }
+
+    /// See [`Caption::middle`].
+    pub fn truncate_middle(mut self) -> Caption {
+        self.middle = true;
+        self
     }
 
     pub fn role(mut self, role: Role) -> Caption {
@@ -138,7 +147,8 @@ fn form_row(t: Theme, r: Row) -> El {
         texts = texts.child(text(r.title).font(type_::BODY).color(t.c(Role::TextPrimary)).wrap());
     }
     if let Some(c) = r.caption {
-        let mut caption = text(c.text).font(type_::CAPTION).color(t.c(c.role)).wrap();
+        let caption = text(c.text).font(type_::CAPTION).color(t.c(c.role));
+        let mut caption = if c.middle { caption.truncate_middle() } else { caption.wrap() };
         if let Some(k) = c.key {
             caption = caption.key(k);
         }

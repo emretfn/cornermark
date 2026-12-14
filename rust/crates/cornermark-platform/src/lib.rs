@@ -76,6 +76,11 @@ pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
     os::local_time(seconds)
 }
 
+/// The system's alert sound (a refused key): `NSBeep` on macOS, the default beep on Windows.
+pub fn beep() {
+    os::beep();
+}
+
 /// The user's home folder: `HOME`, or the profile folder (`USERPROFILE`) on Windows. `None`
 /// when the system does not say.
 pub fn home_folder() -> Option<std::path::PathBuf> {
