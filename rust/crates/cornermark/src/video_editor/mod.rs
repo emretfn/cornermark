@@ -269,6 +269,9 @@ pub fn import_failure(e: &cornermark_video::import::ImportError) -> String {
     match e {
         ImportError::NotAVideo => tr("Could not open the file. Choose an MP4 or MOV video."),
         ImportError::NoPicture => tr("Could not open the video: it has no picture. Choose a video that plays in a player."),
+        ImportError::Turned => {
+            tr("Could not open the video: it is stored turned on its side. Turn it upright in another app, then open it again.")
+        }
         ImportError::Write(_) => {
             tr("Could not open the video. Check that it plays and that the save folder can be written to, then try again.")
         }
