@@ -471,14 +471,22 @@ pub fn view(s: &VideoEditorWindow, t: Theme) -> El {
         .on_layout(|s: &mut VideoEditorWindow, r| s.timeline.width = r[2])
         .on_pointer_move_local(|s: &mut VideoEditorWindow, p, tx: &mut Tx| {
             let clips = s.clips();
-            let over = Layout { timeline: &clips, width: f64::from(s.timeline.width), trim: None }
-                .edge_at(f64::from(p.x), f64::from(p.y))
-                .is_some();
-            if over != s.timeline.over_edge {
+            let layout = Layout { timeline: &clips, width: f64::from(s.timeline.width), trim: None };
+            let (x, y) = (f64::from(p.x), f64::from(p.y));
+            let hovered = s.zooms.hover;
+            // A clip's edge or a zoom's edge takes the resize pointer.
+            let on_zoom_edge = s.zoom_hover(&layout, x, y);
+            let over = layout.edge_at(x, y).is_some() || on_zoom_edge;
+            if over != s.timeline.over_edge || s.zooms.hover.is_some() || hovered.is_some() {
                 s.timeline.over_edge = over;
                 tx.instant();
             } else {
                 tx.live_only();
+            }
+        })
+        .on_hover_change(|s: &mut VideoEditorWindow, hovering, tx: &mut Tx| {
+            if !hovering && s.zooms.hover.take().is_some() {
+                tx.instant();
             }
         })
         .on_drag(|s: &mut VideoEditorWindow, d: &mut Drag, tx: &mut Tx| {

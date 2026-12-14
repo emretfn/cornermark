@@ -321,3 +321,25 @@ fn the_zoom_lane_arrows_pick_move_and_resize_zooms() {
     press(&mut w, Key::Left, Mods { cmd: true, ..alt });
     assert!((w.zooms()[0][1] - 2.5).abs() < 1e-9, "{:?}", w.zooms());
 }
+
+/// Hovering the zoom lane (Swift `ZoomLaneView.hover`): over an empty stretch a ghost shows the
+/// zoom a click would add; over a zoom's edge the pointer is the resize one; leaving clears both.
+#[test]
+fn hovering_the_zoom_lane_shows_the_zoom_a_click_would_add() {
+    let Some(mut w) = world(150) else { return };
+    w.rt.state.add_zoom(3.0, Some(4.0)).unwrap();
+    w.frame();
+    let (x, y) = w.lane_point(1.0);
+    w.rt.pointer_move(x, y);
+    w.frame();
+    assert!(w.find_opt("video.zoom.ghost").is_some(), "a ghost where a click adds a zoom");
+    assert!(!w.rt.state.timeline.over_edge);
+    let (x, y) = w.lane_point(3.5);
+    w.rt.pointer_move(x, y);
+    w.frame();
+    assert!(w.find_opt("video.zoom.ghost").is_none(), "none over a zoom");
+    let (x, y) = w.lane_point(3.0);
+    w.rt.pointer_move(x + 1.0, y);
+    w.frame();
+    assert!(w.rt.state.timeline.over_edge, "the resize pointer over a zoom's edge");
+}

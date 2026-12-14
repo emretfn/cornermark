@@ -50,6 +50,8 @@ pub struct ZoomState {
     /// The last press on the timeline was in the zoom lane, so the arrows are the lane's (Swift:
     /// the lane is the first responder once clicked).
     pub lane_keys: bool,
+    /// Where the pointer rests over the zoom lane (timeline x), with no press under way.
+    pub hover: Option<f64>,
 }
 
 pub fn mode_title(mode: ZoomMode) -> String {
@@ -360,6 +362,27 @@ impl VideoEditorWindow {
         }
     }
 
+    /// The pointer moved to timeline point (`x`, `y`) with no press (Swift `hover`): over the lane
+    /// it is remembered for the ghost. True when the pointer is on a zoom's edge, for the resize
+    /// pointer.
+    pub fn zoom_hover(&mut self, layout: &Layout, x: f64, y: f64) -> bool {
+        let lane = layout.zoom_lane_rect();
+        let inside = x >= lane[0] && x <= lane[0] + lane[2] && y >= lane[1] && y <= lane[1] + lane[3];
+        self.zooms.hover = inside.then_some(x);
+        inside && matches!(self.hit(&layout.scale(), x), Some((_, Some(_))))
+    }
+
+    /// The zoom a click at the hovered point would add, as timeline x from and to (Swift
+    /// `clickGhost`); `None` over a zoom, during a press, or where none fits.
+    pub fn zoom_ghost(&self, scale: &cornermark_video::transport::TimelineScale) -> Option<(f64, f64)> {
+        let x = self.zooms.hover?;
+        if self.zooms.gesture.is_some() || self.hit(scale, x).is_some() {
+            return None;
+        }
+        let (_, zoom) = self.zoom_lane().adding(scale.time(x), None, ZoomPoint::MIDDLE)?;
+        Some(block_span(scale, &zoom))
+    }
+
     /// The zoom under timeline point `x`, and the edge when the press is on one.
     fn hit(&self, scale: &cornermark_video::transport::TimelineScale, x: f64) -> Option<(Zoom, Option<ZoomEdge>)> {
         for zoom in &self.project.edits.zooms {
@@ -418,7 +441,8 @@ pub fn lane(s: &VideoEditorWindow, layout: &Layout, t: Theme) -> El {
         });
     });
     let zooms = &s.project.edits.zooms;
-    if zooms.is_empty() && s.transport.duration() > 0.0 && !matches!(s.zooms.gesture, Some(Gesture::Adding { .. })) {
+    let ghost = s.zoom_ghost(&scale);
+    if zooms.is_empty() && s.transport.duration() > 0.0 && !matches!(s.zooms.gesture, Some(Gesture::Adding { .. })) && ghost.is_none() {
         out = out.child(
             row()
                 .absolute(0.0, 0.0)
@@ -433,6 +457,39 @@ pub fn lane(s: &VideoEditorWindow, layout: &Layout, t: Theme) -> El {
     for (i, zoom) in zooms.iter().enumerate() {
         let (x0, x1) = block_span(&scale, zoom);
         out = out.child(block(s, zoom, i, (x0 - r[0]) as f32, (x1 - x0) as f32, lh, t));
+    }
+    // The zoom a click would add, with the hint beside it where it fits (Swift `drawGhost`).
+    if let Some((x0, x1)) = ghost {
+        let (gx, gw) = ((x0 - r[0]) as f32, (x1 - x0) as f32);
+        out = out.child(
+            el().key("video.zoom.ghost")
+                .absolute(gx, 2.0)
+                .size(gw.max(2.0), lh - 4.0)
+                .radius(radius::XS)
+                .fill(t.c(Role::BgControlHover))
+                .border(1.0, t.c(Role::BorderStrong))
+                .child(row().w(gw.min(24.0)).h_full().center().child(glyph::glyph("plus", size::ICON_SMALL, t.c(Role::TextSecondary))))
+                .a11y_hidden(),
+        );
+        let hint = tr("Click or drag to add a zoom");
+        let hint_width = hint.chars().count() as f32 * type_::CAPTION.size * 0.55;
+        let hint_x = if gx + gw + space::S8 + hint_width <= lw {
+            Some(gx + gw + space::S8)
+        } else if gx - space::S8 - hint_width >= 0.0 {
+            Some(gx - space::S8 - hint_width)
+        } else {
+            None
+        };
+        if let Some(hx) = hint_x {
+            out = out.child(
+                row()
+                    .absolute(hx, 0.0)
+                    .h(lh)
+                    .items_center()
+                    .child(text(hint).font(type_::CAPTION).color(t.c(Role::TextSecondary)))
+                    .a11y_hidden(),
+            );
+        }
     }
     if let Some(Gesture::Adding { from, to }) = s.zooms.gesture
         && (to - from).abs() >= DRAG_SLOP
