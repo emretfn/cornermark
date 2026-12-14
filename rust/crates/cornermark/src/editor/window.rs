@@ -13,7 +13,10 @@ use cornermark_design::look::ButtonVariant;
 use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, Tracking, space};
 use cornermark_l10n::{Subscription, tr, tr_args};
 use cornermark_render::{Assets, FontText, Image, dpi, render};
-use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, TextEdit, TextStyle, Tx, col, el, row, text_input};
+use rune::{
+    App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, MagnifyEvent, Phase, TextEdit, TextStyle, Tx, col, el, row,
+    text_input,
+};
 
 use super::display::Display;
 use super::eyedropper::{ColorSampler, NoSampler};
@@ -467,6 +470,23 @@ impl EditorWindow {
         true
     }
 
+    /// Picture files dropped at `at` (window points; the middle of what shows when the system
+    /// gives no place) join the canvas, each 24 pixels further on than the one before (Swift
+    /// `handleDrop`). False when none could be read.
+    pub fn drop_images(&mut self, files: &[PathBuf], at: Option<(f32, f32)>) -> bool {
+        let center = match at {
+            Some((x, y)) => self.source_point(x - self.canvas_rect[0], y - self.canvas_rect[1]),
+            None => self.visible_center(),
+        };
+        let mut added = false;
+        for (i, file) in files.iter().enumerate() {
+            let offset = i as f64 * 24.0;
+            let Ok(bytes) = std::fs::read(file) else { continue };
+            added |= self.add_image(&bytes, Point::new(center.x + offset, center.y + offset));
+        }
+        added
+    }
+
     /// The eyedropper (Swift `NSColorSampler`): the colour picked on the screen becomes the style's.
     pub fn sample_screen(&mut self) {
         let handle = self.handle.clone();
@@ -815,6 +835,18 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
         .min_h(0.0)
         .fill(t.c(Role::BgCanvas))
         .on_layout(|s: &mut EditorWindow, r| s.area_rect = r)
+        // A pinch zooms (Swift `magnify`), from what shows now.
+        .on_magnify(|s: &mut EditorWindow, e: MagnifyEvent, tx: &mut Tx| {
+            s.zoom_by(1.0 + f64::from(e.delta));
+            tx.instant();
+            true
+        })
+        // Picture files dropped on it join the canvas (Swift `CanvasView+Drop`).
+        .on_drop_files(|s: &mut EditorWindow, files, tx: &mut Tx| {
+            let at = tx.drop_point().map(|p| (s.area_rect[0] + p.x, s.area_rect[1] + p.y));
+            s.drop_images(files, at);
+        })
+        .accepts_files(crate::url_action::is_image_file)
         // A capture is never mirrored, whatever the language.
         .dir(Direction::Ltr);
     let [_, _, vw, vh] = s.viewport();

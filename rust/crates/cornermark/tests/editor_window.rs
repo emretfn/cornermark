@@ -449,3 +449,54 @@ fn the_status_bar_reads_out_the_sizes_and_zooms() {
     w.frame();
     assert_eq!(info(&w), "Source 400 × 300   ·   Crop 200 × 100   ·   Output 200 × 100 px   ·   1 annotation");
 }
+
+/// A pinch on the canvas zooms it (Swift `CanvasScrollView.magnify`): by 1 + the pinch's change,
+/// and the zoom stays where the fingers left it.
+#[test]
+fn a_pinch_zooms_the_canvas() {
+    let mut w = world();
+    let [x, y, cw, ch] = w.find("editor.canvas").rect;
+    let at = (x + cw / 2.0, y + ch / 2.0);
+    w.rt.pointer_move(at.0, at.1);
+    for (delta, phase) in [(0.0, rune::GesturePhase::Began), (0.5, rune::GesturePhase::Moved), (0.0, rune::GesturePhase::Ended)] {
+        w.rt.magnify_event(rune::MagnifyEvent::new(delta).at(at.0, at.1).phase(phase));
+        w.frame();
+    }
+    assert!((w.rt.state.zoom() - 1.5).abs() < 1e-6, "zoom {}", w.rt.state.zoom());
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("150%"));
+}
+
+/// Picture files dropped on the canvas join it as image annotations (Swift `handleDrop`): each
+/// centred where it landed, the next 24 pixels further on, at most half the picture each way;
+/// the last one is selected with the Select tool. Other files are not taken.
+#[test]
+fn pictures_dropped_on_the_canvas_join_it() {
+    let mut w = world();
+    let dir = std::env::temp_dir().join(format!("cornermark-editor-drop-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b, text) = (dir.join("a.png"), dir.join("b.PNG"), dir.join("notes.txt"));
+    std::fs::write(&a, w.rt.state.png()).unwrap();
+    std::fs::write(&b, w.rt.state.png()).unwrap();
+    std::fs::write(&text, b"not a picture").unwrap();
+    let [cx, cy, _, _] = w.find("editor.canvas").rect;
+    let z = w.rt.state.zoom() as f32;
+    w.rt.drop_files(vec![a, text, b], Some((cx + 200.0 * z, cy + 150.0 * z)));
+    w.frame();
+    let images: Vec<cornermark_core::geometry::Rect> =
+        w.rt.state
+            .model
+            .document()
+            .annotations
+            .iter()
+            .filter_map(|a| match &a.kind {
+                AnnotationKind::Image { rect, .. } => Some(*rect),
+                _ => None,
+            })
+            .collect();
+    use cornermark_core::geometry::Rect;
+    assert_eq!(images, vec![Rect::new(100.0, 75.0, 200.0, 150.0), Rect::new(124.0, 99.0, 200.0, 150.0)]);
+    assert_eq!(w.rt.state.model.tool(), Tool::Select);
+    let last = w.rt.state.model.document().annotations.last().unwrap().id;
+    assert_eq!(w.rt.state.model.selection(), Some(last));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
