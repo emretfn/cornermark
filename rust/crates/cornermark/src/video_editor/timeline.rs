@@ -491,7 +491,8 @@ pub fn view(s: &VideoEditorWindow, t: Theme) -> El {
             s.timeline_pointer(f64::from(d.x), f64::from(d.y), phase);
         })
         .on_key(|s: &mut VideoEditorWindow, e: &KeyEvent, tx: &mut Tx| {
-            let used = s.timeline_key(e);
+            // After a press in the zoom lane its arrows pick and move zooms (`zoom_lane_key`).
+            let used = if s.zooms.lane_keys { s.zoom_lane_key(e) } else { s.timeline_key(e) };
             if used {
                 tx.instant();
             }

@@ -11,7 +11,7 @@ use cornermark_core::zoom::{ZoomEdge, ZoomLane};
 use cornermark_design::look::ButtonVariant;
 use cornermark_design::{Button, ComponentSize, Role, SegmentStyle, Segments, Slider, Theme, glyph, radius, size, space, text as type_};
 use cornermark_l10n::{tr, tr_args};
-use rune::{El, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
+use rune::{El, Key, KeyEvent, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
 
 use super::timeline::{Layout, Scrub};
 use super::window::{VideoEditorWindow, timecode_text};
@@ -47,6 +47,9 @@ enum Gesture {
 pub struct ZoomState {
     pub selected: Option<Uuid>,
     gesture: Option<Gesture>,
+    /// The last press on the timeline was in the zoom lane, so the arrows are the lane's (Swift:
+    /// the lane is the first responder once clicked).
+    pub lane_keys: bool,
 }
 
 pub fn mode_title(mode: ZoomMode) -> String {
@@ -183,6 +186,50 @@ impl VideoEditorWindow {
         self.zooms.selected = None;
     }
 
+    /// An arrow on the focused zoom lane (Swift `zoomKey`): Left and Right pick the previous or
+    /// next zoom; Option (Alt) moves the picked one 0.1 s, a second with Shift; Option-Command
+    /// (Ctrl+Alt on Windows) moves its end. False for any other key.
+    pub fn zoom_lane_key(&mut self, e: &KeyEvent) -> bool {
+        let m = e.mods;
+        let forward = match e.key {
+            Key::Left => false,
+            Key::Right => true,
+            _ => return false,
+        };
+        if m.ctrl && !cornermark_platform::COMMAND_IS_CONTROL {
+            return false;
+        }
+        let lane = self.zoom_lane();
+        let zooms = lane.zooms();
+        if zooms.is_empty() {
+            return true;
+        }
+        let picked = self.zooms.selected.and_then(|id| zooms.iter().position(|z| z.id == id));
+        let step = if m.shift { 1.0 } else { 0.1 } * if forward { 1.0 } else { -1.0 };
+        match (m.alt, m.cmd) {
+            (false, false) => {
+                let playhead = self.playhead();
+                let last = zooms.len() - 1;
+                let next = match picked {
+                    Some(i) => (i as i64 + if forward { 1 } else { -1 }).clamp(0, last as i64) as usize,
+                    None if forward => zooms.iter().position(|z| z.end > playhead).unwrap_or(last),
+                    None => zooms.iter().rposition(|z| z.start < playhead).unwrap_or(0),
+                };
+                self.select_zoom(Some(zooms[next].id));
+            }
+            (true, false) => {
+                let Some(zoom) = picked.map(|i| zooms[i].clone()) else { return true };
+                self.commit_zooms(lane.moving(zoom.id, zoom.start + step), Some(format!("zoom.key.move-{}", zoom.id)));
+            }
+            (true, true) => {
+                let Some(zoom) = picked.map(|i| zooms[i].clone()) else { return true };
+                self.commit_zooms(lane.resizing(zoom.id, ZoomEdge::End, zoom.end + step), Some(format!("zoom.key.end-{}", zoom.id)));
+            }
+            (false, true) => return false,
+        }
+        true
+    }
+
     /// Zoom `id`'s right-click menu (Swift `zoomMenu`).
     pub fn zoom_menu(&self, id: Uuid) -> Option<PopupMenu> {
         let lane = self.zoom_lane();
@@ -263,8 +310,10 @@ impl VideoEditorWindow {
                 let lane = layout.zoom_lane_rect();
                 if !(x >= lane[0] && x <= lane[0] + lane[2] && y >= lane[1] && y <= lane[1] + lane[3]) {
                     self.zooms.gesture = None;
+                    self.zooms.lane_keys = false;
                     return false;
                 }
+                self.zooms.lane_keys = true;
                 let gesture = match self.hit(&scale, x) {
                     None => Gesture::Adding { from: x, to: x },
                     Some((zoom, None)) => {

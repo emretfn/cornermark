@@ -283,3 +283,34 @@ fn a_zoom_has_a_right_click_menu() {
     w.frame();
     assert!(w.zooms().is_empty());
 }
+
+/// The zoom lane's arrows (Swift `ZoomLaneView.keyDown`): Left and Right pick the previous or
+/// next zoom (with none picked, the first after the playhead or the last before it); Option
+/// moves the picked zoom 0.1 s a press, a second with Shift; Option-Command moves its end.
+#[test]
+fn the_zoom_lane_arrows_pick_move_and_resize_zooms() {
+    let Some(mut w) = world(150) else { return };
+    let a = w.rt.state.add_zoom(0.5, Some(1.5)).unwrap();
+    let b = w.rt.state.add_zoom(3.5, Some(4.5)).unwrap();
+    w.rt.update(|s, _| s.select_zoom(None));
+    w.seek(2.0);
+    let press = |w: &mut World, key: Key, mods: Mods| {
+        w.rt.update(move |s, _| {
+            s.zoom_lane_key(&KeyEvent { key, mods });
+        });
+        w.frame();
+    };
+    press(&mut w, Key::Right, Mods::default());
+    assert_eq!(w.rt.state.zooms.selected, Some(b), "the first zoom after the playhead");
+    press(&mut w, Key::Left, Mods::default());
+    assert_eq!(w.rt.state.zooms.selected, Some(a));
+    press(&mut w, Key::Left, Mods::default());
+    assert_eq!(w.rt.state.zooms.selected, Some(a), "stays at the first");
+    let alt = Mods { alt: true, ..Mods::default() };
+    press(&mut w, Key::Right, alt);
+    assert!((w.zooms()[0][0] - 0.6).abs() < 1e-9, "{:?}", w.zooms());
+    press(&mut w, Key::Right, Mods { shift: true, ..alt });
+    assert!((w.zooms()[0][0] - 1.6).abs() < 1e-9 && (w.zooms()[0][1] - 2.6).abs() < 1e-9, "{:?}", w.zooms());
+    press(&mut w, Key::Left, Mods { cmd: true, ..alt });
+    assert!((w.zooms()[0][1] - 2.5).abs() < 1e-9, "{:?}", w.zooms());
+}
