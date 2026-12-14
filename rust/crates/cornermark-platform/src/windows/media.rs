@@ -157,8 +157,14 @@ impl Nv12 {
                 Some(b) => {
                     let (mut scan0, mut pitch): (*mut u8, i32) = (std::ptr::null_mut(), 0);
                     b.Lock2D(&mut scan0, &mut pitch).map_err(|e| failed("Lock2D", e))?;
-                    let length = b.GetContiguousLength().unwrap_or(0) as usize;
-                    (scan0, pitch.unsigned_abs() as usize, length)
+                    let pitch = pitch.unsigned_abs() as usize;
+                    // The planes as laid out at this pitch: the decoder's frame height rounded up
+                    // to whole macroblocks (562 → 576), which `GetContiguousLength` shows (it
+                    // counts the rounded width, 1008, without the pitch's padding).
+                    let contiguous = b.GetContiguousLength().unwrap_or(0) as usize;
+                    let width16 = (self.frame.0 as usize).next_multiple_of(16);
+                    let rows = (contiguous * 2 / 3 / width16).max(self.frame.1 as usize);
+                    (scan0, pitch, pitch * rows * 3 / 2)
                 }
                 None => {
                     let (mut data, mut length): (*mut u8, u32) = (std::ptr::null_mut(), 0);
