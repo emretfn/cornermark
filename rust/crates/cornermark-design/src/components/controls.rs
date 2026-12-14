@@ -301,7 +301,7 @@ fn cell<S: 'static>(
             Role::AccentMark
         }))
     } else {
-        el().size(3.0, 3.0).radius(1.5).fill(t.c(if disabled { Role::TextDisabled } else { Role::TextSecondary }))
+        el().size(size::DOT, size::DOT).radius(size::DOT / 2.0).fill(t.c(if disabled { Role::TextDisabled } else { Role::TextSecondary }))
     };
     c = c.child(mark.a11y_hidden());
     let c = press(c, t, i);

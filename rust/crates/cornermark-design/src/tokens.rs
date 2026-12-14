@@ -29,6 +29,8 @@ pub mod size {
     pub const ICON: f32 = 14.0;
     pub const ICON_LARGE: f32 = 16.0;
     pub const ICON_XLARGE: f32 = 20.0;
+    /// A small round mark: an option that is off in a grid of choices.
+    pub const DOT: f32 = 3.0;
 }
 
 /// Corner radii. Nested surfaces use [`concentric`]: outer = inner + padding.
