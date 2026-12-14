@@ -226,3 +226,60 @@ fn the_picked_zoom_takes_command_b_delete_and_escape_before_the_clips() {
     assert_eq!(w.rt.state.project.edits.clips.len(), 2, "with no zoom picked ⌘B splits the clip");
     let _ = (metrics::HEIGHT, &w.fakes.huds, &w.folder, w.dir.path());
 }
+
+/// A zoom's right-click menu (Swift `zoomMenu`): Level and Mode submenus with the zoom's own
+/// checked, Apply Level to All, Split at Playhead and Duplicate when they can, and the removals.
+#[test]
+fn a_zoom_has_a_right_click_menu() {
+    use rune::PopupEntry;
+    let Some(mut w) = world(120) else { return };
+    let a = w.rt.state.add_zoom(0.5, Some(1.5)).unwrap();
+    w.frame();
+    let menu = w.rt.state.zoom_menu(a).expect("a menu");
+    let titles: Vec<String> = menu
+        .entries()
+        .iter()
+        .map(|e| match e {
+            PopupEntry::Item(i) => format!("{}{}", i.title(), if i.is_enabled() { "" } else { " (off)" }),
+            PopupEntry::Separator => "-".into(),
+            PopupEntry::Submenu { title, .. } => format!("{title} >"),
+            _ => "?".into(),
+        })
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Level >",
+            "Apply Level to All (off)",
+            "Mode >",
+            "-",
+            "Split at Playhead (off)",
+            "Duplicate",
+            "-",
+            "Remove Zoom",
+            "Remove All Zooms"
+        ]
+    );
+    let PopupEntry::Submenu { menu: levels, .. } = &menu.entries()[0] else { panic!("levels") };
+    let checked: Vec<&str> = levels
+        .entries()
+        .iter()
+        .filter_map(|e| match e {
+            PopupEntry::Item(i) if i.is_checked() => Some(i.title()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(checked, ["200%"]);
+
+    let PopupEntry::Item(level) = &levels.entries()[0] else { panic!("an item") };
+    let level_id = level.id().to_owned();
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, &level_id));
+    w.frame();
+    assert_eq!(w.rt.state.project.edits.zooms[0].scale, cornermark_core::project::Zoom::LEVELS[0]);
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, "zoom.duplicate"));
+    w.frame();
+    assert_eq!(w.zooms().len(), 2);
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, "zoom.removeAll"));
+    w.frame();
+    assert!(w.zooms().is_empty());
+}

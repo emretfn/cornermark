@@ -11,7 +11,7 @@ use cornermark_core::zoom::{ZoomEdge, ZoomLane};
 use cornermark_design::look::ButtonVariant;
 use cornermark_design::{Button, ComponentSize, Role, SegmentStyle, Segments, Slider, Theme, glyph, radius, size, space, text as type_};
 use cornermark_l10n::{tr, tr_args};
-use rune::{El, Tx, col, el, row, text};
+use rune::{El, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
 
 use super::timeline::{Layout, Scrub};
 use super::window::{VideoEditorWindow, timecode_text};
@@ -75,6 +75,17 @@ fn level(scale: f64) -> String {
 }
 
 const MODES: [ZoomMode; 2] = [ZoomMode::FollowCursor, ZoomMode::Manual];
+
+/// The zoom menu's item ids.
+mod menu_item {
+    pub const LEVEL: &str = "zoom.level.";
+    pub const MODE: &str = "zoom.mode.";
+    pub const APPLY_ALL: &str = "zoom.applyAll";
+    pub const SPLIT: &str = "zoom.split";
+    pub const DUPLICATE: &str = "zoom.duplicate";
+    pub const REMOVE: &str = "zoom.remove";
+    pub const REMOVE_ALL: &str = "zoom.removeAll";
+}
 
 impl VideoEditorWindow {
     /// The project's zooms as the lane edits them: ordered, apart, inside the finished video.
@@ -164,6 +175,60 @@ impl VideoEditorWindow {
         self.commit_zooms(lane, None);
         if self.zooms.selected == Some(id) {
             self.zooms.selected = None;
+        }
+    }
+
+    pub fn remove_all_zooms(&mut self) {
+        self.commit_zooms(ZoomLane::new(Vec::new(), self.transport.duration()), None);
+        self.zooms.selected = None;
+    }
+
+    /// Zoom `id`'s right-click menu (Swift `zoomMenu`).
+    pub fn zoom_menu(&self, id: Uuid) -> Option<PopupMenu> {
+        let lane = self.zoom_lane();
+        let zoom = lane.zoom(id)?.clone();
+        let mut levels = PopupMenu::new();
+        for (i, l) in Zoom::LEVELS.iter().enumerate() {
+            levels = levels.item(PopupItem::new(format!("{}{i}", menu_item::LEVEL), level(*l)).checked((l - zoom.scale).abs() < 0.005));
+        }
+        let mut modes = PopupMenu::new();
+        for (i, m) in MODES.iter().enumerate() {
+            modes = modes.item(PopupItem::new(format!("{}{i}", menu_item::MODE), mode_title(*m)).checked(*m == zoom.mode));
+        }
+        Some(
+            PopupMenu::new()
+                .submenu(tr("Level"), levels)
+                .item(PopupItem::new(menu_item::APPLY_ALL, tr("Apply Level to All")).enabled(lane.zooms().len() > 1))
+                .submenu(tr("Mode"), modes)
+                .separator()
+                .item(PopupItem::new(menu_item::SPLIT, tr("Split at Playhead")).enabled(lane.splitting(id, self.playhead()).is_some()))
+                .item(PopupItem::new(menu_item::DUPLICATE, tr("Duplicate")).enabled(lane.duplicating(id).is_some()))
+                .separator()
+                .item(PopupItem::new(menu_item::REMOVE, tr("Remove Zoom")))
+                .item(PopupItem::new(menu_item::REMOVE_ALL, tr("Remove All Zooms"))),
+        )
+    }
+
+    /// Runs the item `picked` of zoom `id`'s menu.
+    pub fn zoom_menu_pick(&mut self, id: Uuid, picked: &str) {
+        let index = |prefix: &str| picked.strip_prefix(prefix).and_then(|i| i.parse::<usize>().ok());
+        if let Some(&l) = index(menu_item::LEVEL).and_then(|i| Zoom::LEVELS.get(i)) {
+            self.set_zoom_scale(id, l, false);
+        } else if let Some(&m) = index(menu_item::MODE).and_then(|i| MODES.get(i)) {
+            self.set_zoom_mode(id, m);
+        } else {
+            match picked {
+                menu_item::APPLY_ALL => self.apply_zoom_level_to_all(id),
+                menu_item::SPLIT => {
+                    self.split_zoom(id);
+                }
+                menu_item::DUPLICATE => {
+                    self.duplicate_zoom(id);
+                }
+                menu_item::REMOVE => self.remove_zoom(id),
+                menu_item::REMOVE_ALL => self.remove_all_zooms(),
+                _ => {}
+            }
         }
     }
 
@@ -288,6 +353,21 @@ pub fn lane(s: &VideoEditorWindow, layout: &Layout, t: Theme) -> El {
         .role("group")
         .label(tr("Zooms"))
         .help(tr("Click or drag to add a zoom"));
+    // A right click on a zoom picks it and opens its menu (Swift `menu(for:)`).
+    let lane_x = r[0];
+    out = out.on_secondary_press(move |s: &mut VideoEditorWindow, at: PointerPress, tx: &mut Tx| {
+        let clips = s.clips();
+        let scale = Layout { timeline: &clips, width: f64::from(s.timeline.width), trim: None }.scale();
+        let Some((zoom, _)) = s.hit(&scale, lane_x + f64::from(at.x)) else { return };
+        let id = zoom.id;
+        s.select_zoom(Some(id));
+        let Some(menu) = s.zoom_menu(id) else { return };
+        tx.popup_menu(menu, at, move |s: &mut VideoEditorWindow, picked, _| {
+            if let Some(picked) = picked {
+                s.zoom_menu_pick(id, picked);
+            }
+        });
+    });
     let zooms = &s.project.edits.zooms;
     if zooms.is_empty() && s.transport.duration() > 0.0 && !matches!(s.zooms.gesture, Some(Gesture::Adding { .. })) {
         out = out.child(
