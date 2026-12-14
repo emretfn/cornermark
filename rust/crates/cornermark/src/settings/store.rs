@@ -91,42 +91,23 @@ pub fn lock(store: &SharedStore) -> MutexGuard<'_, SettingsStore> {
     store.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The environment variable the verification skill sets so a scripted instance shares nothing
-/// with the developer's (Swift `AppEnvironment.isolatedRoot`).
-pub const ISOLATED_ROOT: &str = "CORNERMARK_ISOLATED_ROOT";
-
 /// Where `id`'s settings live: `~/Library/Application Support/<name>/settings.json` on macOS,
-/// `%APPDATA%\<name>\settings.json` on Windows, the XDG config folder elsewhere. In a debug build
-/// run with [`ISOLATED_ROOT`], `<root>/defaults/settings.json`.
+/// `%APPDATA%\<name>\settings.json` on Windows, the XDG config folder elsewhere. In an isolated
+/// instance ([`crate::places`]), `<root>/defaults/settings.json`.
 pub fn location(id: Identity) -> Option<PathBuf> {
-    if cfg!(debug_assertions)
-        && let Some(root) = std::env::var_os(ISOLATED_ROOT)
-    {
-        return Some(PathBuf::from(root).join("defaults").join("settings.json"));
+    if let Some(root) = crate::places::isolated_root() {
+        return Some(root.join("defaults").join("settings.json"));
     }
-    data_folder().map(|d| d.join(id.name).join("settings.json"))
-}
-
-fn data_folder() -> Option<PathBuf> {
-    let home = || std::env::var_os("HOME").map(PathBuf::from);
-    if cfg!(target_os = "macos") {
-        home().map(|h| h.join("Library").join("Application Support"))
-    } else if cfg!(windows) {
-        std::env::var_os("APPDATA").map(PathBuf::from)
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| home().map(|h| h.join(".config")))
-    }
+    crate::places::data_folder(id).map(|d| d.join("settings.json"))
 }
 
 /// Opens the app's store. An isolated instance starts from a clean store each launch, seeded
 /// from `<root>/settings.json` when the run provides one (Swift `AppEnvironment.live`).
 pub fn open_for(id: Identity) -> SettingsStore {
     let Some(path) = location(id) else { return SettingsStore::memory() };
-    if cfg!(debug_assertions)
-        && let Some(root) = std::env::var_os(ISOLATED_ROOT)
-    {
+    if let Some(root) = crate::places::isolated_root() {
         let _ = std::fs::remove_file(&path);
-        if let Ok(seed) = std::fs::read_to_string(PathBuf::from(root).join("settings.json")) {
+        if let Ok(seed) = std::fs::read_to_string(root.join("settings.json")) {
             let _ = write(&path, &seed);
         }
     }

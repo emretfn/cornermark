@@ -81,10 +81,10 @@ impl CameraServices {
         }
     }
 
-    /// The system's camera on the system's media clock. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT`, the synthetic camera instead (Swift's isolated instance).
+    /// The system's camera on the system's media clock. In an isolated instance
+    /// ([`crate::places`]), the synthetic camera instead (Swift's isolated instance).
     pub fn live() -> CameraServices {
-        let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
+        let isolated = crate::places::is_isolated();
         if isolated {
             return CameraServices::synthetic();
         }

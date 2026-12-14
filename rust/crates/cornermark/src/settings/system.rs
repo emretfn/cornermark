@@ -121,8 +121,7 @@ impl System for Live {
     }
 
     fn default_save_folder(&self) -> PathBuf {
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
-        home.join("Desktop")
+        crate::places::default_save_folder()
     }
 
     fn version(&self) -> Option<String> {

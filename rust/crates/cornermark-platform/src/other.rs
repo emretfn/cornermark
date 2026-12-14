@@ -380,3 +380,8 @@ pub mod input {
         false
     }
 }
+
+/// `~/Desktop` (the caller's fallback).
+pub fn desktop_folder() -> Option<std::path::PathBuf> {
+    None
+}

@@ -203,12 +203,12 @@ pub struct Services {
 
 impl Services {
     /// The system's display and clock, `outputs` (the capture's), and the temporary folder's
-    /// `CornermarkDrag` (`CornermarkDevDrag` for the dev build). In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT`, `<root>/drag`.
+    /// `CornermarkDrag` (`CornermarkDevDrag` for the dev build). In an isolated instance,
+    /// `<root>/drag`.
     pub fn live(outputs: Arc<dyn Outputs>) -> Services {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten();
+        let isolated = crate::places::isolated_root();
         let drag_folder = match isolated {
-            Some(root) => PathBuf::from(root).join("drag"),
+            Some(root) => root.join("drag"),
             None => {
                 let name = if crate::identity::current() == crate::identity::DEV { "CornermarkDevDrag" } else { "CornermarkDrag" };
                 std::env::temp_dir().join(name)

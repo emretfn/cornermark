@@ -134,7 +134,7 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 - [ ] The History window opens; Reveal opens Explorer with the file selected; the right-click menu works; Ctrl-click and Shift-click select.
 - [ ] Dates in History and the menu panel read naturally in two or three interface languages.
 - [ ] Copy File on a recording card pastes the file in Explorer.
-- [ ] Captures and recordings save to the Desktop Explorer shows (see [Known issues](#known-issues): OneDrive Desktop).
+- [ ] Captures and recordings save to the Desktop Explorer shows, also with a OneDrive-backed Desktop (`FOLDERID_Desktop`).
 - [ ] Editor: Save image (PNG, JPEG), Save Project as a `….cornermark` folder, open it again; the colour dialog and Image… open.
 - [ ] Opening a HEIC (with Microsoft's HEIF extension) and a TIFF through WIC.
 - [ ] The eyedropper freezes the screen on every display and picks a colour.
@@ -186,11 +186,8 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 
 Found while checking each row against the code; not fixed in [W6] (a documentation ticket).
 
-- **Default save folder ignores a redirected Desktop.** The default save folder is `%USERPROFILE%\Desktop`
-  (`settings/system.rs`, `capture/mod.rs`, `recording/mod.rs`). When OneDrive backs up the Desktop (the default on
-  many Windows 11 machines) or the Desktop was moved, the Desktop Explorer shows is elsewhere, so captures and
-  recordings land in a folder the user does not see. Fix: read `FOLDERID_Desktop` (`SHGetKnownFolderPath`) in
-  `cornermark-platform` and use it in those three places.
+- None open. (Fixed in the review pass: the default save folder is the known folder `FOLDERID_Desktop`, so a Desktop
+  backed up by OneDrive or moved elsewhere is where captures and recordings land.)
 
 [#64]: https://github.com/emretfn/cornermark/issues/64
 [S1]: https://github.com/emretfn/cornermark/issues/70

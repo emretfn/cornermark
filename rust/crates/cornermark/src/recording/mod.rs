@@ -232,19 +232,18 @@ pub fn isolated_source(target: RecordingTarget, options: &RecordingOptions) -> R
 }
 
 impl Services {
-    /// ScreenCaptureKit and the native encoder. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT` (the verify skill), the synthetic display instead, saving into
+    /// ScreenCaptureKit and the native encoder. In an isolated instance
+    /// ([`crate::places`], the verify skill), the synthetic display instead, saving into
     /// `<root>/saved`, so a scripted instance never films the developer's screen.
     pub fn live(ask_permission: Arc<dyn Fn() + Send + Sync>, notice: Arc<dyn Fn(Hud) + Send + Sync>) -> Services {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten().map(PathBuf::from);
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
+        let isolated = crate::places::isolated_root();
         let (frame_source, folder, permission): (MakeSource, PathBuf, Arc<dyn Fn() -> bool + Send + Sync>) = match isolated {
             Some(root) => (Arc::new(isolated_source), root.join("saved"), Arc::new(|| true)),
             None => (
                 Arc::new(|target, options| {
                     Ok(Box::new(ScreenFrameSource::new(source_target(target), options.clone())) as Box<dyn FrameSource>)
                 }),
-                home.join("Desktop"),
+                crate::places::default_save_folder(),
                 Arc::new(cornermark_platform::screen_capture_allowed),
             ),
         };
@@ -267,9 +266,7 @@ impl Services {
     /// Where recordings go when the settings name no folder: the Desktop, or `<root>/saved` in
     /// an isolated debug instance (what [`Services::live`] uses).
     pub fn default_folder_for_this_instance() -> Arc<dyn Fn() -> PathBuf + Send + Sync> {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten().map(PathBuf::from);
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
-        let folder = isolated.map_or_else(|| home.join("Desktop"), |root| root.join("saved"));
+        let folder = crate::places::default_save_folder();
         Arc::new(move || folder.clone())
     }
 }
@@ -398,7 +395,7 @@ pub type MakePointer = Arc<dyn Fn() -> Box<dyn cornermark_record::pointer::Point
 /// scripted run never reads the developer's mouse (Swift `env.pointerSource`).
 pub fn pointer_for_this_instance() -> MakePointer {
     use cornermark_record::pointer::{LivePointerSource, PointerSource, ScriptedPointerSource};
-    if audio::isolated() {
+    if crate::places::is_isolated() {
         Arc::new(|| Box::new(ScriptedPointerSource::tour()) as Box<dyn PointerSource>)
     } else {
         Arc::new(|| Box::new(LivePointerSource::default()) as Box<dyn PointerSource>)

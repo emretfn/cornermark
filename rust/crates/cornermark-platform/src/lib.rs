@@ -76,6 +76,32 @@ pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
     os::local_time(seconds)
 }
 
+/// The user's home folder: `HOME`, or the profile folder (`USERPROFILE`) on Windows. `None`
+/// when the system does not say.
+pub fn home_folder() -> Option<std::path::PathBuf> {
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(std::path::PathBuf::from)
+}
+
+/// The Desktop the file manager shows: on Windows the known folder `FOLDERID_Desktop`, which
+/// follows a Desktop moved elsewhere or backed up by OneDrive; elsewhere `~/Desktop`.
+pub fn desktop_folder() -> Option<std::path::PathBuf> {
+    os::desktop_folder().or_else(|| home_folder().map(|h| h.join("Desktop")))
+}
+
+/// Where apps keep their data: `~/Library/Application Support` on macOS, the roaming
+/// application data folder (`APPDATA`) on Windows, the XDG config folder elsewhere.
+pub fn app_data_folder() -> Option<std::path::PathBuf> {
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    if cfg!(target_os = "macos") {
+        home_folder().map(|h| h.join("Library").join("Application Support"))
+    } else if cfg!(windows) {
+        var("APPDATA")
+    } else {
+        var("XDG_CONFIG_HOME").or_else(|| home_folder().map(|h| h.join(".config")))
+    }
+}
+
 /// Whether the app may use a camera or microphone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceAccess {

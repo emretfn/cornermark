@@ -86,14 +86,12 @@ impl Journal {
     }
 
     /// `…/Application Support/<app>/Unfinished Recordings` (the Swift app's folder, so either app
-    /// recovers the other's recordings); `<root>/unfinished` in an isolated debug instance.
+    /// recovers the other's recordings); `<root>/unfinished` in an isolated instance.
     pub fn live(id: crate::identity::Identity) -> Option<Journal> {
-        let settings = crate::settings::location(id)?;
-        if crate::recording::audio::isolated()
-            && let Some(root) = std::env::var_os(crate::settings::ISOLATED_ROOT)
-        {
-            return Some(Journal::new(PathBuf::from(root).join("unfinished")));
+        if let Some(root) = crate::places::isolated_root() {
+            return Some(Journal::new(root.join("unfinished")));
         }
+        let settings = crate::settings::location(id)?;
         Some(Journal::new(settings.parent()?.join("Unfinished Recordings")))
     }
 

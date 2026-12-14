@@ -608,3 +608,18 @@ pub mod text;
 pub mod camera;
 /// The D3D11 device recordings share (W3).
 pub mod gpu;
+
+/// The known folder `FOLDERID_Desktop`: where Explorer shows the Desktop, also when OneDrive
+/// backs it up or it was moved.
+pub fn desktop_folder() -> Option<std::path::PathBuf> {
+    use ::windows::Win32::System::Com::CoTaskMemFree;
+    use ::windows::Win32::UI::Shell::{FOLDERID_Desktop, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    // SAFETY: the shell allocates the path; it is read once and freed with CoTaskMemFree, as the
+    // API asks, whether or not reading it worked.
+    unsafe {
+        let path = SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None).ok()?;
+        let read = path.to_string();
+        CoTaskMemFree(Some(path.0 as *const _));
+        read.ok().filter(|p| !p.is_empty()).map(std::path::PathBuf::from)
+    }
+}

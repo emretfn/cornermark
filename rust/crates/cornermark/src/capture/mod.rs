@@ -77,8 +77,7 @@ impl Outputs for LiveOutputs {
         cornermark_platform::local_now()
     }
     fn default_save_folder(&self) -> PathBuf {
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
-        home.join("Desktop")
+        crate::places::default_save_folder()
     }
 }
 
@@ -102,15 +101,15 @@ impl Outputs for IsolatedOutputs {
 }
 
 impl Services {
-    /// The system: ScreenCaptureKit, the clipboard, the Desktop. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT` (the verify skill), no display at all, so a capture link fails
+    /// The system: ScreenCaptureKit, the clipboard, the Desktop. In an isolated instance
+    /// ([`crate::places`], the verify skill), no display at all, so a capture link fails
     /// instead of picturing the developer's screen (Swift `AppEnvironment.isolated`).
     pub fn live(ask_permission: Arc<dyn Fn() + Send + Sync>) -> Services {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten();
+        let isolated = crate::places::isolated_root();
         // A scripted instance never takes the focus or watches keys (Swift `.offscreen`).
         let (source, outputs, desktop): (Arc<dyn ScreenSource>, Arc<dyn Outputs>, Arc<dyn Desktop>) = match isolated {
             Some(root) => {
-                let saved = PathBuf::from(root).join("saved");
+                let saved = root.join("saved");
                 let _ = std::fs::create_dir_all(&saved);
                 (
                     Arc::new(FakeScreenSource::new(Vec::new())),

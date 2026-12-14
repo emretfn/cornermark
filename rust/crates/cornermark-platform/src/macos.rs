@@ -426,3 +426,8 @@ pub fn follow_current_desktop() {}
 pub fn pointer_pixels() -> Option<(f64, f64)> {
     None
 }
+
+/// `~/Desktop` (the caller's fallback).
+pub fn desktop_folder() -> Option<std::path::PathBuf> {
+    None
+}

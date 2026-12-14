@@ -47,11 +47,6 @@ pub struct AudioServices {
 /// Starts cleaning the Microphone track of `project`, just saved into `folder`, in the background.
 pub type PrepareVoice = Arc<dyn Fn(&cornermark_core::project::RecordingProject, &Path) + Send + Sync>;
 
-/// A debug build run by the verify skill (`CORNERMARK_ISOLATED_ROOT`).
-pub fn isolated() -> bool {
-    cfg!(debug_assertions) && std::env::var_os(crate::settings::ISOLATED_ROOT).is_some()
-}
-
 impl AudioServices {
     /// The real microphone and the stream's (or loopback's) system audio.
     pub fn live() -> AudioServices {
@@ -89,7 +84,7 @@ impl AudioServices {
 
     /// Scripted in an isolated debug instance, live otherwise.
     pub fn for_this_instance() -> AudioServices {
-        if isolated() { AudioServices::scripted() } else { AudioServices::live() }
+        if crate::places::is_isolated() { AudioServices::scripted() } else { AudioServices::live() }
     }
 }
 

@@ -134,10 +134,10 @@ pub fn swift_preferences(id: Identity, home: &Path) -> PathBuf {
 /// Runs the import for this Mac's Swift app before the settings are opened. Nothing on Windows,
 /// and nothing for an isolated instance, which starts from its own seed (`settings::open_for`).
 pub fn at_launch(id: Identity) -> Option<Import> {
-    if !cfg!(target_os = "macos") || (cfg!(debug_assertions) && std::env::var_os(crate::settings::ISOLATED_ROOT).is_some()) {
+    if !cfg!(target_os = "macos") || crate::places::is_isolated() {
         return None;
     }
-    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let home = cornermark_platform::home_folder()?;
     let folder = crate::settings::location(id)?.parent()?.to_path_buf();
     let import = import_once(&swift_preferences(id, &home), &folder);
     if let Import::Done(i) = &import {

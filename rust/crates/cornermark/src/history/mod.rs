@@ -39,13 +39,11 @@ pub const THUMBNAIL_LIMIT: usize = 600;
 pub const MAINTENANCE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 /// The history folder: `~/Library/Application Support/<name>/History` on macOS, `%APPDATA%\<name>\History`
-/// on Windows (beside `settings.json`). In a debug build run with `CORNERMARK_ISOLATED_ROOT`,
+/// on Windows (beside `settings.json`). In an isolated instance ([`crate::places`]),
 /// `<root>/History` (Swift `AppEnvironment.isolated`).
 pub fn location(id: crate::identity::Identity) -> Option<PathBuf> {
-    if cfg!(debug_assertions)
-        && let Some(root) = std::env::var_os(crate::settings::ISOLATED_ROOT)
-    {
-        return Some(PathBuf::from(root).join("History"));
+    if let Some(root) = crate::places::isolated_root() {
+        return Some(root.join("History"));
     }
     crate::settings::location(id).and_then(|settings| settings.parent().map(|dir| dir.join("History")))
 }
