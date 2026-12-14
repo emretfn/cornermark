@@ -66,3 +66,9 @@ V1's 40.1 s, which suggests the hardware encoder is still the limit and the GPU 
 measurement: other agents' builds kept the load between 6 and 47 (three earlier runs at load 24–110 took 74–249 s).
 **Re-measure on an idle Mac.** Before the nine-fetch filter for enlarged pictures, one 2816 × 1696 frame averaging 16
 placements took 46 ms on the GPU (load ≈ 110); after it, 12 ms.
+
+### Final numbers (M5, 2026-12-12, idle Mac)
+
+See [perf-report.md](perf-report.md): one-minute export **39.8 s** (Rust) against **41.1 s** (Swift, same session), with
+5 runs each, the load under 3, and the Rust side using 29 s against 72 s CPU and 0.69 GB against 1.39 GB of memory. The
+report also covers launch, idle, GIF and Voice cleanup, and the metrics the maintainer measures.
