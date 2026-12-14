@@ -37,6 +37,7 @@ unsupported! {
     pub fn desktop_folder() -> Option<std::path::PathBuf> = None;
     pub fn beep() = ();
     pub fn natural_scrolling() -> bool = true;
+    pub fn reduced_motion() -> bool = false;
     pub fn system_log(_: &str, _: &str, _: super::LogLevel, _: &str) = ();
 }
 

@@ -231,6 +231,10 @@ struct Slot {
     shown: bool,
     /// Where the card sits, in the display's points from its top-left, shadow margin excluded.
     rect: Option<[f64; 4]>,
+    /// Set while the overlay slides away after its card closed; it takes no new card until then.
+    leaving: Arc<AtomicBool>,
+    /// How far a swipe has the card from `rect` (signed, x); a swiped card leaves from there.
+    swiped: f64,
 }
 
 /// The settings that move or resize cards.
@@ -256,6 +260,8 @@ struct Inner {
     swipes: Mutex<HashMap<u64, Swipe>>,
     /// Whether scrolling is natural (the system's setting in the live app; on in tests).
     natural_scrolling: Mutex<fn() -> bool>,
+    /// Whether the system asks for reduced motion; then a closing card only fades.
+    reduced_motion: Mutex<fn() -> bool>,
     /// Each card's PNG, made once, for Copy and the dragged file.
     pngs: Mutex<HashMap<u64, Arc<OnceLock<Vec<u8>>>>>,
     timer_running: AtomicBool,
@@ -269,6 +275,11 @@ impl QuickAccess {
         *self.0.natural_scrolling.lock().unwrap_or_else(|e| e.into_inner()) = read;
     }
 
+    /// How the stack reads the system's Reduce Motion setting.
+    pub fn read_reduced_motion(&self, read: fn() -> bool) {
+        *self.0.reduced_motion.lock().unwrap_or_else(|e| e.into_inner()) = read;
+    }
+
     pub fn new(app: AppHandle<Shell>, settings: SharedStore, huds: Huds, services: Services) -> QuickAccess {
         let inner = Arc::new(Inner {
             app,
@@ -279,6 +290,8 @@ impl QuickAccess {
             slots: Mutex::default(),
             swipes: Mutex::default(),
             natural_scrolling: Mutex::new(|| true),
+            // Until the app reads the system: no slide (tests run no overlays).
+            reduced_motion: Mutex::new(|| true),
             pngs: Mutex::default(),
             timer_running: AtomicBool::new(false),
             seen: Mutex::default(),
@@ -480,16 +493,25 @@ impl Inner {
         }
     }
 
-    /// Card `id` left the stack: its overlay fades out and is free for the next card.
+    /// Card `id` left the stack: its overlay slides toward the screen edge while it fades out
+    /// (Swift `dismiss`; only the fade under Reduce Motion), then is free for the next card.
     fn dismissed(&self, id: u64) {
         self.swipes.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+        let reduced = (*self.reduced_motion.lock().unwrap_or_else(|e| e.into_inner()))();
+        let corner = self.look().0;
         let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(slot) = slots.iter_mut().find(|s| s.card == Some(id)) {
             slot.card = None;
-            slot.rect = None;
+            let rect = slot.rect.take();
+            let swiped = std::mem::take(&mut slot.swiped);
             if slot.shown {
                 slot.handle.fade_out(Duration::from_secs_f32(motion::FAST));
                 slot.shown = false;
+                if let Some(rect) = rect.filter(|_| !reduced) {
+                    // A swiped card leaves from where the fingers left it.
+                    let from = [rect[0] + swiped, rect[1], rect[2], rect[3]];
+                    slide_out(slot.handle.clone(), slot.leaving.clone(), from, corner);
+                }
             }
         }
     }
@@ -499,7 +521,7 @@ impl Inner {
         if let Some(i) = slots.iter().position(|s| s.card == Some(card.id)) {
             return i;
         }
-        let i = match slots.iter().position(|s| s.card.is_none()) {
+        let i = match slots.iter().position(|s| s.card.is_none() && !s.leaving.load(Ordering::SeqCst)) {
             Some(i) => i,
             None => {
                 let name = slot_name(slots.len());
@@ -526,7 +548,7 @@ impl Inner {
                         .srgb_blend(true);
                     (spec, CardPane { listener: Some(listener), drag_file: Some(drag_file), alpha: 1.0, ..CardPane::default() })
                 });
-                slots.push(Slot { handle, card: None, shown: false, rect: None });
+                slots.push(Slot { handle, card: None, shown: false, rect: None, leaving: Arc::default(), swiped: 0.0 });
                 slots.len() - 1
             }
         };
@@ -534,6 +556,7 @@ impl Inner {
         slot.card = Some(card.id);
         slot.shown = false;
         slot.rect = None;
+        slot.swiped = 0.0;
         let (id, thumb, pixel_size) = (card.id, card.thumbnail.clone(), (card.image.width(), card.image.height()));
         let actions = card.actions();
         slot.handle.update(move |p, _| {
@@ -750,11 +773,12 @@ impl Inner {
         let toward = layout::toward_edge(self.look().0);
         let width = layout::card_width(self.look().1);
         let step = self.swipes.lock().unwrap_or_else(|e| e.into_inner()).entry(id).or_default().step(dx, dy, ended, width, toward);
-        let slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(slot) = slots.iter().find(|s| s.card == Some(id)) else { return };
+        let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(slot) = slots.iter_mut().find(|s| s.card == Some(id)) else { return };
         let Some(rect) = slot.rect else { return };
         let m = card::SHADOW_MARGIN;
-        let move_to = |dx: f64| {
+        let move_to = |slot: &mut Slot, dx: f64| {
+            slot.swiped = dx;
             slot.handle.set_placement(Some(OverlayPlacement::Rect {
                 x: (rect[0] + dx - m) as f32,
                 y: (rect[1] - m) as f32,
@@ -765,11 +789,11 @@ impl Inner {
         match step {
             SwipeStep::Ignored => {}
             SwipeStep::Moved { dx, alpha } => {
-                move_to(dx);
+                move_to(slot, dx);
                 slot.handle.update(move |p, _| p.alpha = alpha);
             }
             SwipeStep::SpringBack => {
-                move_to(0.0);
+                move_to(slot, 0.0);
                 slot.handle.update(|p, _| p.alpha = 1.0);
             }
             SwipeStep::Dismiss => {
@@ -853,6 +877,32 @@ pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, capturer: &Cap
         s.features.capture.get_or_insert(capture);
     });
     cards
+}
+
+/// Moves a closing card's overlay from `rect` toward the screen edge over [`motion::FAST`]
+/// seconds, a step a frame, on a thread of its own (Swift animates the panel's frame).
+fn slide_out(handle: OverlayHandle<CardPane>, leaving: Arc<AtomicBool>, rect: [f64; 4], corner: ScreenCorner) {
+    leaving.store(true, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        let m = card::SHADOW_MARGIN;
+        let total = Duration::from_secs_f32(motion::FAST);
+        let start = Instant::now();
+        loop {
+            let progress = (start.elapsed().as_secs_f64() / total.as_secs_f64()).min(1.0);
+            let r = layout::slid_out(rect, corner, progress);
+            handle.set_placement(Some(OverlayPlacement::Rect {
+                x: (r[0] - m) as f32,
+                y: (r[1] - m) as f32,
+                width: (r[2] + 2.0 * m) as f32,
+                height: (r[3] + 2.0 * m) as f32,
+            }));
+            if progress >= 1.0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        leaving.store(false, Ordering::SeqCst);
+    });
 }
 
 #[cfg(test)]

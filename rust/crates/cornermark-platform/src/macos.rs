@@ -504,6 +504,10 @@ unsafe extern "C" {
     static kCFPreferencesAnyApplication: *const objc2_core_foundation::CFString;
 }
 
+pub fn reduced_motion() -> bool {
+    objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
 pub fn natural_scrolling() -> bool {
     let key = objc2_core_foundation::CFString::from_static_str("com.apple.swipescrolldirection");
     let mut valid = 0u8;

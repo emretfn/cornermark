@@ -141,3 +141,17 @@ fn a_swipe_follows_the_fingers_with_natural_scrolling_on_or_off() {
     assert_eq!(finger_travel(12.0, false), -12.0);
     assert_eq!(finger_travel(-5.0, false), 5.0);
 }
+
+/// A closing card slides toward its screen edge by its width and the 16pt margin while it fades
+/// (Swift `dismiss`): eased out, so most of the travel comes first.
+#[test]
+fn a_closing_card_slides_off_toward_its_edge() {
+    use cornermark::quick_access::model::layout::slid_out;
+    use cornermark::settings::ScreenCorner;
+    let rect = [1204.0, 664.0, 220.0, 150.0];
+    assert_eq!(slid_out(rect, ScreenCorner::BottomRight, 0.0), rect);
+    assert_eq!(slid_out(rect, ScreenCorner::BottomRight, 1.0), [1440.0, 664.0, 220.0, 150.0], "past the right edge");
+    assert_eq!(slid_out([16.0, 41.0, 160.0, 109.0], ScreenCorner::TopLeft, 1.0), [-160.0, 41.0, 160.0, 109.0], "past the left edge");
+    let half = slid_out(rect, ScreenCorner::TopRight, 0.5);
+    assert!(half[0] > 1204.0 + 118.0 && half[0] < 1440.0, "ease-out: past halfway at half time, {half:?}");
+}

@@ -165,6 +165,16 @@ pub mod layout {
         if is_right(corner) { 1.0 } else { -1.0 }
     }
 
+    /// Where a closing card is, `progress` (0 to 1) through its exit (Swift `dismiss`): moved
+    /// toward its screen edge by its width and [`MARGIN`], on the ease-out curve. `rect` is
+    /// `[x, y, width, height]`; only x moves.
+    pub fn slid_out(rect: [f64; 4], corner: ScreenCorner, progress: f64) -> [f64; 4] {
+        let [x1, y1, x2, y2] = cornermark_design::motion::EASE_OUT;
+        let eased = f64::from(rune::CubicBezier::new(x1, y1, x2, y2).eval(progress.clamp(0.0, 1.0) as f32));
+        let travel = toward_edge(corner) * (rect[2] + MARGIN);
+        [rect[0] + travel * eased, rect[1], rect[2], rect[3]]
+    }
+
     /// The frames of `count` cards in `bounds` (AppKit points, y up). Index 0 sits in the
     /// corner; later cards stack away from it.
     pub fn frames(count: usize, card: Size, corner: ScreenCorner, bounds: &Rect) -> Vec<Rect> {
