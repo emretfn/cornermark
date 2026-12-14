@@ -195,8 +195,22 @@ fn check(t: Theme, title: String, on: bool, enabled: bool, key: &str, change: fn
 
 /// Choices as a track of `labels` the width of the control column.
 fn segments(t: Theme, labels: &[String], selected: usize, enabled: bool, name: String, pick: fn(&mut VideoEditorWindow, usize)) -> El {
+    segments_with_helps(t, labels, &[], selected, enabled, name, pick)
+}
+
+/// [`segments`] whose tiles each have a tooltip of their own.
+fn segments_with_helps(
+    t: Theme,
+    labels: &[String],
+    helps: &[String],
+    selected: usize,
+    enabled: bool,
+    name: String,
+    pick: fn(&mut VideoEditorWindow, usize),
+) -> El {
     let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
     Segments::labels(&refs)
+        .helps(helps)
         .style(SegmentStyle::Track)
         .size(ComponentSize::Small)
         .fill_width(CONTROL, &[])
@@ -263,15 +277,23 @@ fn cursor(s: &VideoEditorWindow, t: Theme, body: El) -> El {
         .child(size)
         .child(text(shown).font(type_::READOUT).color(t.c(Role::TextSecondary)).w(36.0).a11y_hidden());
     let styles: Vec<String> = CursorStyle::ALL.iter().map(|s| cursor_style_title(*s)).collect();
-    let style = segments(t, &styles, CursorStyle::ALL.iter().position(|x| *x == c.style).unwrap_or(0), on, tr("Cursor style"), |s, i| {
+    let style_helps = [tr("White arrow"), tr("Black arrow"), tr("Translucent dot")];
+    let selected = CursorStyle::ALL.iter().position(|x| *x == c.style).unwrap_or(0);
+    let style = segments_with_helps(t, &styles, &style_helps, selected, on, tr("Cursor style"), |s, i| {
         s.edit(|e| e.cursor.style = CursorStyle::ALL[i.min(2)], None)
     })
     .key("video.cursor.style");
-    let motion =
-        segments(t, &[tr("Natural"), tr("Smooth")], usize::from(c.motion == CursorMotion::Smooth), on, tr("Cursor motion"), |s, i| {
-            s.edit(|e| e.cursor.motion = if i == 1 { CursorMotion::Smooth } else { CursorMotion::Natural }, None)
-        })
-        .key("video.cursor.motion");
+    let motion_helps = [tr("The path as it was recorded"), tr("A steadier path that settles at each stop")];
+    let motion = segments_with_helps(
+        t,
+        &[tr("Natural"), tr("Smooth")],
+        &motion_helps,
+        usize::from(c.motion == CursorMotion::Smooth),
+        on,
+        tr("Cursor motion"),
+        |s, i| s.edit(|e| e.cursor.motion = if i == 1 { CursorMotion::Smooth } else { CursorMotion::Natural }, None),
+    )
+    .key("video.cursor.motion");
     body.child(check(t, tr("Show cursor"), on, true, "video.cursor.show", |s, v| s.edit(|e| e.cursor.is_visible = v, None)))
         .child(line(t, tr("Size"), on, if on { size } else { size.disabled(true) }))
         .child(line(t, tr("Style"), on, style))
@@ -351,14 +373,26 @@ fn clicks(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme, mut body:
             s.edit(|e| e.clicks.size = ClickSize::ALL[i.min(2)], None)
         })
         .key("video.clicks.size");
-    let style =
-        segments(t, &[tr("Outline"), tr("Filled")], usize::from(h.style == ClickStyle::Filled), ring_on, tr("Ripple style"), |s, i| {
-            s.edit(|e| e.clicks.style = if i == 1 { ClickStyle::Filled } else { ClickStyle::Outline }, None)
-        })
-        .key("video.clicks.style");
-    let motion = segments(t, &[tr("Grow"), tr("Still")], usize::from(!h.animates), ring_on, tr("Ripple motion"), |s, i| {
-        s.edit(|e| e.clicks.animates = i != 1, None)
-    })
+    let style = segments_with_helps(
+        t,
+        &[tr("Outline"), tr("Filled")],
+        &[tr("A ring line"), tr("A ring line over a see-through disc")],
+        usize::from(h.style == ClickStyle::Filled),
+        ring_on,
+        tr("Ripple style"),
+        |s, i| s.edit(|e| e.clicks.style = if i == 1 { ClickStyle::Filled } else { ClickStyle::Outline }, None),
+    )
+    .key("video.clicks.style");
+    let motion_helps = [tr("The ring grows and fades"), tr("The ring stays still, then goes")];
+    let motion = segments_with_helps(
+        t,
+        &[tr("Grow"), tr("Still")],
+        &motion_helps,
+        usize::from(!h.animates),
+        ring_on,
+        tr("Ripple motion"),
+        |s, i| s.edit(|e| e.clicks.animates = i != 1, None),
+    )
     .key("video.clicks.motion");
     body.child(check(t, tr("Press effect"), cursor.presses_on_click, has_clicks && cursor.is_visible, "video.clicks.press", |s, v| {
         s.edit(|e| e.cursor.presses_on_click = v, None)
@@ -376,11 +410,27 @@ fn clicks(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme, mut body:
 fn keystrokes(s: &VideoEditorWindow, t: Theme, body: El) -> El {
     let k = s.project.edits.keystrokes;
     let on = k.is_visible;
-    let keys =
-        segments(t, &[tr("Shortcuts"), tr("All keys")], usize::from(k.keys == KeystrokeKeys::All), on, tr("Keys to show"), |s, i| {
-            s.edit(|e| e.keystrokes.keys = if i == 1 { KeystrokeKeys::All } else { KeystrokeKeys::Shortcuts }, None)
-        })
-        .key("video.keys.mode");
+    // What each choice keeps: Command or Control keys on macOS, Ctrl or Win keys on Windows.
+    let shortcuts_help = if crate::actions::KeyLabels::windows_wording() {
+        let name = crate::actions::windows_key_name;
+        cornermark_l10n::tr_args(
+            "Only keys pressed with {ctrl} or {win}",
+            &[("ctrl", name(crate::actions::modifiers::CONTROL).into()), ("win", name(crate::actions::modifiers::COMMAND).into())],
+        )
+    } else {
+        tr("Only keys pressed with Command or Control")
+    };
+    let keys_helps = [shortcuts_help, tr("Every key, typing included")];
+    let keys = segments_with_helps(
+        t,
+        &[tr("Shortcuts"), tr("All keys")],
+        &keys_helps,
+        usize::from(k.keys == KeystrokeKeys::All),
+        on,
+        tr("Keys to show"),
+        |s, i| s.edit(|e| e.keystrokes.keys = if i == 1 { KeystrokeKeys::All } else { KeystrokeKeys::Shortcuts }, None),
+    )
+    .key("video.keys.mode");
     let size =
         segments(t, &size_titles(), KeystrokeSize::ALL.iter().position(|x| *x == k.size).unwrap_or(1), on, tr("Badge size"), |s, i| {
             s.edit(|e| e.keystrokes.size = KeystrokeSize::ALL[i.min(2)], None)

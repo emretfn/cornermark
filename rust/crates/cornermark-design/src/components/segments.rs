@@ -37,6 +37,8 @@ enum Content {
 pub struct Segments {
     content: Content,
     labels: Vec<String>,
+    /// Each tile's tooltip, when it says more than its label (AppKit `setToolTip(_:forSegment:)`).
+    helps: Vec<String>,
     style: SegmentStyle,
     tracking: Tracking,
     size: ComponentSize,
@@ -69,6 +71,7 @@ impl Segments {
         Segments {
             content,
             labels: labels.iter().map(|s| (*s).to_owned()).collect(),
+            helps: Vec::new(),
             style: SegmentStyle::Tiles,
             tracking: Tracking::SelectOne,
             size,
@@ -79,6 +82,12 @@ impl Segments {
             forced: Vec::new(),
             disabled: false,
         }
+    }
+
+    /// A tooltip per tile, in order, in place of its label.
+    pub fn helps(mut self, helps: &[String]) -> Self {
+        self.helps = helps.to_vec();
+        self
     }
 
     pub fn style(mut self, style: SegmentStyle) -> Self {
@@ -224,7 +233,7 @@ impl Segments {
                 .motion(rune::Spring::NONE)
                 .instant_changes()
                 .label(self.labels[i].clone())
-                .help(self.labels[i].clone());
+                .help(self.helps.get(i).unwrap_or(&self.labels[i]).clone());
             tile = if width > 0.0 { tile.w(width) } else { tile.px(space::S12) };
             tile = match (track, momentary) {
                 (true, _) => tile.role("segment").checked(selected),
