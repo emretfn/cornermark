@@ -352,6 +352,8 @@ pub struct Writer {
     /// The latest picture, not written yet: its length is known only once the next picture
     /// (or the end) comes. With its time in 100 ns units.
     pending: Option<(IMFSample, i64)>,
+    /// A picture has gone to the sink.
+    wrote: bool,
 }
 
 // SAFETY: the sink writer is free-threaded; `Mp4Writer` uses it from one thread at a time.
@@ -364,7 +366,7 @@ impl Writer {
         start()?;
         let _ = std::fs::remove_file(path);
         std::fs::File::create(path).map_err(|e| MediaError::Failed(format!("{}: {e}", path.display())))?;
-        Ok(Writer { sink: None, path: path.to_path_buf(), settings: s.clone(), pending: None })
+        Ok(Writer { sink: None, path: path.to_path_buf(), settings: s.clone(), pending: None, wrote: false })
     }
 
     /// The sink writer holds back a caller it cannot keep up with, so it always takes the next picture.
@@ -434,7 +436,16 @@ impl Writer {
             if let Some((before, at)) = self.pending.take() {
                 put(&writer, stream, &before, time - at)?;
             }
-            self.pending = Some((sample, time));
+            if self.wrote {
+                self.pending = Some((sample, time));
+            } else {
+                // The first picture goes at once, one frame long (only the last one's length
+                // counts): a sink that gets its only sample just before `Finalize` reports that it
+                // processed none.
+                let fps = i64::from(self.settings.fps.max(1));
+                put(&writer, stream, &sample, (10_000_000 + fps - 1) / fps)?;
+                self.wrote = true;
+            }
         }
         Ok(())
     }

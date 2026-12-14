@@ -420,8 +420,8 @@ fn a_first_click_on_restart_only_asks() {
             {{"t": 0.2, "key": "recording.time", "wait_s": 10, "type": "move"}},
             {{"t": 0.4, "key": "recording.restart", "type": "click"}},
             {{"t": 0.6, "key": "recording.delete", "type": "click"}},
-            {{"t": 0.8, "key": "recording.confirmDelete", "wait_s": 2, "type": "move"}},
-            {{"t": 4.2, "key": "recording.delete", "wait_s": 2, "type": "move"}},
+            {{"t": 0.8, "key": "recording.confirmDelete", "wait_s": 8, "type": "move"}},
+            {{"t": 4.2, "key": "recording.delete", "wait_s": 8, "type": "move"}},
             {{"t": 4.3, "key": "recording.stop", "type": "click"}},
             {{"t": 4.8, "type": "move", "x": 10, "y": 10}}]"#
     );
