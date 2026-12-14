@@ -531,7 +531,7 @@ fn click_color_title(c: ClickColor) -> String {
 
 /// The ring's colour as recordings draw it (Swift `InputOverlayInk.design.click`): lemon and
 /// white are the dark appearance's accent and selection stroke.
-fn click_color(t: Theme, c: ClickColor) -> Srgb {
+pub(crate) fn click_color(t: Theme, c: ClickColor) -> Srgb {
     let rgb = |r: u8, g: u8, b: u8| Srgb { r: r as f64 / 255.0, g: g as f64 / 255.0, b: b as f64 / 255.0, a: 1.0 };
     match c {
         ClickColor::Lemon => t.dark().appearance.srgb(Role::AccentSolid),

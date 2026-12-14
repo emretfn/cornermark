@@ -285,6 +285,19 @@ fn cursor(s: &VideoEditorWindow, t: Theme, body: El) -> El {
         }))
 }
 
+/// The ring's colour as recordings draw it, the same as the Settings pane's swatch.
+fn swatch(t: Theme, c: ClickColor) -> cornermark_design::Srgb {
+    use crate::settings::ClickColor as Setting;
+    let setting = match c {
+        ClickColor::Lemon => Setting::Lemon,
+        ClickColor::White => Setting::White,
+        ClickColor::Orange => Setting::Orange,
+        ClickColor::Red => Setting::Red,
+        ClickColor::Green => Setting::Green,
+    };
+    crate::settings::panes::click_color(t, setting)
+}
+
 pub fn click_color_title(c: ClickColor) -> String {
     match c {
         ClickColor::Lemon => tr("Lemon"),
@@ -312,7 +325,8 @@ fn clicks(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme, mut body:
     let press_note =
         if cursor.is_visible || !has_clicks { tr("The pointer shrinks at each click.") } else { tr("Turn on Show cursor to use it.") };
     let ring_on = has_clicks && h.is_visible;
-    let colors: Vec<SelectItem> = ClickColor::ALL.iter().map(|c| SelectItem::new(click_color_title(*c))).collect();
+    // Each colour with its swatch (Swift `ClicksPanel.swatch`).
+    let colors: Vec<SelectItem> = ClickColor::ALL.iter().map(|c| SelectItem::swatch(click_color_title(*c), swatch(t, *c))).collect();
     let state = s.menus.get("video.clicks.color").cloned().unwrap_or_default();
     let color =
         Select::new("video.clicks.color", tr("Ripple color"), colors, ClickColor::ALL.iter().position(|c| *c == h.color).unwrap_or(0))
