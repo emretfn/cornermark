@@ -3,8 +3,10 @@
 //! system's sound (loopback) through WASAPI shared-mode capture. Desktop apps have no microphone
 //! prompt on Windows: the privacy switch is read first (`crate::audio::open_microphone`).
 //!
-//! Deviations (docs/windows-deviations.md): loopback records everything the default output plays,
-//! Cornermark's own sounds included; sound tracks are written without fragments.
+//! The system's sound is a process loopback that leaves out Cornermark's own process tree
+//! (Windows 10 2004+, `PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`), so Cornermark's own
+//! sounds stay out, as on macOS. Deviation (docs/windows-deviations.md): sound tracks are written
+//! without fragments.
 
 use std::io::{Read, Seek};
 use std::path::Path;
@@ -15,8 +17,12 @@ use std::time::Duration;
 
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::{
-    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, DEVICE_STATE_ACTIVE, IAudioCaptureClient,
-    IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eConsole, eRender,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_LOOPBACK,
+    AUDIOCLIENT_ACTIVATION_PARAMS, AUDIOCLIENT_ACTIVATION_PARAMS_0, AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
+    AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS, ActivateAudioInterfaceAsync, DEVICE_STATE_ACTIVE, IActivateAudioInterfaceAsyncOperation,
+    IActivateAudioInterfaceCompletionHandler, IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient, IMMDevice,
+    IMMDeviceEnumerator, MMDeviceEnumerator, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
+    WAVEFORMATEX, WAVEFORMATEXTENSIBLE, eCapture, eConsole, eRender,
 };
 use windows::Win32::Media::MediaFoundation::{
     IMFAttributes, IMFMediaType, IMFSinkWriter, IMFSourceReader, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, MF_MT_AUDIO_BITS_PER_SAMPLE,
@@ -27,9 +33,14 @@ use windows::Win32::Media::MediaFoundation::{
     MFMediaType_Audio, MFTranscodeContainerType_MPEG4,
 };
 use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
-use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
-use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, STGM_READ};
+use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantToStringAlloc};
+use windows::Win32::System::Com::{
+    BLOB, CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IAgileObject, STGM_READ,
+};
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
+use windows::Win32::System::Threading::GetCurrentProcessId;
+use windows::Win32::System::Variant::VT_BLOB;
+use windows::core::Interface;
 use windows::core::{HSTRING, PCWSTR};
 
 use super::media::start;
@@ -456,8 +467,8 @@ unsafe fn format_of(f: *const WAVEFORMATEX) -> PcmFormat {
     }
 }
 
-/// Opens `device` in shared mode (loopback for an output) and reads it on a thread of its own.
-fn open(device: IMMDevice, loopback: bool, on_packet: OnPacket) -> Result<Capture, CaptureError> {
+/// Opens the input `device` in shared mode and reads it on a thread of its own.
+fn open(device: IMMDevice, on_packet: OnPacket) -> Result<Capture, CaptureError> {
     let fail = |e: windows::core::Error| CaptureError::Failed(e.to_string());
     // SAFETY: WASAPI calls on an activated client; the mix format is freed after it is read.
     let (client, format, rate, name) = unsafe {
@@ -466,12 +477,95 @@ fn open(device: IMMDevice, loopback: bool, on_packet: OnPacket) -> Result<Captur
         let mix = client.GetMixFormat().map_err(fail)?;
         let format = format_of(mix);
         let rate = std::ptr::read_unaligned(mix).nSamplesPerSec;
-        let flags = if loopback { AUDCLNT_STREAMFLAGS_LOOPBACK } else { 0 };
-        let initialized = client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1_000_000, 0, mix, None);
+        let initialized = client.Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 1_000_000, 0, mix, None);
         CoTaskMemFree(Some(mix as *const _));
         initialized.map_err(fail)?;
         (client, format, rate, name)
     };
+    read_on_thread(client, format, rate, name, on_packet)
+}
+
+/// Tells the waiting thread that an asynchronous activation finished. Agile, as the API asks.
+#[windows::core::implement(IActivateAudioInterfaceCompletionHandler, IAgileObject)]
+struct Activated(std::sync::mpsc::SyncSender<()>);
+
+impl IActivateAudioInterfaceCompletionHandler_Impl for Activated_Impl {
+    fn ActivateCompleted(&self, _operation: windows::core::Ref<IActivateAudioInterfaceAsyncOperation>) -> windows::core::Result<()> {
+        let _ = self.0.send(());
+        Ok(())
+    }
+}
+
+impl windows::Win32::System::Com::IAgileObject_Impl for Activated_Impl {}
+
+/// The format the process loopback is asked for (it has no mix format of its own): 48 kHz
+/// stereo 32-bit float, which WASAPI converts to.
+const LOOPBACK_RATE: u32 = 48_000;
+
+/// Everything the default output plays except this process tree's sounds.
+fn open_process_loopback(on_packet: OnPacket) -> Result<Capture, CaptureError> {
+    let fail = |e: windows::core::Error| CaptureError::Failed(e.to_string());
+    let mut params = AUDIOCLIENT_ACTIVATION_PARAMS {
+        ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
+        Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
+            ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
+                // SAFETY: a plain read of this process' id.
+                TargetProcessId: unsafe { GetCurrentProcessId() },
+                ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+            },
+        },
+    };
+    let mut blob = PROPVARIANT::default();
+    // SAFETY: the PROPVARIANT points at `params`, which outlives the activation below; it is a
+    // blob, so nothing is freed when it goes.
+    unsafe {
+        let inner = &mut *blob.Anonymous.Anonymous;
+        inner.vt = VT_BLOB;
+        inner.Anonymous.blob =
+            BLOB { cbSize: std::mem::size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32, pBlobData: (&raw mut params).cast::<u8>() };
+    }
+    let (done, finished) = std::sync::mpsc::sync_channel(1);
+    let handler: IActivateAudioInterfaceCompletionHandler = Activated(done).into();
+    // SAFETY: COM calls; the activation result is read once the handler said it finished.
+    let client: IAudioClient = unsafe {
+        let operation =
+            ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&raw const blob), &handler)
+                .map_err(fail)?;
+        finished.recv_timeout(Duration::from_secs(5)).map_err(|_| CaptureError::Failed("process loopback did not activate".into()))?;
+        let (mut result, mut activated) = (windows::core::HRESULT(0), None);
+        operation.GetActivateResult(&mut result, &mut activated).map_err(fail)?;
+        result.ok().map_err(fail)?;
+        activated.ok_or(CaptureError::NoDevice)?.cast().map_err(fail)?
+    };
+    let channels = 2u16;
+    let wave = WAVEFORMATEX {
+        wFormatTag: 3, // WAVE_FORMAT_IEEE_FLOAT
+        nChannels: channels,
+        nSamplesPerSec: LOOPBACK_RATE,
+        nAvgBytesPerSec: LOOPBACK_RATE * u32::from(channels) * 4,
+        nBlockAlign: channels * 4,
+        wBitsPerSample: 32,
+        cbSize: 0,
+    };
+    // SAFETY: WASAPI initialisation with a format that lives across the call.
+    unsafe {
+        client
+            .Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+                1_000_000,
+                0,
+                &wave,
+                None,
+            )
+            .map_err(fail)?;
+    }
+    let format = PcmFormat { channels: usize::from(channels), float: true, bits: 32 };
+    read_on_thread(client, format, LOOPBACK_RATE, String::new(), on_packet)
+}
+
+/// Starts `client` and hands its packets to `on_packet` from a thread of its own.
+fn read_on_thread(client: IAudioClient, format: PcmFormat, rate: u32, name: String, on_packet: OnPacket) -> Result<Capture, CaptureError> {
     if !readable(format) {
         return Err(CaptureError::Failed(format!("the device's format ({} bits) cannot be read", format.bits)));
     }
@@ -511,8 +605,10 @@ fn open(device: IMMDevice, loopback: bool, on_packet: OnPacket) -> Result<Captur
                     };
                     let _ = capture.ReleaseBuffer(frames);
                     if count > 0 {
-                        // The QPC position is in 100 ns units, on the host clock.
-                        on_packet(PcmPacket { time_ns: qpc as i64 * 100, rate: f64::from(rate), channels });
+                        // The QPC position is in 100 ns units, on the host clock; a source that
+                        // gives none is timed when it is read.
+                        let time_ns = if qpc == 0 { host_clock_ns() } else { qpc as i64 * 100 };
+                        on_packet(PcmPacket { time_ns, rate: f64::from(rate), channels });
                     }
                 }
             }
@@ -533,17 +629,18 @@ pub fn open_microphone(id: Option<&str>, on_packet: OnPacket) -> Result<Capture,
             None => e.GetDefaultAudioEndpoint(eCapture, eConsole).map_err(|_| CaptureError::NoDevice)?,
         }
     };
-    open(device, false, on_packet)
+    open(device, on_packet)
 }
 
 pub fn open_system_audio(on_packet: OnPacket) -> Result<Capture, CaptureError> {
     com();
-    // SAFETY: COM calls.
-    let device = unsafe {
-        let e = enumerator().map_err(|e| CaptureError::Failed(e.to_string()))?;
-        e.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|_| CaptureError::NoDevice)?
+    let name = {
+        // SAFETY: COM calls; the name is only for the log.
+        unsafe { enumerator().ok().and_then(|e| e.GetDefaultAudioEndpoint(eRender, eConsole).ok()).and_then(|d| device_name(&d)) }
     };
-    open(device, true, on_packet)
+    let mut capture = open_process_loopback(on_packet)?;
+    capture.name = name.unwrap_or_default();
+    Ok(capture)
 }
 
 // MARK: Output

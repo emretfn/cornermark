@@ -66,7 +66,7 @@ Open questions the maintainer has to answer (wording, a security gap, settings t
 | Recording: Cornermark's windows | The stream's filter leaves every Cornermark window out of this recording only. | During a display recording each visible Cornermark window (checked four times a second) gets `WDA_EXCLUDEFROMCAPTURE`, so other apps' screen sharing does not see it either until the recording stops. | Windows can only keep a process's own windows out of every capture at once. | [W3] |
 | Recording: Hide notifications | Notification Center's banners stay on screen but out of the video. | Toasts are recorded; the setting has no effect. | Windows cannot keep another process's windows out of a capture. | [W3] |
 | Recording: Keep desktop icons out | The Finder's desktop window is left out of the video. | The desktop icons are recorded; the setting has no effect. | Same reason: Windows cannot leave Explorer's windows out. | [R1], [W3] |
-| System audio track | The screen stream's own sound, leaving Cornermark's own sounds out. | WASAPI loopback of the default output device: everything it plays, Cornermark's own sounds included; silence fills the gaps when nothing plays. | Windows has no stream sound tied to the screen capture. | [R3] |
+| System audio track | The screen stream's own sound, leaving Cornermark's own sounds out. | WASAPI process loopback of the default output that leaves out Cornermark's own process tree (`PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`), so Cornermark's own sounds stay out as on macOS; silence fills the gaps when nothing plays. | Windows has no stream sound tied to the screen capture. | [R3] |
 | Microphone access | macOS asks once, when someone turns the microphone on in Settings > Audio; a recording never asks. | No prompt: turning it on reads the privacy switches and answers with them. | Windows never asks a desktop app. | [R3] |
 | Camera | AVCaptureSession on the default camera at 1280 × 720 BGRA; the first use asks for access. | The first camera Media Foundation lists, in its native format closest to 1280 × 720 at 30 fps, converted to RGB32 and scaled to fill 1280 × 720 (cut evenly from the sides that stick out). No prompt: nothing opens while the privacy switches say no. | Media Foundation is Windows' camera API; it has no default camera or prompt for desktop apps. | [W3] |
 | MP4 encoding | AVAssetWriter (VideoToolbox) writes a fragmented MP4 with a key frame at least every 2 s, so a recording cut off by a crash stays readable to its last second. | The Media Foundation sink writer (hardware encoder when present, else Microsoft's software H.264 encoder) writes a fragmented MP4 (`FMPEG4`) with a key frame every second. A finished file that states no length is rewritten as a plain MP4 (pictures copied, not encoded again). Where the fragmented writer or the GPU device manager is refused, the plainer way is used. | Media Foundation is Windows' encoder; its fragments start at a key frame. | [R1], [W3] |
@@ -146,7 +146,7 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 - [ ] During a display recording Cornermark's windows stay out of the video; note that screen sharing in another app also loses them.
 - [ ] Measure CPU while recording 1080p60 and the stop time of a long recording against the Swift baseline.
 - [ ] Camera bubble: the first camera opens, fills 1280 × 720 and stays in sync; with the camera switch off nothing opens.
-- [ ] Microphone and system audio (loopback) record and stay in sync; check length and sync against the looser CI tolerances (50 ms, 25 ms) and whether Media Foundation trims the AAC encoder's delay.
+- [ ] Microphone and system audio (process loopback) record and stay in sync, and Cornermark's own sounds (the capture sound, the video editor's preview) are not in the system audio track; check length and sync against the looser CI tolerances (50 ms, 25 ms) and whether Media Foundation trims the AAC encoder's delay.
 - [ ] Clicks and keystrokes show in a recording; AltGr characters show as typed; the pointer track lines up on mixed-scale displays.
 - [ ] Kill the app mid-recording; the next launch recovers the recording to its last whole second.
 
@@ -168,8 +168,8 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
      now"), which show Mac symbols though the keys are Ctrl on Windows.
    - "Taken by another app or macOS" (replaced on Windows by "Registration failed (error 1409)", see Convention).
    - "System Settings > Privacy & Security > …" in the microphone and camera notes, "Open System Settings".
-   - "Records what your Mac plays … Cornermark's own sounds are left out" (Settings > Audio, record panel): on Windows
-     the loopback does include Cornermark's sounds.
+   - "Records what your Mac plays … Cornermark's own sounds are left out" (Settings > Audio, record panel): names the
+     Mac; the process loopback does leave Cornermark's sounds out.
    - "Anywhere on your Mac", "Hold Option while clicking a window…", "Finder windows are still recorded.", "Shortcuts
      only shows keys pressed with Command or Control."
 2. **Modifier names are not localized.** Windows labels read Ctrl/Alt/Shift/Win in every language (German Windows

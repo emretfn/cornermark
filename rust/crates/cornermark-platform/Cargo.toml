@@ -73,6 +73,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ] }
+windows-core = "0.62"
 windows-registry = "0.6"
 
 # Not `workspace = true`: this crate denies unsafe code at its root and allows it only inside
