@@ -268,8 +268,8 @@ impl HistoryWindow {
                 Outcome::Done
             }
         };
-        if let Outcome::NotAvailableYet(feature) = outcome {
-            eprintln!("cornermark: history {}: not available yet ({})", action.id(), feature.name());
+        if let Outcome::Unavailable(feature) = outcome {
+            crate::log::error(&format!("history {}: {} unavailable", action.id(), feature.name()));
         }
         self.performed.push((action, record.id, outcome));
     }

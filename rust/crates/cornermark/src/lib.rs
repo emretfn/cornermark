@@ -14,6 +14,7 @@ pub mod identity;
 pub mod language;
 pub mod launch;
 mod links;
+pub mod log;
 pub mod menu;
 pub mod migration;
 mod panel;
@@ -42,17 +43,17 @@ pub struct Shell {
     /// The last link on the app's scheme the system opened with it.
     pub last_link: Option<String>,
     /// What became of that link, or of the last file opened with the app, when it did not run:
-    /// "Not available yet: capture" for a feature not ported yet, "Ignored: …" with the parse
-    /// error. `None` when it ran.
+    /// "Unavailable: camera" for a part this app lacks, "Ignored: …" with the parse error.
+    /// `None` when it ran.
     pub last_link_report: Option<String>,
-    /// The features links and actions reach ([`dispatch::Features`]).
-    pub features: Box<dyn dispatch::Features>,
+    /// The features links, shortcuts and the menu reach; each install puts its part here.
+    pub features: dispatch::ShellFeatures,
     /// [`cornermark_l10n::revision`] the view last saw; a language change bumps it, which
     /// re-renders the window in place.
     pub language_revision: u64,
     /// Whether the window lays out right to left (Arabic, Hebrew, Persian).
     pub right_to_left: bool,
-    /// Every panel item run, in order.
+    /// Every panel item and global shortcut run, in order.
     pub performed: Vec<PanelItem>,
     /// The settings, shared with the Settings window.
     pub settings: settings::SharedStore,
@@ -89,7 +90,7 @@ impl Shell {
         self.performed.push(item);
         match item {
             PanelItem::Action(ActionId::Quit) => tx.quit(),
-            PanelItem::Action(id) => self.run_action(id, tx),
+            PanelItem::Action(id) => self.run_action(id),
             PanelItem::TogglePinLock(_) | PanelItem::ClosePin(_) | PanelItem::UnlockAllPins | PanelItem::CloseAllPins => {
                 if let Some(pins) = &self.pins {
                     pins.perform(item);
@@ -108,8 +109,8 @@ impl Shell {
                     eprintln!("cornermark: could not play {}: {e:?}", file.display());
                 }
             }
-            Some(history::Opened::Done(dispatch::Outcome::NotAvailableYet(feature))) => {
-                eprintln!("cornermark: recent capture: not available yet ({})", feature.name());
+            Some(history::Opened::Done(dispatch::Outcome::Unavailable(feature))) => {
+                log::error(&format!("recent capture: {} unavailable", feature.name()));
             }
             _ => {}
         }
@@ -118,9 +119,9 @@ impl Shell {
     /// Runs the action `id` names through the features links reach (Swift `perform(id:)`): what
     /// a menu item and a global shortcut do. Actions without an [`url_action::AppAction`] (Quit)
     /// do nothing here.
-    pub fn run_action(&mut self, id: ActionId, _tx: &mut Tx) {
+    fn run_action(&mut self, id: ActionId) {
         if let Some(action) = url_action::AppAction::make(id, self.timer_seconds()) {
-            dispatch::perform(&action, self.features.as_mut());
+            dispatch::perform(&action, &mut self.features);
         }
     }
 }
@@ -135,22 +136,10 @@ pub fn app() -> App<Shell> {
     language::follow(app.handle());
     let handle = app.handle();
     app.handle().update(move |s, _| {
-        s.features = Box::new(dispatch::ShellFeatures::new(handle.clone()));
+        s.features.shell = Some(handle.clone());
         s.updates.handle = Some(handle);
     });
     app
-}
-
-impl Default for Box<dyn dispatch::Features> {
-    fn default() -> Self {
-        Box::new(dispatch::ShellFeatures::default())
-    }
-}
-
-impl std::fmt::Debug for dyn dispatch::Features {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Features")
-    }
 }
 
 fn shell() -> Shell {
@@ -214,25 +203,18 @@ pub fn run() {
         video_editor::live_services(capturer.huds(), store_for_capture.clone(), recording_folder, late_history.clone(), late_cards.clone());
     video_services.frame_exported = video_editor::frame_to_capture(capturer.clone(), late_history.clone());
     let video_editors = video_editor::VideoEditors::new(app.handle(), video_services);
-    // History's Edit opens the editor, a project the video editor; R6's seams wrap them.
-    history_services.seams = std::sync::Arc::new(video_editor::HistorySeams {
-        editors: video_editors.clone(),
-        others: std::sync::Arc::new(editor::EditPicture { editors: editors.clone() }),
-    });
     // Convert to GIF on a card or in History; the GIF is delivered as its own recording (R6).
     let gifs = recording::gif::Gifs::live(&capturer);
-    let none: std::sync::Arc<dyn quick_access::Seams> = std::sync::Arc::new(quick_access::NotYet);
-    // Every card seam in one struct: Annotate (E1), Pin (C7), Copy Text (C6), Convert to GIF (R6);
-    // a recording card's Play, Reveal and Copy go to the rest (R2's `Live`).
-    card_services.seams = std::sync::Arc::new(quick_access::CardSeams {
-        annotate: Some(std::sync::Arc::new(editor::Annotate { editors, others: none.clone() })),
-        pin: Some(std::sync::Arc::new(pins::PinSeam(pinned))),
-        recognize_text: Some(std::sync::Arc::new(text_recognition::TextSeam(text.clone()))),
-        make_gif: Some(std::sync::Arc::new(recording::gif::CardSeams { gifs: gifs.clone(), others: none })),
-        edit_recording: Some(std::sync::Arc::new(video_editor::CardSeam(video_editors.clone()))),
-        rest: Some(card_services.seams.clone()),
-    });
-    history_services.seams = std::sync::Arc::new(recording::gif::HistorySeams { gifs, others: history_services.seams });
+    history_services.actions = history::HistoryActions {
+        edit_picture: editors.edit_action(),
+        open_project: video_editors.open_action(),
+        make_gif: gifs.history_action(),
+    };
+    card_services.actions.annotate = editors.annotate_action();
+    card_services.actions.pin = pinned.card_action();
+    card_services.actions.recognize_text = text.card_action();
+    card_services.actions.make_gif = gifs.card_action();
+    card_services.actions.edit_recording = video_editors.open_action();
     let store_for_recording = store_for_capture.clone();
     let cards = quick_access::install(&mut app, store_for_capture.clone(), &capturer, card_services);
     let _ = late_cards.set(cards.clone());
@@ -250,12 +232,7 @@ pub fn run() {
     if let Some(h) = &history {
         let _ = late_history.set(h.clone());
     }
-    // After every install that rebuilds the dispatch features (quick_access).
-    app.handle().update(move |s, _| {
-        if let Some(features) = s.features.shell_features() {
-            features.video_editors = Some(video_editors);
-        }
-    });
+    app.handle().update(move |s, _| s.features.video_editors = Some(video_editors));
     recordings.set_camera(recording::camera::CameraServices::live());
     // A project records the pointer as a track (R7); every recording is noted in the journal while
     // it runs, and what a crash cut off is finished at launch (Swift `recoverRecordings`).

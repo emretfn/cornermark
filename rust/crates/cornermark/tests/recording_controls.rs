@@ -267,18 +267,26 @@ impl cornermark::capture::output::Outputs for NoOutputs {
 #[derive(Default)]
 struct Seen(Mutex<Vec<String>>);
 
-impl quick_access::Seams for Seen {
-    fn play(&self, file: &Path) -> Outcome {
-        self.0.lock().unwrap().push(format!("play {}", file.file_name().unwrap().to_string_lossy()));
-        Outcome::Done
-    }
-    fn reveal(&self, file: &Path) -> Outcome {
-        self.0.lock().unwrap().push(format!("reveal {}", file.file_name().unwrap().to_string_lossy()));
-        Outcome::Done
-    }
-    fn make_gif(&self, recording: &cornermark::capture::output::DeliveredRecording) -> Outcome {
-        self.0.lock().unwrap().push(format!("gif {} {:?}", recording.path.file_name().unwrap().to_string_lossy(), recording.kind));
-        Outcome::Done
+impl Seen {
+    /// Card actions that write down what they reached.
+    fn actions(self: &Arc<Self>) -> quick_access::CardActions {
+        let file_action = |verb: &'static str| {
+            let seen = self.clone();
+            Arc::new(move |file: &Path| {
+                seen.0.lock().unwrap().push(format!("{verb} {}", file.file_name().unwrap().to_string_lossy()));
+                Outcome::Done
+            })
+        };
+        let seen = self.clone();
+        quick_access::CardActions {
+            play: file_action("play"),
+            reveal: file_action("reveal"),
+            make_gif: Arc::new(move |recording: &cornermark::capture::output::DeliveredRecording| {
+                seen.0.lock().unwrap().push(format!("gif {} {:?}", recording.path.file_name().unwrap().to_string_lossy(), recording.kind));
+                Outcome::Done
+            }),
+            ..quick_access::CardActions::unconnected()
+        }
     }
 }
 
@@ -313,7 +321,7 @@ fn app(name: &str, events: &str, with_cards: Option<Arc<Seen>>, setup: impl FnOn
                 })
             }),
             drag_folder: dir.join("drag"),
-            seams: seen,
+            actions: seen.actions(),
             timer: false,
         };
         quick_access::install(&mut app, store.clone(), &capturer, services)
@@ -323,7 +331,7 @@ fn app(name: &str, events: &str, with_cards: Option<Arc<Seen>>, setup: impl FnOn
         local: Arc::new(|t| cornermark_platform::local_time(t).0),
         copy_png: Arc::new(|_| true),
         copy_file: Arc::new(|_| true),
-        seams: Arc::new(cornermark::history::NotYet),
+        actions: cornermark::history::HistoryActions::unconnected(),
     };
     let history = cornermark::history::install(&mut app, store.clone(), &capturer, cards.clone(), dir.join("History"), history_services);
     let huds = Arc::new(Mutex::new(Vec::new()));

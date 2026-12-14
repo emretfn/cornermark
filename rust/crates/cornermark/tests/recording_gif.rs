@@ -236,8 +236,6 @@ fn record(video: Option<RecordedVideo>) -> CaptureRecord {
 
 #[test]
 fn history_and_the_card_convert_through_the_same_gifs() {
-    use cornermark::history::Seams as _;
-    use cornermark::quick_access::Seams as _;
     let dir = dir("seams");
     let video = dir.join("Clip.mp4");
     std::fs::write(&video, b"x").unwrap();
@@ -248,21 +246,21 @@ fn history_and_the_card_convert_through_the_same_gifs() {
         Ok(GifReport { path: o.to_path_buf(), width: 8, height: 8, frames: 1, duration: 0.07, bytes: 1 })
     });
     let (g, saved, _) = gifs(convert);
-    let history = gif::HistorySeams { gifs: g.clone(), others: Arc::new(cornermark::history::NotYet) };
-    assert_eq!(history.make_gif(&record(None)), Outcome::Done, "a picture makes no GIF");
-    assert_eq!(history.make_gif(&record(Some(RecordedVideo::at(&video, VideoFormat::Gif, 1.0)))), Outcome::Done);
+    let history = g.history_action();
+    assert_eq!(history(&record(None)), Outcome::Done, "a picture makes no GIF");
+    assert_eq!(history(&record(Some(RecordedVideo::at(&video, VideoFormat::Gif, 1.0)))), Outcome::Done);
     assert!(seen.lock().unwrap().is_empty(), "nor does a GIF");
-    history.make_gif(&record(Some(RecordedVideo::at(&video, VideoFormat::Video, 1.0))));
+    history(&record(Some(RecordedVideo::at(&video, VideoFormat::Video, 1.0))));
     wait("history converted", || saved.lock().unwrap().len() == 1);
     assert_eq!(saved.lock().unwrap()[0].kind, CaptureKind::Fullscreen, "the record's kind");
-    let card = gif::CardSeams { gifs: g.clone(), others: Arc::new(cornermark::quick_access::NotYet) };
+    let card = g.card_action();
     let delivered = cornermark::capture::output::DeliveredRecording {
         path: video.clone(),
         format: cornermark::quick_access::model::RecordingFormat::Video,
         duration: Duration::from_secs(1),
         kind: CaptureKind::Window,
     };
-    card.make_gif(&delivered);
+    card(&delivered);
     wait("card converted", || saved.lock().unwrap().len() == 2);
     assert_eq!(saved.lock().unwrap()[1].kind, CaptureKind::Window, "the card's recording's kind");
     assert_eq!(seen.lock().unwrap()[0], (video.clone(), dir.join("Clip.gif")));

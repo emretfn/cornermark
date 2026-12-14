@@ -1508,22 +1508,11 @@ pub fn install(
             }
         }));
     }
-    let shell = app.handle();
     let features = recordings.clone();
-    // Adds to the features other installs put in place (capture, Quick Access) without replacing them.
-    app.handle().update(move |s, _| match s.features.shell_features() {
-        Some(f) => {
-            f.recording = Some(features);
-            if f.capture.is_none() {
-                f.capture = capturer;
-            }
-        }
-        None => {
-            s.features = Box::new(crate::dispatch::ShellFeatures {
-                capture: capturer,
-                recording: Some(features),
-                ..crate::dispatch::ShellFeatures::new(shell)
-            })
+    app.handle().update(move |s, _| {
+        s.features.recording = Some(features);
+        if s.features.capture.is_none() {
+            s.features.capture = capturer;
         }
     });
     recordings

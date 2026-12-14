@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use cornermark::editor::prefs::{BACKGROUND_PRESETS_KEY, Prefs};
 use cornermark::editor::project;
-use cornermark::history::{History, NotYet, Services};
+use cornermark::history::{History, HistoryActions, Services};
 use cornermark::settings::{self, SettingsStore};
 use cornermark_capture::Bitmap;
 use cornermark_core::capture_store::CaptureStore;
@@ -34,7 +34,7 @@ fn history_copy_uses_the_saved_edit_and_falls_back_to_the_original() {
             true
         }),
         copy_file: Arc::new(|_| true),
-        seams: Arc::new(NotYet),
+        actions: HistoryActions::unconnected(),
     };
     let history =
         History::new(CaptureStore::open(root.join("History")).unwrap(), settings::shared(SettingsStore::memory()), services, None, None);

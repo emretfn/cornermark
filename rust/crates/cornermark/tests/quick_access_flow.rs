@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use cornermark::capture::output::Outputs;
 use cornermark::capture::{self, Services as CaptureServices};
 use cornermark::hot_keys;
-use cornermark::quick_access::{self, NotYet, Screen, Services};
+use cornermark::quick_access::{self, CardActions, Screen, Services};
 use cornermark::settings::{AfterCapture, SettingsStore, SharedStore, lock, shared};
 use cornermark_capture::{Bitmap, FakeScreenSource, area, synthetic};
 use cornermark_core::geometry::{Point, Rect};
@@ -90,7 +90,7 @@ fn a_capture_shows_a_card_whose_buttons_copy_and_save_and_a_swipe_dismisses_it()
                 Some(Screen { target: rune::DisplayTarget::Primary, size: (600.0, 400.0), visible: Rect::new(0.0, 0.0, 600.0, 400.0) })
             }),
             drag_folder: dir.join("drag"),
-            seams: Arc::new(NotYet),
+            actions: CardActions::unconnected(),
             timer: false,
         },
     );

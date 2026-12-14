@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use cornermark::dispatch::Outcome;
 use cornermark::editor::open::{decode, open_file, point_scale};
-use cornermark::history::{History, Seams, Services};
+use cornermark::history::{History, HistoryActions, Services};
 use cornermark::settings::{self, SettingsStore};
 use cornermark_core::capture_store::{CaptureFilter, CaptureRecord, CaptureStore};
 use cornermark_core::document::CaptureKind;
@@ -16,15 +16,6 @@ use cornermark_render::Image;
 
 #[derive(Default)]
 struct Editor(Mutex<Vec<(CaptureRecord, PathBuf)>>);
-
-struct Seam(Arc<Editor>);
-
-impl Seams for Seam {
-    fn edit_picture(&self, record: &CaptureRecord, image: &Path) -> Outcome {
-        self.0.0.lock().unwrap().push((record.clone(), image.to_path_buf()));
-        Outcome::Done
-    }
-}
 
 struct World {
     history: History,
@@ -49,7 +40,16 @@ fn world(name: &str) -> World {
         local: Arc::new(|_| [2026, 12, 12, 10, 0, 0]),
         copy_png: Arc::new(|_| true),
         copy_file: Arc::new(|_| true),
-        seams: Arc::new(Seam(editor.clone())),
+        actions: HistoryActions {
+            edit_picture: {
+                let editor = editor.clone();
+                Arc::new(move |record: &CaptureRecord, image: &Path| {
+                    editor.0.lock().unwrap().push((record.clone(), image.to_path_buf()));
+                    Outcome::Done
+                })
+            },
+            ..HistoryActions::unconnected()
+        },
     };
     let store = CaptureStore::open(root.join("History")).unwrap();
     World { history: History::new(store, settings::shared(SettingsStore::memory()), services, None, None), editor, root }
@@ -170,7 +170,7 @@ fn the_open_file_action_sends_a_picture_to_the_editor_and_a_video_to_the_video_e
 
     let video = w.root.join("clip.mov");
     std::fs::write(&video, b"not a movie").unwrap();
-    assert_eq!(open(&mut features, &video), Outcome::NotAvailableYet(cornermark::dispatch::Feature::VideoEditor));
+    assert_eq!(open(&mut features, &video), Outcome::Unavailable(cornermark::dispatch::Feature::VideoEditor));
     assert_eq!(open(&mut features, &w.root.join("missing.png")), Outcome::Done, "a missing file is logged");
     assert_eq!(w.editor.0.lock().unwrap().len(), 1);
 }

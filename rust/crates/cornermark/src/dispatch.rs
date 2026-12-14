@@ -1,9 +1,9 @@
 //! Runs an [`AppAction`] (Swift `AppCoordinator.perform(_:)`).
 //!
-//! Every feature an action reaches sits behind [`Features`], one method per feature. A method's
-//! default answers [`Outcome::NotAvailableYet`] with the [`Feature`] it belongs to, so a link to a
-//! feature that is not ported yet reports that clearly and nothing else happens. The ticket that
-//! ports a feature overrides its method in [`ShellFeatures`] (the live app's implementation).
+//! Every feature an action reaches sits behind [`Features`], one method per feature.
+//! [`ShellFeatures`] is the app's: each install puts its part there. A part this app lacks (a
+//! headless test installs only what it checks, and has no Settings or History window) answers
+//! [`Outcome::Unavailable`] with the [`Feature`], and nothing else happens.
 
 use std::path::Path;
 
@@ -66,79 +66,34 @@ impl Feature {
 pub enum Outcome {
     /// The feature took the action.
     Done,
-    /// The feature is not in the Rust app yet; nothing happened.
-    NotAvailableYet(Feature),
+    /// This app has nothing to run it (a part a headless test left out, or a window it cannot
+    /// open); nothing happened.
+    Unavailable(Feature),
 }
 
-use Outcome::NotAvailableYet as Later;
-
-/// The app's features as actions reach them. Each default is "not available yet".
+/// The app's features as actions reach them.
 pub trait Features {
     /// Whether a recording is under way: the record tile and shortcut then stop it.
-    fn is_recording(&self) -> bool {
-        false
-    }
-    /// Where the recording is, for the menu panel's recording rows.
-    fn recording_phase(&self) -> crate::menu::model::RecordingPhase {
-        crate::menu::model::RecordingPhase::Idle
-    }
-    fn capture(&mut self, _mode: CaptureMode) -> Outcome {
-        Later(Feature::Capture)
-    }
+    fn is_recording(&self) -> bool;
+    fn capture(&mut self, mode: CaptureMode) -> Outcome;
     /// An area capture whose text is recognized and copied.
-    fn capture_text(&mut self) -> Outcome {
-        Later(Feature::TextRecognition)
-    }
-    fn open_history(&mut self) -> Outcome {
-        Later(Feature::History)
-    }
-    fn open_settings(&mut self) -> Outcome {
-        Later(Feature::Settings)
-    }
-    fn check_for_updates(&mut self) -> Outcome {
-        Later(Feature::Updates)
-    }
-    fn whats_new(&mut self) -> Outcome {
-        Later(Feature::WhatsNew)
-    }
-    fn restore_last_overlay(&mut self) -> Outcome {
-        Later(Feature::QuickAccess)
-    }
-    fn hide_overlays(&mut self) -> Outcome {
-        Later(Feature::QuickAccess)
-    }
+    fn capture_text(&mut self) -> Outcome;
+    fn open_history(&mut self) -> Outcome;
+    fn open_settings(&mut self) -> Outcome;
+    fn check_for_updates(&mut self) -> Outcome;
+    fn whats_new(&mut self) -> Outcome;
+    fn restore_last_overlay(&mut self) -> Outcome;
+    fn hide_overlays(&mut self) -> Outcome;
     /// An image opens in the editor; a video opens as a new project (Swift `importFile`).
-    fn open_file(&mut self, _file: &Path) -> Outcome {
-        Later(Feature::ImageEditor)
-    }
-    fn open_recording(&mut self, _folder: &Path) -> Outcome {
-        Later(Feature::VideoEditor)
-    }
-    fn export_recording(&mut self, _folder: &Path) -> Outcome {
-        Later(Feature::VideoEditor)
-    }
-    fn start_recording(&mut self, _target: RecordingTarget, _style: RecordingStyle) -> Outcome {
-        Later(Feature::Recording)
-    }
-    fn stop_recording(&mut self) -> Outcome {
-        Later(Feature::Recording)
-    }
-    fn control_recording(&mut self, _control: RecordingControl) -> Outcome {
-        Later(Feature::Recording)
-    }
-    fn change_camera(&mut self, _change: CameraChange) -> Outcome {
-        Later(Feature::Camera)
-    }
-    fn open_recording_test_window(&mut self) -> Outcome {
-        Later(Feature::RecordingTestWindow)
-    }
-    fn film_video_editor(&mut self, _folder: &Path, _scene: &str) -> Outcome {
-        Later(Feature::RecordingTestWindow)
-    }
-    /// The live app's features, so an install can add its own without dropping the others'.
-    fn shell_features(&mut self) -> Option<&mut ShellFeatures> {
-        None
-    }
+    fn open_file(&mut self, file: &Path) -> Outcome;
+    fn open_recording(&mut self, folder: &Path) -> Outcome;
+    fn export_recording(&mut self, folder: &Path) -> Outcome;
+    fn start_recording(&mut self, target: RecordingTarget, style: RecordingStyle) -> Outcome;
+    fn stop_recording(&mut self) -> Outcome;
+    fn control_recording(&mut self, control: RecordingControl) -> Outcome;
+    fn change_camera(&mut self, change: CameraChange) -> Outcome;
+    fn open_recording_test_window(&mut self) -> Outcome;
+    fn film_video_editor(&mut self, folder: &Path, scene: &str) -> Outcome;
 }
 
 /// Runs `action` on `features`.
@@ -166,12 +121,9 @@ pub fn perform(action: &AppAction, features: &mut dyn Features) -> Outcome {
     }
 }
 
-/// The live app's features. Each feature's ticket overrides its method here; the rest report
-/// "not available yet". Settings (S2) and What's New (M2) open their windows; in a headless run,
-/// which has none, they report not available. Check for Updates (M2) runs in the shell, which
-/// `shell` reaches; without it (a bare `ShellFeatures::default()`) it reports not available.
-/// Captures go to the capturer `capture::install` puts in `capture` (C1), recordings to the
-/// controller `recording::install` puts in `recording` (R1).
+/// The live app's features: each install puts its part in its field. Settings and What's New
+/// open their windows; a headless run has none, and they answer unavailable. Check for Updates
+/// runs in the shell, which `shell` reaches. A part left out answers unavailable.
 #[derive(Default)]
 pub struct ShellFeatures {
     pub shell: Option<rune::AppHandle<crate::Shell>>,
@@ -206,80 +158,91 @@ impl std::fmt::Debug for ShellFeatures {
     }
 }
 
-impl Features for ShellFeatures {
-    fn shell_features(&mut self) -> Option<&mut ShellFeatures> {
-        Some(self)
+impl ShellFeatures {
+    /// Where the recording is, for the menu panel's recording rows.
+    pub fn recording_phase(&self) -> crate::menu::model::RecordingPhase {
+        self.recording.as_ref().map_or(crate::menu::model::RecordingPhase::Idle, |r| r.status().phase.panel())
     }
+}
 
+impl Features for ShellFeatures {
     fn is_recording(&self) -> bool {
         self.recording.as_ref().is_some_and(crate::recording::Recordings::is_recording)
     }
 
-    fn recording_phase(&self) -> crate::menu::model::RecordingPhase {
-        self.recording.as_ref().map_or(crate::menu::model::RecordingPhase::Idle, |r| r.status().phase.panel())
+    /// Only a scripted Swift instance has the recording test window; the Rust app has none, and
+    /// refuses the link as Swift does where there is no window.
+    fn open_recording_test_window(&mut self) -> Outcome {
+        crate::log::error(&format!("recording refused: {}", "unavailable"));
+        Outcome::Unavailable(Feature::RecordingTestWindow)
+    }
+
+    fn film_video_editor(&mut self, _folder: &Path, scene: &str) -> Outcome {
+        crate::log::error(&format!("recording refused: no film of the video editor here, scene={scene}"));
+        Outcome::Unavailable(Feature::RecordingTestWindow)
     }
 
     fn start_recording(&mut self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
         match &self.recording {
             Some(r) => r.start(target, style),
-            None => Outcome::NotAvailableYet(Feature::Recording),
+            None => Outcome::Unavailable(Feature::Recording),
         }
     }
 
     fn stop_recording(&mut self) -> Outcome {
         match &self.recording {
             Some(r) => r.stop(),
-            None => Outcome::NotAvailableYet(Feature::Recording),
+            None => Outcome::Unavailable(Feature::Recording),
         }
     }
 
     fn control_recording(&mut self, control: RecordingControl) -> Outcome {
         match &self.recording {
             Some(r) => r.control(control),
-            None => Outcome::NotAvailableYet(Feature::Recording),
+            None => Outcome::Unavailable(Feature::Recording),
         }
     }
 
     fn change_camera(&mut self, change: CameraChange) -> Outcome {
         match &self.recording {
             Some(r) => r.change_camera(change),
-            None => Outcome::NotAvailableYet(Feature::Camera),
+            None => Outcome::Unavailable(Feature::Camera),
         }
     }
 
     fn capture(&mut self, mode: CaptureMode) -> Outcome {
         match &self.capture {
             Some(capturer) => capturer.begin(mode),
-            None => Outcome::NotAvailableYet(Feature::Capture),
+            None => Outcome::Unavailable(Feature::Capture),
         }
     }
 
     fn capture_text(&mut self) -> Outcome {
         match (&self.text, &self.capture) {
             (Some(text), Some(capturer)) => text.capture(capturer),
-            _ => Outcome::NotAvailableYet(Feature::TextRecognition),
+            _ => Outcome::Unavailable(Feature::TextRecognition),
         }
     }
 
     fn restore_last_overlay(&mut self) -> Outcome {
-        let Some(cards) = &self.quick_access else { return Outcome::NotAvailableYet(Feature::QuickAccess) };
+        let Some(cards) = &self.quick_access else { return Outcome::Unavailable(Feature::QuickAccess) };
         cards.restore_last_overlay();
         Outcome::Done
     }
 
     fn hide_overlays(&mut self) -> Outcome {
-        let Some(cards) = &self.quick_access else { return Outcome::NotAvailableYet(Feature::QuickAccess) };
+        let Some(cards) = &self.quick_access else { return Outcome::Unavailable(Feature::QuickAccess) };
         cards.toggle_hidden();
         Outcome::Done
     }
 
     fn open_settings(&mut self) -> Outcome {
-        if crate::settings::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::Settings) }
+        if crate::settings::live::open() { Outcome::Done } else { Outcome::Unavailable(Feature::Settings) }
     }
 
     /// Runs on the shell's next turn (Swift `Task { await updates.perform() }`).
     fn check_for_updates(&mut self) -> Outcome {
-        let Some(shell) = &self.shell else { return Outcome::NotAvailableYet(Feature::Updates) };
+        let Some(shell) = &self.shell else { return Outcome::Unavailable(Feature::Updates) };
         shell.update(|s, tx| s.perform_update(tx));
         Outcome::Done
     }
@@ -292,7 +255,7 @@ impl Features for ShellFeatures {
             return self.open_recording(&folder);
         }
         if let Ok(video) = crate::url_action::validated_video(&raw) {
-            let Some(editors) = &self.video_editors else { return Outcome::NotAvailableYet(Feature::VideoEditor) };
+            let Some(editors) = &self.video_editors else { return Outcome::Unavailable(Feature::VideoEditor) };
             return editors.open_video(&video);
         }
         let Ok(image) = crate::url_action::validated_image(&raw) else {
@@ -301,7 +264,7 @@ impl Features for ShellFeatures {
         };
         match &self.history {
             Some(history) => crate::editor::open::open_file(history, &image),
-            None => Outcome::NotAvailableYet(Feature::ImageEditor),
+            None => Outcome::Unavailable(Feature::ImageEditor),
         }
     }
 
@@ -311,7 +274,7 @@ impl Features for ShellFeatures {
                 editors.open(folder, false);
                 Outcome::Done
             }
-            None => Outcome::NotAvailableYet(Feature::VideoEditor),
+            None => Outcome::Unavailable(Feature::VideoEditor),
         }
     }
 
@@ -321,15 +284,15 @@ impl Features for ShellFeatures {
                 editors.open(folder, true);
                 Outcome::Done
             }
-            None => Outcome::NotAvailableYet(Feature::VideoEditor),
+            None => Outcome::Unavailable(Feature::VideoEditor),
         }
     }
 
     fn open_history(&mut self) -> Outcome {
-        if crate::history::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::History) }
+        if crate::history::live::open() { Outcome::Done } else { Outcome::Unavailable(Feature::History) }
     }
 
     fn whats_new(&mut self) -> Outcome {
-        if crate::whats_new::live::open() { Outcome::Done } else { Outcome::NotAvailableYet(Feature::WhatsNew) }
+        if crate::whats_new::live::open() { Outcome::Done } else { Outcome::Unavailable(Feature::WhatsNew) }
     }
 }

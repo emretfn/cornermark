@@ -275,26 +275,14 @@ pub fn import_failure(e: &cornermark_video::import::ImportError) -> String {
     }
 }
 
-/// History's Edit on a Record Project (C8's [`crate::history::Seams::open_project`]), with the
-/// other seams left to `others`.
-pub struct HistorySeams {
-    pub editors: VideoEditors,
-    pub others: Arc<dyn crate::history::Seams>,
-}
-
-impl crate::history::Seams for HistorySeams {
-    fn edit_picture(&self, record: &cornermark_core::capture_store::CaptureRecord, image: &Path) -> Outcome {
-        self.others.edit_picture(record, image)
-    }
-    fn open_project(&self, folder: &Path) -> Outcome {
-        self.editors.open(folder, false);
-        Outcome::Done
-    }
-    fn make_gif(&self, record: &cornermark_core::capture_store::CaptureRecord) -> Outcome {
-        self.others.make_gif(record)
-    }
-    fn restore_recording(&self, record: &cornermark_core::capture_store::CaptureRecord) -> Outcome {
-        self.others.restore_recording(record)
+impl VideoEditors {
+    /// Opens a project for History's Edit and a project card's Edit (Swift `openVideoEditor`).
+    pub fn open_action(&self) -> crate::quick_access::Action<Path> {
+        let editors = self.clone();
+        Arc::new(move |folder: &Path| {
+            editors.open(folder, false);
+            crate::dispatch::Outcome::Done
+        })
     }
 }
 
@@ -377,16 +365,6 @@ pub fn list_export(
             history.link_card(record.id, card);
         }
         None => history.hud(Hud::done(&tr_args("Exported {name}", &[("name", name.into())]))),
-    }
-}
-
-/// A project card's Edit (C2's [`crate::quick_access::Seams::edit_recording`]).
-pub struct CardSeam(pub VideoEditors);
-
-impl crate::quick_access::Seams for CardSeam {
-    fn edit_recording(&self, folder: &Path) -> Outcome {
-        self.0.open(folder, false);
-        Outcome::Done
     }
 }
 

@@ -135,7 +135,7 @@ mod without_a_recognizer {
             },
             capturer.huds(),
         );
-        let later = Outcome::NotAvailableYet(Feature::TextRecognition);
+        let later = Outcome::Unavailable(Feature::TextRecognition);
         assert_eq!(text.run(&Bitmap::filled(4, 4, [255; 4])), later);
         assert_eq!(text.capture(&capturer), later);
         assert!(!capturer.is_open() && source.calls().is_empty(), "no overlay, no screen read");

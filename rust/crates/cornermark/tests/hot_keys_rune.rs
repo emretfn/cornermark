@@ -7,24 +7,28 @@ use std::sync::{Arc, Mutex};
 
 use cornermark::Shell;
 use cornermark::actions::{HotKey, modifiers};
-use cornermark::dispatch::{Features, Outcome};
 use cornermark::hot_keys::{self, SharedHotKeys, shortcut};
+use cornermark::menu::model::PanelItem;
 use cornermark::settings::{SettingsStore, SharedStore, lock, shared};
-use cornermark::url_action::CaptureMode;
+use cornermark::url_action::AppAction;
 use rune::AppHandle;
 
-/// Writes down every capture asked for.
-struct Captures(Arc<Mutex<Vec<String>>>);
-
-impl Features for Captures {
-    fn capture(&mut self, mode: CaptureMode) -> Outcome {
-        self.0.lock().unwrap().push(format!("{mode:?}"));
-        Outcome::Done
-    }
+/// The capture modes of the actions among `performed`.
+fn capture_modes(performed: &[PanelItem]) -> Vec<String> {
+    performed
+        .iter()
+        .filter_map(|item| match item {
+            PanelItem::Action(id) => match AppAction::make(*id, 5) {
+                Some(AppAction::Capture(mode)) => Some(format!("{mode:?}")),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 /// Runs the app with the shortcuts in `store` installed, `before` queued once they are, then
-/// presses `chords`. Returns the captures asked for, or the script's error (Rune fails a script
+/// presses `chords`. Returns the capture modes the actions run ask for, or the script's error (Rune fails a script
 /// that presses a chord nobody registered).
 fn press(
     store: SettingsStore,
@@ -35,8 +39,19 @@ fn press(
     let captures = Arc::new(Mutex::new(Vec::new()));
     let store = shared(store);
     let (app, keys) = hot_keys::install(cornermark::app(), store.clone());
-    let seen = captures.clone();
-    app.handle().update(move |s, _| s.features = Box::new(Captures(seen)));
+    // What the shortcuts ran, read off the app's state while it runs (the script runs about a
+    // second past its last chord).
+    let running = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let reader = {
+        let (seen, running, handle) = (captures.clone(), running.clone(), app.handle());
+        std::thread::spawn(move || {
+            while running.load(std::sync::atomic::Ordering::SeqCst) {
+                let seen = seen.clone();
+                handle.update(move |s, _| *seen.lock().unwrap() = capture_modes(&s.performed));
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        })
+    };
     before(&app.handle(), &keys, &store);
     let dir = std::env::temp_dir().join(format!("cornermark-hot-keys-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -45,6 +60,8 @@ fn press(
         chords.iter().enumerate().map(|(i, c)| format!(r#"{{"t": {}, "shortcut": "{c}"}}"#, 0.1 * (i + 1) as f32)).collect();
     std::fs::write(&script, format!("[{}]", events.join(","))).unwrap();
     let result = app.args(["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap()].map(String::from)).try_run();
+    running.store(false, std::sync::atomic::Ordering::SeqCst);
+    reader.join().unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     result.map(|_| captures.lock().unwrap().clone())
 }

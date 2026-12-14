@@ -81,6 +81,23 @@ pub fn beep() {
     os::beep();
 }
 
+/// How much a log line matters (Swift `Logger`'s levels).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogLevel {
+    Info,
+    Notice,
+    Error,
+    Fault,
+}
+
+/// Writes `line` to the system log as Swift's `Log.shell` does: on macOS the unified log under
+/// `subsystem` and `category`, the whole line public (Swift's `privacy: .public`), so `log show
+/// --predicate 'subsystem == "local.emretufan.cornermark"'` reads it; elsewhere nothing (the
+/// caller writes standard error itself).
+pub fn system_log(subsystem: &str, category: &str, level: LogLevel, line: &str) {
+    os::system_log(subsystem, category, level, line);
+}
+
 /// The user's home folder: `HOME`, or the profile folder (`USERPROFILE`) on Windows. `None`
 /// when the system does not say.
 pub fn home_folder() -> Option<std::path::PathBuf> {

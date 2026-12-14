@@ -158,24 +158,26 @@ impl Editors {
     }
 }
 
-/// Quick Access' Annotate (C2's [`crate::quick_access::Seams`]): the card's picture opens in the
-/// editor and the card closes, as in Swift. Pin and Copy Text stay with their own tickets.
-pub struct Annotate {
-    pub editors: Editors,
-    /// The seams the editor does not answer (C6 text recognition, C7 pins).
-    pub others: std::sync::Arc<dyn crate::quick_access::Seams>,
-}
+impl Editors {
+    /// Quick Access' Annotate: the card's picture opens in the editor, its History entry when it
+    /// has one, and the card closes, as in Swift.
+    pub fn annotate_action(&self) -> crate::quick_access::Action<Card> {
+        let editors = self.clone();
+        std::sync::Arc::new(move |card: &Card| {
+            editors.open_capture(&card.image, card.point_scale, card.stored.as_ref());
+            Outcome::Done
+        })
+    }
 
-impl crate::quick_access::Seams for Annotate {
-    fn annotate(&self, card: &Card) -> Outcome {
-        self.editors.open_capture(&card.image, card.point_scale, card.stored.as_ref());
-        Outcome::Done
-    }
-    fn pin(&self, card: &Card) -> Outcome {
-        self.others.pin(card)
-    }
-    fn recognize_text(&self, card: &Card) -> Outcome {
-        self.others.recognize_text(card)
+    /// History's Edit: a picture opens in the editor with its saved edit, one editor per entry.
+    pub fn edit_action(&self) -> crate::history::EditPicture {
+        let editors = self.clone();
+        std::sync::Arc::new(move |record: &CaptureRecord, image: &Path| {
+            if let Some(folder) = image.parent() {
+                editors.open_record(record.id, folder, record.point_scale);
+            }
+            Outcome::Done
+        })
     }
 }
 
@@ -221,19 +223,4 @@ pub fn open_after_capture(capturer: &crate::capture::Capturer, editors: &Editors
             opener.open_capture(&shot.image, shot.point_scale, done.stored.as_ref());
         }
     });
-}
-
-/// History's Edit (C8's [`crate::history::Seams`]): a picture opens in the editor with its saved
-/// edit. The other seams stay with their tickets.
-pub struct EditPicture {
-    pub editors: Editors,
-}
-
-impl crate::history::Seams for EditPicture {
-    fn edit_picture(&self, record: &CaptureRecord, image: &Path) -> Outcome {
-        if let Some(folder) = image.parent() {
-            self.editors.open_record(record.id, folder, record.point_scale);
-        }
-        Outcome::Done
-    }
 }

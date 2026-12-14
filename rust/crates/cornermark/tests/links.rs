@@ -47,7 +47,7 @@ fn a_link_to_a_feature_not_ported_yet_says_so_and_the_app_keeps_running() {
         return;
     }
     let tree = tree_after_opening(&["cornermark-dev://capture-area", "cornermark-dev://record/camera?mirror=1"], "later");
-    assert!(tree.contains("Not available yet: camera"), "the outcome is not in the app's state: {tree}");
+    assert!(tree.contains("Unavailable: camera"), "the outcome is not in the app's state: {tree}");
 }
 
 #[test]

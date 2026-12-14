@@ -201,60 +201,19 @@ impl Gifs {
     }
 }
 
-/// Quick Access' Convert to GIF and a recording card's Play, Reveal and Copy, in front of the
-/// seams the rest of the card reaches (the editor, pins, text recognition).
-pub struct CardSeams {
-    pub gifs: Gifs,
-    pub others: Arc<dyn crate::quick_access::Seams>,
-}
+impl Gifs {
+    /// A card's Convert to GIF ([`crate::quick_access::CardActions::make_gif`]).
+    pub fn card_action(&self) -> crate::quick_access::Action<crate::capture::output::DeliveredRecording> {
+        let gifs = self.clone();
+        Arc::new(move |recording: &crate::capture::output::DeliveredRecording| gifs.make(&recording.path, recording.kind))
+    }
 
-impl crate::quick_access::Seams for CardSeams {
-    fn annotate(&self, card: &crate::quick_access::model::Card) -> Outcome {
-        self.others.annotate(card)
-    }
-    fn pin(&self, card: &crate::quick_access::model::Card) -> Outcome {
-        self.others.pin(card)
-    }
-    fn recognize_text(&self, card: &crate::quick_access::model::Card) -> Outcome {
-        self.others.recognize_text(card)
-    }
-    fn play(&self, file: &Path) -> Outcome {
-        crate::quick_access::Live.play(file)
-    }
-    fn reveal(&self, file: &Path) -> Outcome {
-        crate::quick_access::Live.reveal(file)
-    }
-    fn copy_file(&self, file: &Path) -> Outcome {
-        crate::quick_access::Live.copy_file(file)
-    }
-    fn make_gif(&self, recording: &crate::capture::output::DeliveredRecording) -> Outcome {
-        self.gifs.make(&recording.path, recording.kind)
-    }
-    fn edit_recording(&self, folder: &Path) -> Outcome {
-        self.others.edit_recording(folder)
-    }
-}
-
-/// History's Convert to GIF, in front of the seams other tickets fill.
-pub struct HistorySeams {
-    pub gifs: Gifs,
-    pub others: Arc<dyn crate::history::Seams>,
-}
-
-impl crate::history::Seams for HistorySeams {
-    fn edit_picture(&self, record: &cornermark_core::capture_store::CaptureRecord, image: &Path) -> Outcome {
-        self.others.edit_picture(record, image)
-    }
-    fn open_project(&self, folder: &Path) -> Outcome {
-        self.others.open_project(folder)
-    }
-    fn make_gif(&self, record: &cornermark_core::capture_store::CaptureRecord) -> Outcome {
-        match &record.video {
-            Some(video) if video.format == VideoFormat::Video => self.gifs.make(&video.file(), record.kind),
+    /// History's Convert to GIF ([`crate::history::HistoryActions::make_gif`]), for a plain video.
+    pub fn history_action(&self) -> crate::quick_access::Action<cornermark_core::capture_store::CaptureRecord> {
+        let gifs = self.clone();
+        Arc::new(move |record: &cornermark_core::capture_store::CaptureRecord| match &record.video {
+            Some(video) if video.format == VideoFormat::Video => gifs.make(&video.file(), record.kind),
             _ => Outcome::Done,
-        }
-    }
-    fn restore_recording(&self, record: &cornermark_core::capture_store::CaptureRecord) -> Outcome {
-        self.others.restore_recording(record)
+        })
     }
 }

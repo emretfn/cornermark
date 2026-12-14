@@ -19,9 +19,9 @@ use std::time::{Duration, Instant};
 use cornermark::capture::output::Outputs;
 use cornermark::capture::{self, Services as CaptureServices};
 use cornermark::hot_keys;
-use cornermark::quick_access::{self, CardSeams, Screen, Services};
+use cornermark::quick_access::{self, CardActions, Screen, Services};
 use cornermark::settings::{AfterCapture, SettingsStore, SharedStore, lock, shared};
-use cornermark::text_recognition::{self, Failure, Line, Recognition, Recognizer, SystemRecognizer, TextRecognition, TextSeam};
+use cornermark::text_recognition::{self, Failure, Line, Recognition, Recognizer, SystemRecognizer, TextRecognition};
 use cornermark_capture::{Bitmap, DisplaySnapshot, FakeScreenSource, area};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_core::selection::DisplayGeometry;
@@ -135,7 +135,7 @@ fn copy_text_on_a_card_and_capture_text_copy_the_pictures_text() {
                 Some(Screen { target: rune::DisplayTarget::Primary, size: (700.0, 400.0), visible: Rect::new(0.0, 0.0, 700.0, 400.0) })
             }),
             drag_folder: dir.join("drag"),
-            seams: Arc::new(CardSeams { recognize_text: Some(Arc::new(TextSeam(text.clone()))), ..CardSeams::default() }),
+            actions: CardActions { recognize_text: text.card_action(), ..CardActions::unconnected() },
             timer: false,
         },
     );

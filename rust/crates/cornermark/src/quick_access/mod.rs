@@ -3,8 +3,7 @@
 //! pointer's display, newest in the corner, older ones stacked away from it.
 //!
 //! A card never takes focus. Its buttons show on hover: Copy and Save run here; Annotate (the
-//! editor, E1), Pin (C7) and Copy Text (C6) go through [`Seams`], whose defaults report "not
-//! available yet" and leave the card open. A card drags out as a PNG file, slides away under a
+//! editor), Pin and Copy Text go through [`CardActions`], which the app connects at launch. A card drags out as a PNG file, slides away under a
 //! two-finger swipe toward its screen edge, and closes on its own once its countdown, paused
 //! while it is hovered, dragged or hidden, runs out. Restore Last Overlay brings the last closed
 //! card back; Hide Overlays hides and shows them all.
@@ -53,119 +52,75 @@ pub struct Screen {
     pub visible: Rect,
 }
 
-/// The card actions later tickets fill in. Each default reports not available yet, and the card
-/// stays open.
-pub trait Seams: Send + Sync {
-    /// Opens the picture in the editor (Swift: the card closes, the editor opens). E1.
-    fn annotate(&self, _card: &Card) -> Outcome {
-        Outcome::NotAvailableYet(Feature::ImageEditor)
-    }
-    /// Pins the picture to the screen (Swift: a pin opens, the card closes). C7.
-    fn pin(&self, _card: &Card) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Pins)
-    }
-    /// Recognizes the picture's text and copies it (Swift `runOCR`). C6.
-    fn recognize_text(&self, _card: &Card) -> Outcome {
-        Outcome::NotAvailableYet(Feature::TextRecognition)
-    }
-    /// Opens a recording in the app that plays it (Swift `play`). [`Live`] does.
-    fn play(&self, _file: &Path) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Recording)
-    }
-    /// Shows a recording in Finder or Explorer (Swift `reveal`). [`Live`] does.
-    fn reveal(&self, _file: &Path) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Recording)
-    }
-    /// Puts a recording's file on the clipboard (Swift `ImageOutput.copy(file:)`). [`Live`] does.
-    fn copy_file(&self, _file: &Path) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Recording)
-    }
-    /// Makes a GIF beside a finished video (Swift `makeGif`). R6: `recording::gif::CardSeams`.
-    fn make_gif(&self, _recording: &crate::capture::output::DeliveredRecording) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Recording)
-    }
-    /// Opens a project recording in the video editor (Swift `openVideoEditor`). V1.
-    fn edit_recording(&self, _folder: &Path) -> Outcome {
-        Outcome::NotAvailableYet(Feature::VideoEditor)
-    }
+/// A card action another part of the app runs, given what it acts on.
+pub type Action<T> = Arc<dyn Fn(&T) -> Outcome + Send + Sync>;
+
+/// What a card's buttons reach outside Quick Access, one handler per action (Swift
+/// `AppCoordinator.cardAction`). [`CardActions::live`] plays, reveals and copies recordings; the
+/// app connects the rest (the editor, pins, text recognition, GIFs, the video editor) at launch.
+#[derive(Clone)]
+pub struct CardActions {
+    /// Opens the picture in the editor (Swift: the card closes, the editor opens).
+    pub annotate: Action<Card>,
+    /// Pins the picture to the screen (Swift: a pin opens, the card closes).
+    pub pin: Action<Card>,
+    /// Recognizes the picture's text and copies it (Swift `runOCR`).
+    pub recognize_text: Action<Card>,
+    /// Opens a recording in the app that plays it (Swift `play`).
+    pub play: Action<Path>,
+    /// Shows a recording in Finder or Explorer (Swift `reveal`).
+    pub reveal: Action<Path>,
+    /// Puts a recording's file on the clipboard (Swift `ImageOutput.copy(file:)`).
+    pub copy_file: Action<Path>,
+    /// Makes a GIF beside a finished video (Swift `makeGif`).
+    pub make_gif: Action<output::DeliveredRecording>,
+    /// Opens a project recording in the video editor (Swift `openVideoEditor`).
+    pub edit_recording: Action<Path>,
 }
 
-/// Every seam not available yet.
-pub struct NotYet;
-
-impl Seams for NotYet {}
-
-/// The app's card seams in one place, each from its own ticket (Annotate E1, Pin C7, Copy Text
-/// C6, Convert to GIF R6). A seam without its own field goes to `rest` (the recording card's
-/// Play, Reveal, Copy: [`Live`]); with no `rest` either, it reports not available yet.
-#[derive(Clone, Default)]
-pub struct CardSeams {
-    pub annotate: Option<Arc<dyn Seams>>,
-    pub pin: Option<Arc<dyn Seams>>,
-    pub recognize_text: Option<Arc<dyn Seams>>,
-    pub make_gif: Option<Arc<dyn Seams>>,
-    /// A project card's Edit opens the video editor (V1).
-    pub edit_recording: Option<Arc<dyn Seams>>,
-    pub rest: Option<Arc<dyn Seams>>,
+fn unavailable<T: ?Sized>(feature: Feature) -> Action<T> {
+    Arc::new(move |_: &T| Outcome::Unavailable(feature))
 }
 
-impl CardSeams {
-    fn or_rest<'a>(&'a self, own: &'a Option<Arc<dyn Seams>>) -> &'a dyn Seams {
-        own.as_deref().or(self.rest.as_deref()).unwrap_or(&NotYet)
-    }
-}
-
-impl Seams for CardSeams {
-    fn annotate(&self, card: &Card) -> Outcome {
-        self.or_rest(&self.annotate).annotate(card)
-    }
-    fn pin(&self, card: &Card) -> Outcome {
-        self.or_rest(&self.pin).pin(card)
-    }
-    fn recognize_text(&self, card: &Card) -> Outcome {
-        self.or_rest(&self.recognize_text).recognize_text(card)
-    }
-    fn play(&self, file: &Path) -> Outcome {
-        self.or_rest(&None).play(file)
-    }
-    fn reveal(&self, file: &Path) -> Outcome {
-        self.or_rest(&None).reveal(file)
-    }
-    fn copy_file(&self, file: &Path) -> Outcome {
-        self.or_rest(&None).copy_file(file)
-    }
-    fn make_gif(&self, recording: &crate::capture::output::DeliveredRecording) -> Outcome {
-        self.or_rest(&self.make_gif).make_gif(recording)
-    }
-    fn edit_recording(&self, folder: &Path) -> Outcome {
-        self.or_rest(&self.edit_recording).edit_recording(folder)
-    }
-}
-
-/// The live app: a recording's card plays, reveals and copies its file; the rest is not available yet.
-pub struct Live;
-
-impl Seams for Live {
-    fn play(&self, file: &Path) -> Outcome {
-        if let Err(e) = rune::open_path(file) {
-            eprintln!("cornermark: play failed: {e:?}");
+impl CardActions {
+    /// No part connected: each action answers [`Outcome::Unavailable`] and the card stays open.
+    /// A test connects the actions it checks.
+    pub fn unconnected() -> CardActions {
+        CardActions {
+            annotate: unavailable(Feature::ImageEditor),
+            pin: unavailable(Feature::Pins),
+            recognize_text: unavailable(Feature::TextRecognition),
+            play: unavailable(Feature::Recording),
+            reveal: unavailable(Feature::Recording),
+            copy_file: unavailable(Feature::Recording),
+            make_gif: unavailable(Feature::Recording),
+            edit_recording: unavailable(Feature::VideoEditor),
         }
-        Outcome::Done
     }
-    fn reveal(&self, file: &Path) -> Outcome {
-        if let Err(e) = rune::reveal_path(file) {
-            eprintln!("cornermark: reveal failed: {e:?}");
-        }
-        Outcome::Done
-    }
-    fn copy_file(&self, file: &Path) -> Outcome {
-        let offer = rune::ClipboardOffer::new().mime("text/uri-list", file_url(file));
-        match rune::clipboard::clipboard_write_formats(offer) {
-            Ok(_) => Outcome::Done,
-            Err(e) => {
-                eprintln!("cornermark: copy failed: {e:?}");
+
+    /// The system plays, reveals and copies a recording's file; the rest is unconnected.
+    pub fn live() -> CardActions {
+        CardActions {
+            play: Arc::new(|file: &Path| {
+                if let Err(e) = rune::open_path(file) {
+                    crate::log::error(&format!("play failed: {e:?}"));
+                }
                 Outcome::Done
-            }
+            }),
+            reveal: Arc::new(|file: &Path| {
+                if let Err(e) = rune::reveal_path(file) {
+                    crate::log::error(&format!("reveal failed: {e:?}"));
+                }
+                Outcome::Done
+            }),
+            copy_file: Arc::new(|file: &Path| {
+                let offer = rune::ClipboardOffer::new().mime("text/uri-list", file_url(file));
+                if let Err(e) = rune::clipboard::clipboard_write_formats(offer) {
+                    crate::log::error(&format!("copy failed: {e:?}"));
+                }
+                Outcome::Done
+            }),
+            ..CardActions::unconnected()
         }
     }
 }
@@ -195,7 +150,7 @@ pub struct Services {
     pub screen: Arc<dyn Fn() -> Option<Screen> + Send + Sync>,
     /// Where dragged files are written (Swift `dragDirectory`).
     pub drag_folder: PathBuf,
-    pub seams: Arc<dyn Seams>,
+    pub actions: CardActions,
     /// Whether the countdown runs by itself every 0.25 s. Tests turn it off and call
     /// [`QuickAccess::tick`].
     pub timer: bool,
@@ -220,7 +175,7 @@ impl Services {
             clock: Arc::new(move || start.elapsed().as_secs_f64()),
             screen: Arc::new(live_screen),
             drag_folder,
-            seams: Arc::new(Live),
+            actions: CardActions::live(),
             timer: true,
         }
     }
@@ -642,8 +597,8 @@ impl Inner {
             (_, Some(recording)) => self.perform_recording(id, action, recording),
             (action, None) => self.perform_picture(id, action, &card),
         };
-        if let Outcome::NotAvailableYet(feature) = outcome {
-            crate::links::log(&format!("quick access {}: not available yet ({})", action.name(), feature.name()));
+        if let Outcome::Unavailable(feature) = outcome {
+            crate::log::error(&format!("quick access {}: {} unavailable", action.name(), feature.name()));
         }
         outcome
     }
@@ -651,7 +606,7 @@ impl Inner {
     /// A recording's card (Swift `cardAction` with a recording's record).
     fn perform_recording(&self, id: u64, action: CardAction, recording: &output::DeliveredRecording) -> Outcome {
         use model::RecordingFormat;
-        let seams = &self.services.seams;
+        let actions = &self.services.actions;
         let file = recording.path.as_path();
         let gone = || {
             self.huds.show(Hud::warning(&tr("Recording not found. Look for it in the save folder.")));
@@ -663,21 +618,21 @@ impl Inner {
         }
         match action {
             CardAction::Copy => {
-                let outcome = seams.copy_file(file);
+                let outcome = (actions.copy_file)(file);
                 if outcome == Outcome::Done {
                     self.huds.show(Hud::done(&tr("Copied")));
                 }
                 outcome
             }
-            CardAction::Play => seams.play(file),
-            CardAction::Reveal => seams.reveal(file),
-            CardAction::MakeGif => seams.make_gif(recording),
+            CardAction::Play => (actions.play)(file),
+            CardAction::Reveal => (actions.reveal)(file),
+            CardAction::MakeGif => (actions.make_gif)(recording),
             // A double click (Annotate) opens a project in the video editor and plays a video.
             CardAction::Edit | CardAction::Annotate if recording.format == RecordingFormat::Project => {
                 self.close(id);
-                seams.edit_recording(file)
+                (actions.edit_recording)(file)
             }
-            CardAction::Annotate | CardAction::Edit => seams.play(file),
+            CardAction::Annotate | CardAction::Edit => (actions.play)(file),
             CardAction::Close => {
                 self.close(id);
                 Outcome::Done
@@ -703,20 +658,20 @@ impl Inner {
                 Outcome::Done
             }
             CardAction::Annotate => {
-                let outcome = self.services.seams.annotate(card);
+                let outcome = (self.services.actions.annotate)(card);
                 if outcome == Outcome::Done {
                     self.close(id);
                 }
                 outcome
             }
             CardAction::Pin => {
-                let outcome = self.services.seams.pin(card);
+                let outcome = (self.services.actions.pin)(card);
                 if outcome == Outcome::Done {
                     self.close(id);
                 }
                 outcome
             }
-            CardAction::Ocr => self.services.seams.recognize_text(card),
+            CardAction::Ocr => (self.services.actions.recognize_text)(card),
             // A recording's card offers these; a picture's card never does.
             CardAction::Edit | CardAction::Play | CardAction::MakeGif | CardAction::Reveal => Outcome::Done,
         }
@@ -881,13 +836,10 @@ pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, capturer: &Cap
             };
         }
     });
-    let (features, capture, shell) = (cards.clone(), capturer.clone(), app.handle());
+    let (features, capture) = (cards.clone(), capturer.clone());
     app.handle().update(move |s, _| {
-        s.features = Box::new(crate::dispatch::ShellFeatures {
-            capture: Some(capture),
-            quick_access: Some(features),
-            ..crate::dispatch::ShellFeatures::new(shell)
-        })
+        s.features.quick_access = Some(features);
+        s.features.capture.get_or_insert(capture);
     });
     cards
 }
@@ -895,57 +847,6 @@ pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, capturer: &Cap
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Answers every seam with Done, to see which seams reach it.
-    struct Yes;
-    impl Seams for Yes {
-        fn pin(&self, _: &Card) -> Outcome {
-            Outcome::Done
-        }
-        fn play(&self, _: &std::path::Path) -> Outcome {
-            Outcome::Done
-        }
-        fn make_gif(&self, _: &crate::capture::output::DeliveredRecording) -> Outcome {
-            Outcome::Done
-        }
-    }
-
-    #[test]
-    fn card_seams_use_their_own_field_then_the_rest() {
-        let picture = Bitmap::filled(2, 2, [255; 4]);
-        let card = Card {
-            id: 1,
-            image: picture.clone(),
-            thumbnail: picture,
-            point_scale: 1.0,
-            created: [2026, 12, 12, 9, 30, 0],
-            state: model::CardState::Visible,
-            remaining: None,
-            recording: None,
-            stored: None,
-        };
-        let file = std::path::Path::new("a.mov");
-        let none = CardSeams::default();
-        assert_eq!(none.pin(&card), Outcome::NotAvailableYet(Feature::Pins));
-        assert_eq!(none.play(file), Outcome::NotAvailableYet(Feature::Recording));
-        let rest = CardSeams { rest: Some(Arc::new(Yes)), ..CardSeams::default() };
-        assert_eq!(rest.pin(&card), Outcome::Done);
-        assert_eq!(rest.play(file), Outcome::Done);
-        let own = CardSeams { pin: Some(Arc::new(NotYet)), rest: Some(Arc::new(Yes)), ..CardSeams::default() };
-        assert_eq!(own.pin(&card), Outcome::NotAvailableYet(Feature::Pins), "its own field wins");
-        assert_eq!(own.play(file), Outcome::Done);
-        let video = crate::capture::output::DeliveredRecording {
-            path: file.into(),
-            format: model::RecordingFormat::Video,
-            duration: std::time::Duration::from_secs(2),
-            kind: cornermark_core::document::CaptureKind::Area,
-        };
-        assert_eq!(none.make_gif(&video), Outcome::NotAvailableYet(Feature::Recording));
-        assert_eq!(rest.make_gif(&video), Outcome::Done, "no field of its own: the rest");
-        let gif = CardSeams { make_gif: Some(Arc::new(Yes)), rest: Some(Arc::new(NotYet)), ..CardSeams::default() };
-        assert_eq!(gif.make_gif(&video), Outcome::Done, "its own field");
-        assert_eq!(gif.play(file), Outcome::NotAvailableYet(Feature::Recording), "play still goes to the rest");
-    }
 
     #[test]
     fn slot_names_are_stable() {
