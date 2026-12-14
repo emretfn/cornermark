@@ -44,8 +44,8 @@ fn a_key_taken_by_another_app_says_so_and_reapplying_unregisters_first() {
     let window = actions::spec(ActionId::Window).default_hot_key(false).unwrap();
     fake.fail(window, RegisterError::Taken);
     keys.apply(&release());
-    assert_eq!(keys.failures().get(&ActionId::Window).map(String::as_str), Some("Taken by another app or macOS"));
-    assert_eq!(keys.status(ActionId::Window), HotKeyStatus::Failed("Taken by another app or macOS".into()));
+    assert_eq!(keys.failures().get(&ActionId::Window).map(String::as_str), Some(taken()));
+    assert_eq!(keys.status(ActionId::Window), HotKeyStatus::Failed(taken().into()));
     assert_eq!(fake.registered().len(), 8, "the others still register");
     assert!(fake.unregister_calls() >= 2, "re-applying unregisters first");
 }
@@ -104,4 +104,9 @@ fn before_anything_is_applied_every_shortcut_reads_off() {
     let keys = HotKeys::new(Box::new(Fake::default()));
     assert_eq!(keys.status(ActionId::Area), HotKeyStatus::Unassigned);
     assert!(keys.statuses().is_empty());
+}
+
+/// The taken-key message names this system (D2: Windows wording on Windows).
+fn taken() -> &'static str {
+    if cfg!(windows) { "Taken by another app or Windows" } else { "Taken by another app or macOS" }
 }

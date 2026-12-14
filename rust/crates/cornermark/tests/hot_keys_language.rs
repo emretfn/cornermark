@@ -25,5 +25,10 @@ fn a_shortcut_failure_follows_the_language() {
     cornermark_l10n::set_language(Language::En);
     let failures = keys.failures();
     assert_eq!(failures[&ActionId::Ocr], "Same shortcut as Capture Area");
-    assert_eq!(failures[&ActionId::Window], "Taken by another app or macOS");
+    assert_eq!(failures[&ActionId::Window], taken());
+}
+
+/// The taken-key message names this system (D2: Windows wording on Windows).
+fn taken() -> &'static str {
+    if cfg!(windows) { "Taken by another app or Windows" } else { "Taken by another app or macOS" }
 }

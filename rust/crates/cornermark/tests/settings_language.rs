@@ -117,6 +117,8 @@ fn picking_a_language_switches_every_open_window_in_place() {
                 !(t.contains('+')
                     && t.split('+').all(|k| {
                         matches!(k, "Ctrl" | "Alt" | "Shift" | "Win")
+                            // Key names are translated too (de "Strg"): wrapped by the pseudo language.
+                            || (k.starts_with('‹') && k.ends_with('›'))
                             || (k.chars().count() <= 3 && k.chars().all(|c| c.is_ascii_alphanumeric()))
                     }))
             })

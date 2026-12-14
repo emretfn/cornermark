@@ -56,10 +56,15 @@ fn press(
     let dir = std::env::temp_dir().join(format!("cornermark-hot-keys-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (script, tree): (PathBuf, PathBuf) = (dir.join("script.json"), dir.join("tree.json"));
-    let events: Vec<String> =
+    let mut events: Vec<String> =
         chords.iter().enumerate().map(|(i, c)| format!(r#"{{"t": {}, "shortcut": "{c}"}}"#, 0.1 * (i + 1) as f32)).collect();
+    // A quiet event after the chords, on the wall clock (`--realtime`), keeps the app running while
+    // the reader catches up: in script time CI's paravirtual Metal ended the run before the reader
+    // saw an action.
+    events.push(format!(r#"{{"t": {}, "type": "move", "x": 1, "y": 1}}"#, 0.1 * chords.len() as f32 + 0.5));
     std::fs::write(&script, format!("[{}]", events.join(","))).unwrap();
-    let result = app.args(["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap()].map(String::from)).try_run();
+    let result =
+        app.args(["--realtime", "--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap()].map(String::from)).try_run();
     running.store(false, std::sync::atomic::Ordering::SeqCst);
     reader.join().unwrap();
     std::fs::remove_dir_all(&dir).unwrap();

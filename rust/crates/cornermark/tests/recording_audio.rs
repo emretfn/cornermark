@@ -175,7 +175,12 @@ fn a_microphone_without_access_is_left_out_with_a_notice_and_never_asked_for() {
     run.result.as_ref().unwrap();
     let path = saved(&run).expect("the video is still recorded");
     let huds: Vec<String> = run.huds.lock().unwrap().iter().map(|h| h.message.clone()).collect();
-    assert!(huds.iter().any(|m| m == "Turn on microphone access in System Settings to record your voice"), "{huds:?}");
+    let notice = if cfg!(windows) {
+        "Turn on microphone access in Settings to record your voice"
+    } else {
+        "Turn on microphone access in System Settings to record your voice"
+    };
+    assert!(huds.iter().any(|m| m == notice), "{huds:?}");
     assert_eq!(run.asked_microphone.load(Ordering::SeqCst), 0, "no prompt from a recording");
     // System audio needs no microphone access: the video still has the system's sound.
     let sound = read_audio(&path).expect("the system audio is in the video");

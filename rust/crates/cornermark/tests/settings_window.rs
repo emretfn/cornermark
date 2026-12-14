@@ -189,8 +189,12 @@ fn general_checkboxes_mirror_after_capture_and_change_it() {
     w.click("general.after.openEditor");
     assert!(w.settings().after_capture.contains(AfterCapture::OPEN_EDITOR));
     assert!(w.checked("Save to folder") && !w.checked("Copy to clipboard"));
-    w.click("general.sound");
-    assert!(!w.settings().play_sound);
+    if cornermark_platform::SUPPORTS.capture_sound {
+        w.click("general.sound");
+        assert!(!w.settings().play_sound);
+    } else {
+        assert!(w.try_find("general.sound").is_none(), "hidden where the system has no capture sound");
+    }
     w.click("general.checkForUpdates");
     assert!(!w.settings().check_for_updates_automatically);
     assert!(w.texts().iter().any(|t| t.contains("Version 0.2.1.") && t.contains("sends no personal data")));
@@ -318,7 +322,8 @@ fn a_shortcut_the_system_refused_says_why_in_red_and_permissions_summarises_it()
     let shortcuts = w.settings().shortcuts();
     hot_keys::lock(&w.rt.state.hot_keys).apply(&shortcuts);
     w.show(Pane::Shortcuts);
-    assert_eq!(w.text_of("shortcutStatus.window"), "Not working: Taken by another app or macOS");
+    let os = if cfg!(windows) { "Windows" } else { "macOS" };
+    assert_eq!(w.text_of("shortcutStatus.window"), format!("Not working: Taken by another app or {os}"));
     assert_eq!(w.text_of("shortcutStatus.area"), "Active");
     w.show(Pane::Permissions);
     assert_eq!(w.text_of("permissions.shortcuts"), "8 active, 1 not working. See the Shortcuts pane.");
@@ -366,8 +371,12 @@ fn capture_steppers_and_shadow() {
     w.click("capture.retention.down");
     assert_eq!(w.settings().retention_days, 29);
     assert_eq!(w.text_of("capture.retention.value"), "29 days");
-    w.click("capture.shadow");
-    assert!(!w.settings().window_shadow);
+    if cornermark_platform::SUPPORTS.window_shadow {
+        w.click("capture.shadow");
+        assert!(!w.settings().window_shadow);
+    } else {
+        assert!(w.try_find("capture.shadow").is_none(), "hidden where windows have no shadow choice");
+    }
 }
 
 #[test]
