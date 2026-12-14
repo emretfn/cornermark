@@ -559,6 +559,11 @@ impl Recordings {
         *self.0.camera.lock().unwrap_or_else(|e| e.into_inner()) = Some(services);
     }
 
+    /// The system pointer as the camera services read it (see [`camera::CameraServices::pointer`]).
+    pub(crate) fn camera_pointer(&self) -> Option<(f64, f64)> {
+        self.0.camera.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|c| (c.pointer)())
+    }
+
     /// Where a project's pointer track comes from (R7; Swift `env.pointerSource`). Without it a
     /// project records no pointer.
     pub fn set_pointer(&self, make: MakePointer) {

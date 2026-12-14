@@ -255,20 +255,26 @@ fn the_bubble_shows_over_the_area_and_a_click_fills_the_recording_with_the_camer
     let capturer = capture::install(&mut app, store.clone(), capture_services);
     let recordings = recording::install(&mut app, store.clone(), services(&dir, Arc::default()), Some(capturer));
     recordings.set_camera(CameraServices::synthetic());
+    // The click changes no phase, so the look is watched while the app runs rather than read
+    // from a status change that may come only after the recording ended.
     let full = Arc::new(Mutex::new(Vec::new()));
-    let (seen, r) = (full.clone(), recordings.clone());
-    recordings.listen(Arc::new(move |_| {
-        if let Some(look) = r.camera_look() {
-            seen.lock().unwrap().push(look.is_full_screen());
+    let running = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (seen, r, alive) = (full.clone(), recordings.clone(), running.clone());
+    let watcher = std::thread::spawn(move || {
+        while alive.load(std::sync::atomic::Ordering::SeqCst) {
+            if let Some(look) = r.camera_look() {
+                seen.lock().unwrap().push(look.is_full_screen());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
         }
-    }));
+    });
     let url = format!("{}://record?display=1&x=0&y=0&width=640&height=360&style=video", cornermark::identity::current().url_scheme);
     let events = format!(
         r#"[{{"t": 0.1, "open_url": "{url}"}},
             {{"t": 0.2, "window": "recording-controls"}},
             {{"t": 0.2, "key": "recording.time", "wait_s": 10, "type": "move"}},
             {{"t": 0.6, "window": "recording-camera"}},
-            {{"t": 0.7, "key": "recording.camera", "type": "click"}},
+            {{"t": 0.7, "key": "recording.camera", "wait_s": 10, "type": "click"}},
             {{"t": 1.2, "type": "move", "x": 10, "y": 10}}]"#
     );
     let script = dir.join("script.json");
@@ -276,6 +282,8 @@ fn the_bubble_shows_over_the_area_and_a_click_fills_the_recording_with_the_camer
     let tree = dir.join("tree.json");
     let args = ["--script", script.to_str().unwrap(), "--size", "600x400", "--realtime", "--tree", tree.to_str().unwrap()];
     app.args(args.map(String::from)).try_run().unwrap();
+    running.store(false, std::sync::atomic::Ordering::SeqCst);
+    watcher.join().unwrap();
     recordings.stop();
     wait_for(&recordings, Phase::Idle);
     assert!(full.lock().unwrap().contains(&true), "the click filled the recording with the camera");
