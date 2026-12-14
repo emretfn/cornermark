@@ -101,15 +101,20 @@ pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
 /// painting, as `NSOpenPanel.runModal` does on macOS; on a thread that is not single-threaded
 /// COM it runs on a thread of its own and the caller waits.
 pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
+    let prompt = prompt.to_owned();
+    with_sta(move || show_folder_dialog(&prompt, front_window()))
+}
+
+/// Runs `dialog` on single-threaded COM: on the calling thread, or, when that thread is already
+/// multithreaded COM (RPC_E_CHANGED_MODE), on a thread of its own while the caller waits.
+fn with_sta<T: Send + 'static>(dialog: impl FnOnce() -> Option<T> + Send + 'static) -> Option<T> {
     use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
     // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
     let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
     if init.is_err() {
-        // RPC_E_CHANGED_MODE: this thread is multithreaded COM; the dialog wants an STA.
-        let prompt = prompt.to_owned();
-        return std::thread::spawn(move || pick_folder(&prompt)).join().ok().flatten();
+        return std::thread::spawn(move || with_sta(dialog)).join().ok().flatten();
     }
-    let picked = show_folder_dialog(prompt, front_window());
+    let picked = dialog();
     // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
     unsafe { CoUninitialize() };
     picked
@@ -118,48 +123,21 @@ pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
 /// The shell's save dialog (`IFileSaveDialog`), PNG or JPEG, on the same COM terms as
 /// [`pick_folder`].
 pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
-    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
-    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
-    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-    if init.is_err() {
-        let name = name.to_owned();
-        return std::thread::spawn(move || save_image_file(&name)).join().ok().flatten();
-    }
-    let picked = show_save_dialog(name, &IMAGE_TYPES, "png", front_window());
-    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
-    unsafe { CoUninitialize() };
-    picked
+    let name = name.to_owned();
+    with_sta(move || show_save_dialog(&name, &IMAGE_TYPES, "png", front_window()))
 }
 
 const IMAGE_TYPES: [(&str, &str); 2] = [("PNG", "*.png"), ("JPEG", "*.jpg;*.jpeg")];
 
 /// The save dialog for an image project: a folder named `….cornermark` (Windows has no packages).
 pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
-    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
-    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
-    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-    if init.is_err() {
-        let name = name.to_owned();
-        return std::thread::spawn(move || save_project_file(&name)).join().ok().flatten();
-    }
-    let picked = show_save_dialog(name, &[("Cornermark", "*.cornermark")], "cornermark", front_window());
-    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
-    unsafe { CoUninitialize() };
-    picked
+    let name = name.to_owned();
+    with_sta(move || show_save_dialog(&name, &[("Cornermark", "*.cornermark")], "cornermark", front_window()))
 }
 
 pub fn save_video_project_file(name: &str) -> Option<std::path::PathBuf> {
-    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
-    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
-    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-    if init.is_err() {
-        let name = name.to_owned();
-        return std::thread::spawn(move || save_video_project_file(&name)).join().ok().flatten();
-    }
-    let picked = show_save_dialog(name, &[("Cornermark", "*.cornermarkvideo")], "cornermarkvideo", front_window());
-    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
-    unsafe { CoUninitialize() };
-    picked
+    let name = name.to_owned();
+    with_sta(move || show_save_dialog(&name, &[("Cornermark", "*.cornermarkvideo")], "cornermarkvideo", front_window()))
 }
 
 /// A picture through WIC, in straight RGBA; every type Windows has a codec for (HEIC needs the
@@ -206,16 +184,7 @@ pub fn decode_image(bytes: &[u8]) -> Option<crate::DecodedImage> {
 /// The shell's open dialog (`IFileOpenDialog`) for PNG and JPEG pictures, on the same COM terms
 /// as [`pick_folder`].
 pub fn open_image_file() -> Option<std::path::PathBuf> {
-    use ::windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
-    // SAFETY: balanced with CoUninitialize below when it succeeded (S_OK or S_FALSE).
-    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-    if init.is_err() {
-        return std::thread::spawn(open_image_file).join().ok().flatten();
-    }
-    let picked = show_open_image_dialog(front_window());
-    // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
-    unsafe { CoUninitialize() };
-    picked
+    with_sta(|| show_open_image_dialog(front_window()))
 }
 
 fn show_open_image_dialog(owner: Option<::windows::Win32::Foundation::HWND>) -> Option<std::path::PathBuf> {

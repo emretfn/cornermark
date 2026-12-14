@@ -289,15 +289,9 @@ unsafe extern "C" {
 }
 
 pub fn local_now() -> [i32; 6] {
-    // SAFETY: `localtime_r` fills the struct it is given and keeps no pointer to it.
-    unsafe {
-        let now = time(std::ptr::null_mut());
-        let mut tm: Tm = std::mem::zeroed();
-        if localtime_r(&now, &mut tm).is_null() {
-            return [1970, 1, 1, 0, 0, 0];
-        }
-        [tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec]
-    }
+    // SAFETY: a plain read of the clock.
+    let now = unsafe { time(std::ptr::null_mut()) };
+    local_time(now).0
 }
 
 pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
