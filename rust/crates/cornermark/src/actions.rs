@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cornermark_l10n::{LocalizedText, tr, tr_args, tr_key, tr_key_ctx};
+use cornermark_l10n::{LocalizedText, tr, tr_args, tr_ctx, tr_key, tr_key_ctx};
 
 /// Every action, named by its Swift `ActionID` raw value ([`ActionId::raw`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -90,6 +90,31 @@ pub enum KeyLabels {
 impl KeyLabels {
     /// This platform's convention.
     pub const CURRENT: KeyLabels = if cfg!(windows) { KeyLabels::Windows } else { KeyLabels::Mac };
+
+    /// Whether this platform shows the Windows wording (decided 2026-12-14): Windows-only catalog
+    /// strings in place of the Mac's ("Show in Explorer" for "Reveal in Finder").
+    pub fn windows_wording() -> bool {
+        KeyLabels::CURRENT == KeyLabels::Windows
+    }
+}
+
+/// A modifier's name as Windows prints it in this language (`Strg` in German), for a bit of
+/// [`modifiers`]: Ctrl, Alt, Shift or Win.
+pub fn windows_key_name(bit: u32) -> String {
+    match bit {
+        modifiers::CONTROL => tr_ctx("Ctrl", "Windows key name"),
+        modifiers::OPTION => tr_ctx("Alt", "Windows key name"),
+        modifiers::SHIFT => tr_ctx("Shift", "Windows key name"),
+        _ => tr_ctx("Win", "Windows key name"),
+    }
+}
+
+/// `keys` written the Windows way in this language: the held modifiers' names in Windows order,
+/// then `key`, joined by `+` (`Strg+S`).
+pub fn windows_shortcut(bits: u32, key: &str) -> String {
+    let mut parts = windows_modifiers(bits);
+    parts.push(key.to_owned());
+    parts.join("+")
 }
 
 /// A key and Carbon modifier bits (Swift `HotKey`). The key is a Carbon virtual key code.
@@ -132,11 +157,7 @@ impl HotKey {
                 }
                 s + &self.key_name()
             }
-            KeyLabels::Windows => {
-                let mut parts: Vec<String> = windows_modifiers(self.modifiers).iter().map(|s| (*s).to_owned()).collect();
-                parts.push(self.key_name());
-                parts.join("+")
-            }
+            KeyLabels::Windows => windows_shortcut(self.modifiers, &self.key_name()),
         }
     }
 
@@ -160,12 +181,12 @@ impl HotKey {
                 }
             }
             KeyLabels::Windows => {
-                // Alt and Win are key names printed on the keys, not words to translate.
-                for name in windows_modifiers(self.modifiers) {
-                    parts.push(match name {
-                        "Ctrl" => tr("Control"),
-                        "Shift" => tr("Shift"),
-                        other => other.to_owned(),
+                // Alt and Win are read as the names printed on the keys.
+                for bit in WINDOWS_ORDER.into_iter().filter(|bit| self.modifiers & bit != 0) {
+                    parts.push(match bit {
+                        modifiers::CONTROL => tr("Control"),
+                        modifiers::SHIFT => tr("Shift"),
+                        other => windows_key_name(other),
                     });
                 }
             }
@@ -177,12 +198,11 @@ impl HotKey {
 }
 
 /// Windows order: Ctrl, Alt, Shift, Win.
-fn windows_modifiers(bits: u32) -> Vec<&'static str> {
-    [(modifiers::CONTROL, "Ctrl"), (modifiers::OPTION, "Alt"), (modifiers::SHIFT, "Shift"), (modifiers::COMMAND, "Win")]
-        .into_iter()
-        .filter(|(bit, _)| bits & bit != 0)
-        .map(|(_, name)| name)
-        .collect()
+const WINDOWS_ORDER: [u32; 4] = [modifiers::CONTROL, modifiers::OPTION, modifiers::SHIFT, modifiers::COMMAND];
+
+/// The held modifiers' localized names, Windows order.
+pub fn windows_modifiers(bits: u32) -> Vec<String> {
+    WINDOWS_ORDER.into_iter().filter(|bit| bits & bit != 0).map(windows_key_name).collect()
 }
 
 /// The Carbon key code of the key named `name` on a US keyboard ("K", "2", "F5", "↩"), the

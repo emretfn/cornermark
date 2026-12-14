@@ -30,6 +30,12 @@ cornermark-updater.workspace = true
 # Swift counts characters as grapheme clusters (the OCR HUD, C6).
 unicode-segmentation = "1"
 
+[target.'cfg(windows)'.dependencies]
+# ICU4X's word and line dictionaries for Chinese, Japanese, Thai and the other complex scripts, so
+# text in those languages breaks the same from the first frame, headless runs included; by default
+# Rune asks icu.dll only after the first frame is on screen.
+rune = { workspace = true, features = ["segmenter-dictionaries"] }
+
 [dev-dependencies]
 tempfile.workspace = true
 

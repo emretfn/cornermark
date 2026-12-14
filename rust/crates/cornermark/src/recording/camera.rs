@@ -39,6 +39,10 @@ pub struct CameraServices {
     /// The recording clock now, in seconds: the clock the frames are stamped with, so a
     /// full-screen span lands on the frames it covers.
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
+    /// Where the system's pointer is (global, y up), for dragging the bubble while its window
+    /// moves under the pointer; `None` uses the drag's own travel (scripted runs, where the
+    /// real pointer is not the one dragging).
+    pub pointer: Arc<dyn Fn() -> Option<(f64, f64)> + Send + Sync>,
 }
 
 /// A permission that is always given: the synthetic camera's.
@@ -78,13 +82,14 @@ impl CameraServices {
             source: Arc::new(|| Some(Box::new(SyntheticCameraSource::new(640, 360, CameraPacing::Realtime)) as Box<dyn CameraSource>)),
             access: Arc::new(Allowed),
             clock: Arc::new(|| cornermark_record::synthetic::clock_ns() as f64 / 1e9),
+            pointer: Arc::new(|| None),
         }
     }
 
-    /// The system's camera on the system's media clock. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT`, the synthetic camera instead (Swift's isolated instance).
+    /// The system's camera on the system's media clock. In an isolated instance
+    /// ([`crate::places`]), the synthetic camera instead (Swift's isolated instance).
     pub fn live() -> CameraServices {
-        let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
+        let isolated = crate::places::is_isolated();
         if isolated {
             return CameraServices::synthetic();
         }
@@ -92,6 +97,7 @@ impl CameraServices {
             source: Arc::new(|| cornermark_record::camera::LiveCameraSource::new().map(|s| Box::new(s) as Box<dyn CameraSource>)),
             access: Arc::new(SystemCameraAccess),
             clock: Arc::new(|| cornermark_platform::camera::host_clock_ns() as f64 / 1e9),
+            pointer: Arc::new(cornermark_platform::pointer_location),
         }
     }
 }
@@ -312,11 +318,11 @@ impl BubbleWindow {
         let full = self.recordings.camera_look().is_some_and(|l| l.is_full_screen());
         let mut dragging = self.dragging.lock().unwrap_or_else(|e| e.into_inner());
         if phase == rune::Phase::Down {
-            *dragging = Some(Dragging { start: rect, pointer: cornermark_platform::pointer_location(), moved: (0.0, 0.0), dragged: false });
+            *dragging = Some(Dragging { start: rect, pointer: self.recordings.camera_pointer(), moved: (0.0, 0.0), dragged: false });
             return;
         }
         let Some(mut d) = *dragging else { return };
-        let travel = match (d.pointer, cornermark_platform::pointer_location()) {
+        let travel = match (d.pointer, self.recordings.camera_pointer()) {
             (Some(a), Some(b)) => (b.0 - a.0, b.1 - a.1),
             _ => (f64::from(dx + d.moved.0), -f64::from(dy + d.moved.1)),
         };

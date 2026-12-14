@@ -85,7 +85,7 @@ impl InputServices {
 
     /// Scripted in an isolated debug instance, live otherwise.
     pub fn for_this_instance() -> InputServices {
-        if super::audio::isolated() { InputServices::scripted() } else { InputServices::live() }
+        if crate::places::is_isolated() { InputServices::scripted() } else { InputServices::live() }
     }
 }
 

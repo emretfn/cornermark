@@ -39,15 +39,36 @@ const fn c(key: ChordKey, modifiers: u8) -> Chord {
 }
 
 impl Chord {
-    /// Mac order: control, option, shift, command, then the key (Swift `EditorChord.display`).
+    /// This platform's way (Swift `EditorChord.display`): see [`Chord::display_for`].
     pub fn display(self) -> String {
+        self.display_for(crate::actions::KeyLabels::CURRENT)
+    }
+
+    /// Mac order and symbols: control, option, shift, command, then the key. On Windows the
+    /// editor's Command keys are Ctrl keys: `Ctrl+Shift+S` in the language's key names.
+    pub fn display_for(self, labels: crate::actions::KeyLabels) -> String {
+        if labels == crate::actions::KeyLabels::Windows {
+            use crate::actions::modifiers as hot;
+            let mut bits = 0;
+            for (bit, windows) in [(m::CONTROL | m::COMMAND, hot::CONTROL), (m::OPTION, hot::OPTION), (m::SHIFT, hot::SHIFT)] {
+                if self.modifiers & bit != 0 {
+                    bits |= windows;
+                }
+            }
+            return crate::actions::windows_shortcut(bits, &self.key_text());
+        }
         let mut s = String::new();
         for (bit, symbol) in [(m::CONTROL, "\u{2303}"), (m::OPTION, "\u{2325}"), (m::SHIFT, "\u{21E7}"), (m::COMMAND, "\u{2318}")] {
             if self.modifiers & bit != 0 {
                 s.push_str(symbol);
             }
         }
-        s += &match self.key {
+        s + &self.key_text()
+    }
+
+    /// The key alone, as the keys list writes it.
+    fn key_text(self) -> String {
+        match self.key {
             ChordKey::Space => tr("Space"),
             ChordKey::Escape => tr("Esc"),
             ChordKey::Delete => "\u{232B}".into(),
@@ -59,8 +80,7 @@ impl Chord {
             ChordKey::Home => tr("Home"),
             ChordKey::End => tr("End"),
             ChordKey::Letter(l) => l.to_uppercase().to_string(),
-        };
-        s
+        }
     }
 
     /// The keys in words for screen readers (Swift `EditorChord.spoken`).

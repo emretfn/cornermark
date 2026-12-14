@@ -91,6 +91,8 @@ pub trait System: Send + Sync {
     /// Microphone `id` (`None` = the system default), not yet started, for the Audio pane's level.
     /// Opening it never asks for access: the pane only listens once access is allowed.
     fn open_microphone(&self, id: Option<String>) -> Option<Box<dyn AudioSource>>;
+    /// The alert sound for a key the shortcut recorder refuses (Swift `playRefusedSound`).
+    fn refused_key(&self);
 }
 
 /// The real system. Status reads never prompt.
@@ -98,6 +100,9 @@ pub trait System: Send + Sync {
 pub struct Live;
 
 impl System for Live {
+    fn refused_key(&self) {
+        cornermark_platform::beep();
+    }
     fn screen_permission(&self) -> bool {
         cornermark_platform::screen_capture_allowed()
     }
@@ -121,8 +126,7 @@ impl System for Live {
     }
 
     fn default_save_folder(&self) -> PathBuf {
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
-        home.join("Desktop")
+        crate::places::default_save_folder()
     }
 
     fn version(&self) -> Option<String> {
@@ -202,6 +206,8 @@ pub struct FakeState {
     pub listened: Vec<Option<String>>,
     /// When set, a microphone the pane opens cannot start.
     pub microphone_fails: bool,
+    /// Keys the shortcut recorder refused (each would beep).
+    pub refused_keys: u32,
 }
 
 impl Default for Fake {
@@ -222,6 +228,7 @@ impl Default for Fake {
                 requested: Vec::new(),
                 listened: Vec::new(),
                 microphone_fails: false,
+                refused_keys: 0,
             }),
         }
     }
@@ -238,6 +245,9 @@ impl Fake {
 }
 
 impl System for Fake {
+    fn refused_key(&self) {
+        self.with(|s| s.refused_keys += 1);
+    }
     fn screen_permission(&self) -> bool {
         self.get().screen
     }

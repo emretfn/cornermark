@@ -66,6 +66,13 @@ fn set(source: RecordingSource, on: bool, p: &mut RecordingPreferences) {
 
 /// How to allow a source the system refused (Swift `deniedNote`).
 pub fn denied_note(source: RecordingSource) -> String {
+    if crate::actions::KeyLabels::windows_wording() {
+        match source {
+            RecordingSource::Microphone => return tr("Turn on microphone access in Settings > Privacy & security > Microphone."),
+            RecordingSource::Camera => return tr("Turn on camera access in Settings > Privacy & security > Camera."),
+            _ => {}
+        }
+    }
     match source {
         RecordingSource::Microphone => tr("Turn on Cornermark in System Settings > Privacy & Security > Microphone."),
         RecordingSource::SystemAudio => tr("Turn on Cornermark in System Settings > Privacy & Security > Screen & System Audio Recording."),

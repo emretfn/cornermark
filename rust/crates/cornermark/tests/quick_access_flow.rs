@@ -94,13 +94,15 @@ fn a_capture_shows_a_card_whose_buttons_copy_and_save_and_a_swipe_dismisses_it()
             timer: false,
         },
     );
+    // The card is made off the UI thread once the capture is delivered: the first event on it
+    // waits for it (up to 10 s) instead of assuming it is up by then.
     // The medium card is 220 × 150 with a 40pt shadow margin, so in the overlay's points the
     // card spans (40, 40)–(260, 190). Its row of 36pt buttons starts at (26, 47) in the card,
     // 44pt apart: Copy is centred at (84, 105), Save at (128, 105).
     let events = r#"[
         {"t": 0.1, "shortcut": "ctrl+alt+shift+2"},
         {"t": 0.6, "window": "capture-1", "type": "drag", "x": 100, "y": 50, "dx": 200, "dy": 150, "dur": 0.2},
-        {"t": 1.6, "window": "quick-access-0", "type": "move", "x": 150, "y": 160},
+        {"t": 1.6, "window": "quick-access-0", "key": "quickaccess.card", "wait_s": 10, "type": "move", "x": 150, "y": 160},
         {"t": 1.8, "window": "quick-access-0", "type": "click", "x": 84, "y": 105},
         {"t": 2.0, "window": "quick-access-0", "type": "click", "x": 128, "y": 105},
         {"t": 2.4, "window": "quick-access-0", "type": "wheel", "x": 150, "y": 160, "dx": 40, "dy": 1, "phase": "began"},

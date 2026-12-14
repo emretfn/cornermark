@@ -594,8 +594,7 @@ fn recording_json(r: &RecordingPreferences) -> Value {
 pub fn expand_tilde(path: &str) -> String {
     match path.strip_prefix('~') {
         Some(rest) if rest.is_empty() || rest.starts_with('/') => {
-            let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
-            format!("{home}{rest}")
+            format!("{}{rest}", crate::places::home().display())
         }
         _ => path.to_owned(),
     }

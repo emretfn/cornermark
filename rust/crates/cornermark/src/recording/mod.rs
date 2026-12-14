@@ -232,19 +232,18 @@ pub fn isolated_source(target: RecordingTarget, options: &RecordingOptions) -> R
 }
 
 impl Services {
-    /// ScreenCaptureKit and the native encoder. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT` (the verify skill), the synthetic display instead, saving into
+    /// ScreenCaptureKit and the native encoder. In an isolated instance
+    /// ([`crate::places`], the verify skill), the synthetic display instead, saving into
     /// `<root>/saved`, so a scripted instance never films the developer's screen.
     pub fn live(ask_permission: Arc<dyn Fn() + Send + Sync>, notice: Arc<dyn Fn(Hud) + Send + Sync>) -> Services {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten().map(PathBuf::from);
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
+        let isolated = crate::places::isolated_root();
         let (frame_source, folder, permission): (MakeSource, PathBuf, Arc<dyn Fn() -> bool + Send + Sync>) = match isolated {
             Some(root) => (Arc::new(isolated_source), root.join("saved"), Arc::new(|| true)),
             None => (
                 Arc::new(|target, options| {
                     Ok(Box::new(ScreenFrameSource::new(source_target(target), options.clone())) as Box<dyn FrameSource>)
                 }),
-                home.join("Desktop"),
+                crate::places::default_save_folder(),
                 Arc::new(cornermark_platform::screen_capture_allowed),
             ),
         };
@@ -267,9 +266,7 @@ impl Services {
     /// Where recordings go when the settings name no folder: the Desktop, or `<root>/saved` in
     /// an isolated debug instance (what [`Services::live`] uses).
     pub fn default_folder_for_this_instance() -> Arc<dyn Fn() -> PathBuf + Send + Sync> {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten().map(PathBuf::from);
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
-        let folder = isolated.map_or_else(|| home.join("Desktop"), |root| root.join("saved"));
+        let folder = crate::places::default_save_folder();
         Arc::new(move || folder.clone())
     }
 }
@@ -398,7 +395,7 @@ pub type MakePointer = Arc<dyn Fn() -> Box<dyn cornermark_record::pointer::Point
 /// scripted run never reads the developer's mouse (Swift `env.pointerSource`).
 pub fn pointer_for_this_instance() -> MakePointer {
     use cornermark_record::pointer::{LivePointerSource, PointerSource, ScriptedPointerSource};
-    if audio::isolated() {
+    if crate::places::is_isolated() {
         Arc::new(|| Box::new(ScriptedPointerSource::tour()) as Box<dyn PointerSource>)
     } else {
         Arc::new(|| Box::new(LivePointerSource::default()) as Box<dyn PointerSource>)
@@ -560,6 +557,11 @@ impl Recordings {
             toggles.set_access(crate::capture::record_panel::RecordingSource::Camera, services.access.clone());
         }
         *self.0.camera.lock().unwrap_or_else(|e| e.into_inner()) = Some(services);
+    }
+
+    /// The system pointer as the camera services read it (see [`camera::CameraServices::pointer`]).
+    pub(crate) fn camera_pointer(&self) -> Option<(f64, f64)> {
+        self.0.camera.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|c| (c.pointer)())
     }
 
     /// Where a project's pointer track comes from (R7; Swift `env.pointerSource`). Without it a
@@ -1293,7 +1295,11 @@ impl Inner {
             let access = (services.microphone_access)();
             if access != cornermark_platform::DeviceAccess::Allowed {
                 eprintln!("cornermark: recording microphone unavailable: access={access:?}, recording without it");
-                (self.services.notice)(Hud::warning(&tr("Turn on microphone access in System Settings to record your voice")));
+                (self.services.notice)(Hud::warning(&if crate::actions::KeyLabels::windows_wording() {
+                    tr("Turn on microphone access in Settings to record your voice")
+                } else {
+                    tr("Turn on microphone access in System Settings to record your voice")
+                }));
             } else if let Some(mic) = (services.microphone)(prefs.microphone_id.clone()) {
                 let heard = audio::MicrophoneHearing::new(clock_now());
                 let (h, levels) = (heard.clone(), Mutex::new(audio::MicrophoneLevelLog::default()));

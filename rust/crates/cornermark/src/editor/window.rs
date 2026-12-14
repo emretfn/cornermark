@@ -624,7 +624,7 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
     let pin = IconButton::new("pin", tr("Pin to screen")).build(t).key("toolbar.pin").on_press(|s: &mut EditorWindow, _: &mut Tx| {
         s.pin();
     });
-    let save = IconButton::new("square.and.arrow.down", tr("Save image… (⌘S)")).build(t).key("toolbar.save").on_press(
+    let save = IconButton::new("square.and.arrow.down", shortcut_help(Help::Save)).build(t).key("toolbar.save").on_press(
         |s: &mut EditorWindow, _: &mut Tx| {
             s.save();
         },
@@ -635,7 +635,7 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         .size(ComponentSize::Regular)
         .build(t)
         .key("toolbar.copy")
-        .help(tr("Copy (⌘C)"))
+        .help(shortcut_help(Help::Copy))
         .on_press(|s: &mut EditorWindow, _: &mut Tx| {
             s.copy();
         });
@@ -918,4 +918,26 @@ pub mod scenes {
         ("editor-background", |s| s.pending_scene = Some(background)),
         ("editor-blur", |s| s.pending_scene = Some(blur)),
     ];
+}
+
+/// A toolbar tooltip with its keys.
+enum Help {
+    Save,
+    Copy,
+}
+
+/// The tooltip for `help` with this platform's keys: `(⌘S)` on macOS, `(Ctrl+S)` in the
+/// language's key names on Windows.
+fn shortcut_help(help: Help) -> String {
+    if crate::actions::KeyLabels::windows_wording() {
+        let keys = |key| crate::actions::windows_shortcut(crate::actions::modifiers::CONTROL, key);
+        return match help {
+            Help::Save => cornermark_l10n::tr_args("Save image… ({shortcut})", &[("shortcut", keys("S").into())]),
+            Help::Copy => cornermark_l10n::tr_args("Copy ({shortcut})", &[("shortcut", keys("C").into())]),
+        };
+    }
+    match help {
+        Help::Save => tr("Save image… (⌘S)"),
+        Help::Copy => tr("Copy (⌘C)"),
+    }
 }

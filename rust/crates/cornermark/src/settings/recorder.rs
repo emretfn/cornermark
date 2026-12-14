@@ -2,7 +2,7 @@
 //! Escape cancels, Delete switches the shortcut off, a key with no modifier is refused. Only one
 //! recorder listens at a time, and only to keys sent to this window: no input tap is involved.
 
-use cornermark_l10n::tr;
+use cornermark_l10n::{tr, tr_args};
 use rune::{Key, KeyEvent, Modifier, Mods};
 
 use crate::actions::{ActionId, HotKey, KeyLabels, key_code_named, modifiers};
@@ -47,7 +47,7 @@ impl Recorder {
             Phase::Idle => None,
             Phase::Listening { held: 0 } => Some(waiting_prompt()),
             Phase::Listening { held } => Some(modifier_symbols(held, labels) + "\u{2026}"),
-            Phase::Refused => Some(modifier_hint()),
+            Phase::Refused => Some(modifier_hint(labels)),
         }
     }
 
@@ -92,20 +92,38 @@ pub fn waiting_prompt() -> String {
     tr("Type shortcut\u{2026}")
 }
 
-/// Swift `ShortcutRecorderView.modifierHint`.
-pub fn modifier_hint() -> String {
-    tr("Add \u{2303} \u{2325} \u{21E7} or \u{2318}")
+/// Swift `ShortcutRecorderView.modifierHint`; on Windows the keys' localized names.
+pub fn modifier_hint(labels: KeyLabels) -> String {
+    use crate::actions::windows_key_name as name;
+    match labels {
+        KeyLabels::Mac => tr("Add \u{2303} \u{2325} \u{21E7} or \u{2318}"),
+        KeyLabels::Windows => tr_args(
+            "Add {ctrl}, {alt}, {shift} or {win}",
+            &[
+                ("ctrl", name(modifiers::CONTROL).into()),
+                ("alt", name(modifiers::OPTION).into()),
+                ("shift", name(modifiers::SHIFT).into()),
+                ("win", name(modifiers::COMMAND).into()),
+            ],
+        ),
+    }
 }
 
 /// The held modifiers, Mac order (Swift `HotKey.modifierSymbols`), or Windows words.
 pub fn modifier_symbols(bits: u32, labels: KeyLabels) -> String {
-    let order = [
-        (modifiers::CONTROL, "\u{2303}", "Ctrl+"),
-        (modifiers::OPTION, "\u{2325}", "Alt+"),
-        (modifiers::SHIFT, "\u{21E7}", "Shift+"),
-        (modifiers::COMMAND, "\u{2318}", "Win+"),
-    ];
-    order.into_iter().filter(|(bit, _, _)| bits & bit != 0).map(|(_, mac, win)| if labels == KeyLabels::Mac { mac } else { win }).collect()
+    match labels {
+        KeyLabels::Mac => [
+            (modifiers::CONTROL, "\u{2303}"),
+            (modifiers::OPTION, "\u{2325}"),
+            (modifiers::SHIFT, "\u{21E7}"),
+            (modifiers::COMMAND, "\u{2318}"),
+        ]
+        .into_iter()
+        .filter(|(bit, _)| bits & bit != 0)
+        .map(|(_, mac)| mac)
+        .collect(),
+        KeyLabels::Windows => crate::actions::windows_modifiers(bits).into_iter().map(|n| n + "+").collect(),
+    }
 }
 
 /// Carbon bits for what is held. On macOS `cmd` is ⌘; elsewhere `cmd` comes with Ctrl and the

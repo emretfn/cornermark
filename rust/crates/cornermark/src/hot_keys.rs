@@ -43,6 +43,7 @@ impl Failure {
     fn message(self) -> String {
         match self {
             Failure::Duplicate(other) => tr_args("Same shortcut as {action}", &[("action", actions::spec(other).title().into())]),
+            Failure::Registration(RegisterError::Taken) if actions::KeyLabels::windows_wording() => tr("Taken by another app or Windows"),
             Failure::Registration(RegisterError::Taken) => tr("Taken by another app or macOS"),
             Failure::Registration(RegisterError::Code(code)) => {
                 tr_args("Registration failed (error {code})", &[("code", code.to_string().into())])

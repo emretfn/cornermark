@@ -301,6 +301,9 @@ fn sidebar(s: &SettingsWindow, t: Theme) -> El {
 /// Keys go to a shortcut being recorded first (Swift `ShortcutRecorderView.keyDown`).
 fn on_key(s: &mut SettingsWindow, e: &KeyEvent, tx: &mut Tx) -> bool {
     let Some(outcome) = s.recorder.key(e, tx.key_base()) else { return false };
+    if s.recorder.phase == super::recorder::Phase::Refused && !matches!(e.key, rune::Key::Modifier { .. }) {
+        s.system.refused_key();
+    }
     if let Some((id, key)) = outcome {
         panes::set_shortcut(s, id, key);
     }

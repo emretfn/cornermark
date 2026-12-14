@@ -207,13 +207,33 @@ enum HistoryFixtures {
                              tile.locale = L10n.locale
                              tile.timeZone = utc
                              tile.setLocalizedDateFormatFromTemplate(calendar.isDate(at, inSameDayAs: now) ? "HH:mm:ss" : "d MMM HH:mm")
-                             var menu = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)
-                             menu.timeZone = utc
-                             return ["at": .double(at.timeIntervalSinceReferenceDate), "tile": .string(tile.string(from: at)), "menu": .string(at.formatted(menu))]
+                             return ["at": .double(at.timeIntervalSinceReferenceDate), "tile": .string(tile.string(from: at)), "menu": .string(menuDate(at))]
                          })])
         }
         L10n.setLanguage(.en, current: Locale(identifier: "en_US"))
         return .array(rows)
+    }
+
+    /// The menu panel's `Date.FormatStyle(date: .abbreviated, time: .shortened)` in the Gregorian calendar, written
+    /// through its skeleton (`yMMMdjmm` with the hour's default digits) so every process gives the same bytes. Under
+    /// XCTest, ICU's pattern for Hindi uses a flexible day period ("दोपहर", `B`) where the app, a plain executable,
+    /// writes the a.m./p.m. marker ("अ", `a`); the pattern is written with `a` in both.
+    static func menuDate(_ at: Date) -> String {
+        let menu = DateFormatter()
+        menu.locale = Locale(identifier: L10n.locale.identifier + (L10n.locale.identifier.contains("@") ? ";" : "@") + "calendar=gregorian")
+        menu.timeZone = utc
+        menu.setLocalizedDateFormatFromTemplate("yMMMdjmm")
+        var pattern = "", quoted = false, last: Character?
+        for c in menu.dateFormat {
+            if c == "'" { quoted.toggle() }
+            if !quoted, c == "H" || c == "h", last == c { continue }
+            // A flexible day period (B, b) is an a.m./p.m. marker in the app.
+            let kept: Character = !quoted && (c == "B" || c == "b") ? "a" : c
+            pattern.append(kept)
+            last = kept
+        }
+        menu.dateFormat = pattern
+        return menu.string(from: at)
     }
 
     /// Index files Swift reads, and ones it refuses (and then rebuilds history from the folders).

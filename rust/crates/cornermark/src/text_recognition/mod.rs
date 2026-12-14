@@ -94,11 +94,11 @@ pub struct Services {
 }
 
 impl Services {
-    /// The system's recognizer and clipboard. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT`, a private clipboard that never reaches the system's (as the
+    /// The system's recognizer and clipboard. In an isolated instance
+    /// ([`crate::places`]), a private clipboard that never reaches the system's (as the
     /// capture's isolated outputs).
     pub fn live() -> Services {
-        let isolated = cfg!(debug_assertions) && std::env::var_os(crate::settings::ISOLATED_ROOT).is_some();
+        let isolated = crate::places::is_isolated();
         let copy_text: Arc<dyn Fn(&str) -> bool + Send + Sync> = if isolated {
             Arc::new(|_| true)
         } else {

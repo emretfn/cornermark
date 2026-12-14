@@ -226,7 +226,8 @@ pub struct UpdateAlert {
 /// What the updater shows outside the menu: short notices (Swift's HUD), the install question and
 /// failure alerts.
 pub trait UpdateUi: Send + Sync {
-    fn notice(&self, text: &str);
+    /// A short notice in the HUD (Swift `hud.show`).
+    fn notice(&self, hud: crate::capture::output::Hud);
     /// Asks whether to install `release`; true for Install and Relaunch.
     fn confirm(&self, release: &AppRelease, running: Option<AppVersion>) -> bool;
     /// Shows a failure; true when the user asks for the release page.
@@ -234,11 +235,17 @@ pub trait UpdateUi: Send + Sync {
 }
 
 /// The running app's: native message dialogs. Notices go to the log until the HUD is ported (C2).
-pub struct LiveUi;
+pub struct LiveUi {
+    /// Where notices show; `None` writes them to the log only.
+    pub huds: Option<crate::hud::Huds>,
+}
 
 impl UpdateUi for LiveUi {
-    fn notice(&self, text: &str) {
-        eprintln!("cornermark: {text}");
+    fn notice(&self, hud: crate::capture::output::Hud) {
+        eprintln!("cornermark: {}", hud.message);
+        if let Some(huds) = &self.huds {
+            huds.show(hud);
+        }
     }
 
     fn confirm(&self, release: &AppRelease, running: Option<AppVersion>) -> bool {
@@ -288,8 +295,8 @@ impl FakeUi {
 }
 
 impl UpdateUi for FakeUi {
-    fn notice(&self, text: &str) {
-        self.notices.lock().unwrap_or_else(|e| e.into_inner()).push(text.to_owned());
+    fn notice(&self, hud: crate::capture::output::Hud) {
+        self.notices.lock().unwrap_or_else(|e| e.into_inner()).push(hud.message);
     }
     fn confirm(&self, release: &AppRelease, _: Option<AppVersion>) -> bool {
         self.confirmations.lock().unwrap_or_else(|e| e.into_inner()).push(release.clone());

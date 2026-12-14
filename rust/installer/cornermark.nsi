@@ -167,6 +167,13 @@ Section "${NAME}"
   !insertmacro OpenWith ".mp4" "${PROGID}.Video"
   !insertmacro OpenWith ".mov" "${PROGID}.Video"
 
+  ; Record Project folders (.cornermarkvideo): a folder has no extension association on Windows,
+  ; so a folder verb, shown only on folders named *.cornermarkvideo, opens one in the app.
+  WriteRegStr HKCU "${CLASSES}\Directory\shell\${PROGID}.Project" "MUIVerb" "Open in ${NAME}"
+  WriteRegStr HKCU "${CLASSES}\Directory\shell\${PROGID}.Project" "AppliesTo" 'System.FileName:"*.cornermarkvideo"'
+  WriteRegStr HKCU "${CLASSES}\Directory\shell\${PROGID}.Project" "Icon" "$INSTDIR\${EXE},0"
+  WriteRegStr HKCU "${CLASSES}\Directory\shell\${PROGID}.Project\command" "" '${COMMAND}'
+
   ; SHCNE_ASSOCCHANGED: Explorer re-reads the associations.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
@@ -183,6 +190,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "${CLASSES}\${PROGID}.Image"
   DeleteRegKey HKCU "${CLASSES}\${PROGID}.Video"
   DeleteRegKey HKCU "${CLASSES}\Applications\${EXE}"
+  DeleteRegKey HKCU "${CLASSES}\Directory\shell\${PROGID}.Project"
   !insertmacro NoOpenWith ".png" "${PROGID}.Image"
   !insertmacro NoOpenWith ".jpg" "${PROGID}.Image"
   !insertmacro NoOpenWith ".jpeg" "${PROGID}.Image"

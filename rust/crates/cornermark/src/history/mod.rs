@@ -39,13 +39,11 @@ pub const THUMBNAIL_LIMIT: usize = 600;
 pub const MAINTENANCE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 /// The history folder: `~/Library/Application Support/<name>/History` on macOS, `%APPDATA%\<name>\History`
-/// on Windows (beside `settings.json`). In a debug build run with `CORNERMARK_ISOLATED_ROOT`,
+/// on Windows (beside `settings.json`). In an isolated instance ([`crate::places`]),
 /// `<root>/History` (Swift `AppEnvironment.isolated`).
 pub fn location(id: crate::identity::Identity) -> Option<PathBuf> {
-    if cfg!(debug_assertions)
-        && let Some(root) = std::env::var_os(crate::settings::ISOLATED_ROOT)
-    {
-        return Some(PathBuf::from(root).join("History"));
+    if let Some(root) = crate::places::isolated_root() {
+        return Some(root.join("History"));
     }
     crate::settings::location(id).and_then(|settings| settings.parent().map(|dir| dir.join("History")))
 }
@@ -568,16 +566,27 @@ pub fn install(
         }
     };
     let history = History::new(store, settings, services, Some(capturer.huds()), cards.clone());
+    // The entry is written before the capture is copied, saved or shown (Swift `handleCaptured`).
+    let writer = history.clone();
+    capturer.store_with(move |shot| {
+        let record = writer.add(&shot.image, shot.kind, shot.point_scale, None)?;
+        let folder = writer.store().paths(&record).directory;
+        Some(output::StoredCapture { record, folder })
+    });
     let listed = history.clone();
     capturer.on_delivered(move |shot, done| {
-        // The card Quick Access just made for this capture shows the same picture.
-        let card =
-            done.show_card.then(|| cards.as_ref().and_then(|c| c.cards().into_iter().find(|card| card.image == shot.image))).flatten();
-        match &done.recording {
+        if let Some(stored) = &done.stored {
+            // The card Quick Access just made for this capture shows the entry.
+            let card = done.show_card.then(|| cards.as_ref().and_then(|c| c.card_of(stored.record.id))).flatten();
+            if let Some(card) = card {
+                listed.link_card(stored.record.id, card);
+            }
+        } else if let Some(recording) = &done.recording {
             // A saved recording is listed as a video, its first frame as the picture (R2).
-            Some(recording) => listed.add_recording(&shot.image, recording, shot.kind, card.map(|c| c.id)),
-            None => listed.add(&shot.image, shot.kind, shot.point_scale, card.map(|c| c.id)),
-        };
+            let card =
+                done.show_card.then(|| cards.as_ref().and_then(|c| c.cards().into_iter().find(|card| card.image == shot.image))).flatten();
+            listed.add_recording(&shot.image, recording, shot.kind, card.map(|c| c.id));
+        }
     });
     let shell = app.handle();
     let for_shell = history.clone();

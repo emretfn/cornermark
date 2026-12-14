@@ -13,5 +13,5 @@ pub mod system;
 pub mod window;
 
 pub use model::*;
-pub use store::{ISOLATED_ROOT, SettingsStore, SharedStore, location, lock, open_for, shared};
+pub use store::{SettingsStore, SharedStore, location, lock, open_for, shared};
 pub use window::{HotKeyStatus, Pane, SettingsWindow};

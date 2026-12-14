@@ -19,6 +19,7 @@ pub mod migration;
 mod panel;
 pub mod permission;
 pub mod pins;
+pub mod places;
 pub mod quick_access;
 pub mod recording;
 pub mod settings;
@@ -181,12 +182,13 @@ pub fn run() {
             app.handle().update(move |s, _| launch::open(s, &files));
         }
     }
+    let update_huds = hud::Huds::new(app.handle());
     let service = updates::live_service();
     let window_service = service.clone();
     app.handle().update(move |s, _| {
         s.settings = shell_store;
         s.updates.service = service;
-        s.updates.ui = std::sync::Arc::new(updates::LiveUi);
+        s.updates.ui = std::sync::Arc::new(updates::LiveUi { huds: Some(update_huds) });
     });
     settings::live::install(&mut app, store, hot_keys);
     whats_new::live::install(&mut app, window_service);
@@ -197,7 +199,7 @@ pub fn run() {
     }));
     let mut card_services = quick_access::Services::live(capture_services.outputs.clone());
     let pin_services = pins::Services::live(capture_services.outputs.clone());
-    let isolated = cfg!(debug_assertions) && std::env::var_os(settings::ISOLATED_ROOT).is_some();
+    let isolated = places::is_isolated();
     let mut history_services = history::Services::live(capture_services.outputs.clone(), isolated);
     let editor_outputs = capture_services.outputs.clone();
     let capturer = capture::install(&mut app, store_for_capture.clone(), capture_services);

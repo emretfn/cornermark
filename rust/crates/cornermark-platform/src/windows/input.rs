@@ -1,14 +1,23 @@
 //! Low-level mouse and keyboard hooks on a thread of their own with its own message loop. They only
 //! observe: every event is passed on unchanged. Windows has no permission for them and no
 //! secure-input flag, and reports no key repeats, so a key still held down counts as a repeat.
+//!
+//! In place of secure input, every key is checked against the focused element's UI Automation
+//! `IsPassword`: a key typed into a password field reaches the handler secure and without its
+//! characters, as on macOS. The check runs on a worker thread of its own (a UI Automation call
+//! may take longer than a low-level hook is allowed), and clicks go through the same worker so
+//! the handler still hears everything in order.
 
 use std::collections::HashSet;
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, Sender};
 use std::thread::JoinHandle;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN,
     VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT,
@@ -19,11 +28,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_KEYUP, WM_LBUTTONDOWN, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
-use crate::input::{InputHandler, RawInput, RawKey, WatchError};
+use crate::input::{FocusProbe, InputHandler, RawInput, RawKey, WatchError, guard_key};
 
-/// The one watch's handler and the keys held down.
+/// The one watch's worker queue and the keys held down.
 struct Sink {
-    deliver: InputHandler,
+    queue: Sender<RawInput>,
     down: HashSet<u32>,
 }
 
@@ -50,7 +59,9 @@ pub fn request_access() -> bool {
 }
 
 pub fn watch(clicks: bool, keys: bool, deliver: InputHandler) -> Result<Watch, WatchError> {
-    *SINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(Sink { deliver, down: HashSet::new() });
+    let (queue, inputs) = std::sync::mpsc::channel();
+    std::thread::spawn(move || pass_on(inputs, deliver));
+    *SINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(Sink { queue, down: HashSet::new() });
     let (tx, rx) = std::sync::mpsc::channel::<Result<u32, String>>();
     let join = std::thread::spawn(move || {
         // SAFETY: the hook procedures are plain functions for the life of the process; the hooks
@@ -98,10 +109,41 @@ pub fn watch(clicks: bool, keys: bool, deliver: InputHandler) -> Result<Watch, W
     }
 }
 
+/// Hands an event from a hook to the worker; the hook returns at once.
 fn deliver(input: RawInput) {
-    let deliver = SINK.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.deliver.clone());
-    if let Some(deliver) = deliver {
-        deliver(input);
+    if let Some(s) = SINK.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        let _ = s.queue.send(input);
+    }
+}
+
+/// The focused element's `IsPassword`, through UI Automation on the worker's thread. No answer
+/// (no focus, no UI Automation) counts as no password field.
+struct UiAutomationFocus(Option<IUIAutomation>);
+
+impl FocusProbe for UiAutomationFocus {
+    fn password_field_focused(&self) -> bool {
+        // SAFETY: plain COM reads on the thread that created the object.
+        self.0.as_ref().is_some_and(|a| unsafe { a.GetFocusedElement().and_then(|e| e.CurrentIsPassword()) }.is_ok_and(|b| b.as_bool()))
+    }
+}
+
+/// The worker: checks each key against the focus, then hands every event to the handler. Ends
+/// when the watch drops its queue.
+fn pass_on(inputs: Receiver<RawInput>, handler: InputHandler) {
+    // SAFETY: COM is set up for this thread and torn down on it below; the automation object is
+    // only used here and released before that.
+    let init = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    let focus = UiAutomationFocus(unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok());
+    for input in inputs {
+        handler(match input {
+            RawInput::Key(key) => RawInput::Key(guard_key(key, &focus)),
+            press => press,
+        });
+    }
+    drop(focus);
+    if init.is_ok() {
+        // SAFETY: pairs with the successful CoInitializeEx above, on the same thread.
+        unsafe { CoUninitialize() };
     }
 }
 

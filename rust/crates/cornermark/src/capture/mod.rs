@@ -77,8 +77,7 @@ impl Outputs for LiveOutputs {
         cornermark_platform::local_now()
     }
     fn default_save_folder(&self) -> PathBuf {
-        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default();
-        home.join("Desktop")
+        crate::places::default_save_folder()
     }
 }
 
@@ -102,15 +101,15 @@ impl Outputs for IsolatedOutputs {
 }
 
 impl Services {
-    /// The system: ScreenCaptureKit, the clipboard, the Desktop. In a debug build run with
-    /// `CORNERMARK_ISOLATED_ROOT` (the verify skill), no display at all, so a capture link fails
+    /// The system: ScreenCaptureKit, the clipboard, the Desktop. In an isolated instance
+    /// ([`crate::places`], the verify skill), no display at all, so a capture link fails
     /// instead of picturing the developer's screen (Swift `AppEnvironment.isolated`).
     pub fn live(ask_permission: Arc<dyn Fn() + Send + Sync>) -> Services {
-        let isolated = cfg!(debug_assertions).then(|| std::env::var_os(crate::settings::ISOLATED_ROOT)).flatten();
+        let isolated = crate::places::isolated_root();
         // A scripted instance never takes the focus or watches keys (Swift `.offscreen`).
         let (source, outputs, desktop): (Arc<dyn ScreenSource>, Arc<dyn Outputs>, Arc<dyn Desktop>) = match isolated {
             Some(root) => {
-                let saved = PathBuf::from(root).join("saved");
+                let saved = root.join("saved");
                 let _ = std::fs::create_dir_all(&saved);
                 (
                     Arc::new(FakeScreenSource::new(Vec::new())),
@@ -156,6 +155,8 @@ struct Inner {
     last_selection: Mutex<Option<Rect>>,
     scrolling: scrolling::Scrolling,
     delivered: Mutex<Vec<Delivered>>,
+    /// Writes a capture's history entry before it is delivered ([`Capturer::store_with`]).
+    store: Mutex<Option<Store>>,
     /// What the capture under way does with its picture instead of delivering it ([`Capturer::begin_with`]).
     completion: Mutex<Option<Completion>>,
     me: OnceLock<Weak<Inner>>,
@@ -197,6 +198,9 @@ type Completion = Box<dyn FnOnce(session::CaptureOutput) + Send>;
 /// the capture's worker thread.
 pub type Delivered = Arc<dyn Fn(&session::CaptureOutput, &output::Delivery) + Send + Sync>;
 
+/// Writes a capture's history entry ([`Capturer::store_with`]).
+type Store = Arc<dyn Fn(&session::CaptureOutput) -> Option<output::StoredCapture> + Send + Sync>;
+
 /// The overlay name of display `id`'s pane: headless scripts select a pane by it.
 pub fn pane_name(id: u32) -> &'static str {
     static NAMES: Mutex<Option<HashMap<u32, &'static str>>> = Mutex::new(None);
@@ -224,6 +228,7 @@ impl Capturer {
             last_selection: Mutex::default(),
             scrolling: scrolling::Scrolling::default(),
             delivered: Mutex::default(),
+            store: Mutex::default(),
             completion: Mutex::default(),
             me: OnceLock::new(),
             on_record: Mutex::default(),
@@ -400,19 +405,18 @@ impl Capturer {
         self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::new(f));
     }
 
+    /// Writes each capture's history entry before it is copied, saved or shown (Swift
+    /// `handleCaptured`): `store` answers the entry, or `None` when it could not be written (it
+    /// shows why), and then the capture goes no further.
+    pub fn store_with(&self, store: impl Fn(&session::CaptureOutput) -> Option<output::StoredCapture> + Send + Sync + 'static) {
+        *self.0.store.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(store));
+    }
+
     /// Copies and saves a picture made elsewhere (a video frame exported from the video editor)
     /// as the settings say, and hands it to the delivery listeners, as a capture is (Swift
     /// `handleCaptured`). Any thread.
     pub fn deliver_picture(&self, shot: session::CaptureOutput) {
-        let settings = lock(&self.0.settings).value().clone();
-        let done = output::deliver(&shot.image, &settings, self.0.services.outputs.as_ref());
-        if let Some(hud) = done.hud.clone() {
-            self.0.huds.show(hud);
-        }
-        let listeners = self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        for listener in listeners {
-            listener(&shot, &done);
-        }
+        self.0.deliver_capture(&shot);
     }
 
     /// Hands a saved recording to the delivery listeners, as a capture is after [`output::deliver`]
@@ -741,6 +745,28 @@ impl Inner {
         });
     }
 
+    /// Writes the history entry, then copies and saves as the settings say and tells the
+    /// listeners, in Swift `handleCaptured`'s order. Stops when the entry cannot be written.
+    fn deliver_capture(&self, shot: &session::CaptureOutput) {
+        let store = self.store.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let stored = match store {
+            Some(store) => match store(shot) {
+                Some(stored) => Some(stored),
+                None => return,
+            },
+            None => None,
+        };
+        let settings = lock(&self.settings).value().clone();
+        let done = output::Delivery { stored, ..output::deliver(&shot.image, &settings, self.services.outputs.as_ref()) };
+        if let Some(hud) = done.hud.clone() {
+            self.huds.show(hud);
+        }
+        let listeners = self.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        for listener in listeners {
+            listener(shot, &done);
+        }
+    }
+
     /// Copies and saves a capture as the settings say, or reports why there is none. Any thread.
     fn deliver(&self, serial: u64, outcome: Outcome) {
         match outcome {
@@ -749,15 +775,7 @@ impl Inner {
                     then(shot);
                     return;
                 }
-                let settings = lock(&self.settings).value().clone();
-                let done = output::deliver(&shot.image, &settings, self.services.outputs.as_ref());
-                if let Some(hud) = done.hud.clone() {
-                    self.huds.show(hud);
-                }
-                let listeners = self.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                for listener in listeners {
-                    listener(&shot, &done);
-                }
+                self.deliver_capture(&shot);
             }
             Outcome::Cancelled => {}
             Outcome::Failed(failure) => self.failed(serial, failure),

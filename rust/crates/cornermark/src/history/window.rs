@@ -80,6 +80,7 @@ impl Action {
             Action::Copy => tr("Copy"),
             Action::Edit => tr("Edit"),
             Action::Restore => tr("Show Overlay"),
+            Action::Reveal if crate::actions::KeyLabels::windows_wording() => tr("Show in Explorer"),
             Action::Reveal => tr("Reveal in Finder"),
             Action::MakeGif => tr("Convert to GIF"),
             Action::Delete => tr("Delete"),

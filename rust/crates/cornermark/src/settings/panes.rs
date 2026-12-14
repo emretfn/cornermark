@@ -9,6 +9,7 @@ use cornermark_design::{
     text as type_,
 };
 use cornermark_l10n::{Language, tr, tr_args, tr_ctx, tr_plural, tr_plural_args};
+use cornermark_platform::SUPPORTS;
 use rune::{Cx, El, Tx, el, text};
 
 use super::editor_keys;
@@ -207,9 +208,9 @@ fn general(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
         None => tr("Checks GitHub at launch and once a day, and sends no personal data."),
     };
 
-    vec![
-        Group::new(vec![row_of(tr("Language"), None, language)]),
-        Group::titled(
+    [
+        Some(Group::new(vec![row_of(tr("Language"), None, language)])),
+        Some(Group::titled(
             tr("Startup"),
             vec![row_of(
                 tr("Launch Cornermark at login"),
@@ -218,25 +219,34 @@ fn general(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
                     v.launch_at_login = on
                 }),
             )],
+        )),
+        Some(Group::titled(tr("After capture"), after_rows)),
+        Some(
+            Group::titled(
+                tr("Save"),
+                vec![
+                    Row {
+                        title: tr("Save folder"),
+                        caption: Some(Caption::new(folder).key("general.folder").truncate_middle()),
+                        control: Some(folder_buttons),
+                    },
+                    row_of(tr("Format"), None, format),
+                ],
+            )
+            .footer(tr_args("Files are named {pattern}", &[("pattern", "Cornermark YYYY-MM-DD at HH.MM.SS.png".into())])),
         ),
-        Group::titled(tr("After capture"), after_rows),
-        Group::titled(
-            tr("Save"),
-            vec![
-                Row { title: tr("Save folder"), caption: Some(Caption::new(folder).key("general.folder")), control: Some(folder_buttons) },
-                row_of(tr("Format"), None, format),
-            ],
-        )
-        .footer(tr_args("Files are named {pattern}", &[("pattern", "Cornermark YYYY-MM-DD at HH.MM.SS.png".into())])),
-        Group::titled(
-            tr("Feedback"),
-            vec![row_of(
-                tr("Play a sound after capture"),
-                None,
-                checkbox(t, "general.sound", &tr("Play a sound after capture"), v.play_sound, true, |v, on| v.play_sound = on),
-            )],
-        ),
-        Group::titled(
+        // Windows has no capture sound: the setting is hidden there.
+        SUPPORTS.capture_sound.then(|| {
+            Group::titled(
+                tr("Feedback"),
+                vec![row_of(
+                    tr("Play a sound after capture"),
+                    None,
+                    checkbox(t, "general.sound", &tr("Play a sound after capture"), v.play_sound, true, |v, on| v.play_sound = on),
+                )],
+            )
+        }),
+        Some(Group::titled(
             tr("Updates"),
             vec![row_of(
                 tr("Check for updates automatically"),
@@ -250,8 +260,11 @@ fn general(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
                     |v, on| v.check_for_updates_automatically = on,
                 ),
             )],
-        ),
+        )),
     ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 // MARK: Shortcuts
@@ -308,7 +321,8 @@ fn shortcuts(s: &W, v: &Settings, t: Theme) -> Vec<Group> {
             hstack(space::S8, [reset, recorder_view(s, t, id, &title, key, labels)]),
         ));
     }
-    let mut groups = vec![Group::titled(tr("Anywhere on your Mac"), rows)];
+    let anywhere = if crate::actions::KeyLabels::windows_wording() { tr("Anywhere on your PC") } else { tr("Anywhere on your Mac") };
+    let mut groups = vec![Group::titled(anywhere, rows)];
     for group in editor_keys::Group::ALL {
         let rows = editor_keys::ALL
             .iter()
@@ -372,7 +386,7 @@ pub fn recorder_prompt(phase: Phase, labels: KeyLabels) -> Option<String> {
 
 /// The prompts the recorder can show (for checks that every string is translated).
 pub fn recorder_prompts() -> [String; 2] {
-    [waiting_prompt(), modifier_hint()]
+    [waiting_prompt(), modifier_hint(crate::actions::KeyLabels::CURRENT)]
 }
 
 // MARK: Quick Access
@@ -442,39 +456,47 @@ fn quick_access(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
 // MARK: Capture
 
 fn capture(v: &Settings, t: Theme) -> Vec<Group> {
-    vec![Group::new(vec![
+    // Windows captures windows without their shadow: the setting is hidden there.
+    let shadow = SUPPORTS.window_shadow.then(|| {
         row_of(
             tr("Include window shadow"),
             Some(Caption::new(tr("Hold Option while clicking a window to flip this once."))),
             checkbox(t, "capture.shadow", &tr("Include window shadow"), v.window_shadow, true, |v, on| v.window_shadow = on),
-        ),
-        row_of(
-            tr("Timer"),
-            None,
-            stepper(
-                t,
-                "capture.timer",
-                &tr("Timer"),
-                v.timer_seconds,
-                tr_plural("{count} second", "{count} seconds", v.timer_seconds),
-                (1, 60),
-                |v, n| v.timer_seconds = n,
-            ),
-        ),
-        row_of(
-            tr("Keep history"),
-            Some(Caption::new(tr("Older captures are deleted when Cornermark starts and once a day."))),
-            stepper(
-                t,
-                "capture.retention",
-                &tr("Keep history"),
-                v.retention_days,
-                tr_plural("{count} day", "{count} days", v.retention_days),
-                (1, 365),
-                |v, n| v.retention_days = n,
-            ),
-        ),
-    ])]
+        )
+    });
+    vec![Group::new(
+        shadow
+            .into_iter()
+            .chain([
+                row_of(
+                    tr("Timer"),
+                    None,
+                    stepper(
+                        t,
+                        "capture.timer",
+                        &tr("Timer"),
+                        v.timer_seconds,
+                        tr_plural("{count} second", "{count} seconds", v.timer_seconds),
+                        (1, 60),
+                        |v, n| v.timer_seconds = n,
+                    ),
+                ),
+                row_of(
+                    tr("Keep history"),
+                    Some(Caption::new(tr("Older captures are deleted when Cornermark starts and once a day."))),
+                    stepper(
+                        t,
+                        "capture.retention",
+                        &tr("Keep history"),
+                        v.retention_days,
+                        tr_plural("{count} day", "{count} days", v.retention_days),
+                        (1, 365),
+                        |v, n| v.retention_days = n,
+                    ),
+                ),
+            ])
+            .collect(),
+    )]
 }
 
 // MARK: Recording
@@ -733,21 +755,28 @@ fn recording(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
                     Some(Caption::new(tr("Darkens the rest of the screen while an area records. The video never shows it."))),
                     check("recording.dim", tr("Dim outside the area"), r.dim_outside, true, |v, on| v.recording.dim_outside = on),
                 ),
+            ]
+            .into_iter()
+            // Windows can leave neither out of a recording: the settings are hidden there.
+            .chain(SUPPORTS.hide_desktop_icons.then(|| {
                 row_of(
                     tr("Keep desktop icons out of the video"),
                     Some(Caption::new(tr("Finder windows are still recorded."))),
                     check("recording.desktopIcons", tr("Keep desktop icons out of the video"), r.hide_desktop_icons, true, |v, on| {
                         v.recording.hide_desktop_icons = on
                     }),
-                ),
+                )
+            }))
+            .chain(SUPPORTS.hide_notifications.then(|| {
                 row_of(
                     tr("Keep notifications out of the video"),
                     Some(Caption::new(tr("Notifications still appear on your screen."))),
                     check("recording.notifications", tr("Keep notifications out of the video"), r.hide_notifications, true, |v, on| {
                         v.recording.hide_notifications = on
                     }),
-                ),
-            ],
+                )
+            }))
+            .collect(),
         )
         .footer(tr("The display stays awake while recording.")),
         Group::titled(
@@ -776,7 +805,7 @@ fn recording(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
                     Some(Caption::new(tr("Keys typed in password fields are never shown or saved."))),
                     check("recording.keys", tr("Show keystrokes"), keys_on, true, |v, on| v.recording.keystrokes.is_visible = on),
                 ),
-                row_of(tr("Keys"), Some(Caption::new(tr("Shortcuts only shows keys pressed with Command or Control."))), key_mode),
+                row_of(tr("Keys"), Some(Caption::new(shortcuts_only_note())), key_mode),
                 row_of(tr("Badge"), None, badge),
             ],
         ),
@@ -844,6 +873,8 @@ fn audio(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
     };
     let note = if access == Access::Allowed {
         tr("Cornermark listens only while it records, or while this pane shows the level.")
+    } else if blocking && access == Access::Denied && crate::actions::KeyLabels::windows_wording() {
+        tr("Your voice is not recorded. Turn on microphone access in Settings > Privacy & security > Microphone, then try again.")
     } else if blocking && access == Access::Denied {
         tr("Your voice is not recorded. Turn on Cornermark in System Settings > Privacy & Security > Microphone, then try again.")
     } else if blocking {
@@ -865,7 +896,7 @@ fn audio(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
         access_row.push(small_button(
             t,
             "audio.access.open",
-            tr("Open System Settings"),
+            open_settings_title(),
             if blocking { ButtonVariant::Primary } else { ButtonVariant::Secondary },
             |s, _| s.system.open_privacy_pane(PrivacyPane::Microphone),
         ));
@@ -924,7 +955,11 @@ fn audio(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
             tr("System audio"),
             vec![row_of(
                 tr("Record system audio"),
-                Some(Caption::new(tr("Records what your Mac plays, with no extra software. Cornermark\u{2019}s own sounds are left out."))),
+                Some(Caption::new(if crate::actions::KeyLabels::windows_wording() {
+                    tr("Records what your PC plays, with no extra software. Cornermark\u{2019}s own sounds are left out.")
+                } else {
+                    tr("Records what your Mac plays, with no extra software. Cornermark\u{2019}s own sounds are left out.")
+                })),
                 checkbox(t, "audio.system", &tr("Record system audio"), a.system_audio, true, |v, on| v.recording.audio.system_audio = on),
             )],
         )
@@ -996,6 +1031,9 @@ fn camera(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
         Access::Allowed => tr("Cornermark uses the camera only while it records with the camera on."),
         Access::NotAsked if blocking => tr("Recordings leave the camera out until you allow it. Click Allow Camera Access."),
         Access::NotAsked => tr("macOS asks the first time you turn the camera on."),
+        Access::Denied if blocking && crate::actions::KeyLabels::windows_wording() => {
+            tr("Recordings leave the camera out. Turn on camera access in Settings > Privacy & security > Camera.")
+        }
         Access::Denied if blocking => {
             tr("Recordings leave the camera out. Turn on Cornermark in System Settings > Privacy & Security > Camera.")
         }
@@ -1003,7 +1041,7 @@ fn camera(s: &W, v: &Settings, t: Theme, cx: &Cx<W>) -> Vec<Group> {
     };
     let mut access_row = vec![status_dot(t, role), status_text(t, "camera.access", words, role)];
     if access != Access::Allowed {
-        let title = if access == Access::NotAsked { tr("Allow Camera Access") } else { tr("Open System Settings") };
+        let title = if access == Access::NotAsked { tr("Allow Camera Access") } else { open_settings_title() };
         access_row.push(small_button(
             t,
             "camera.access.button",
@@ -1110,4 +1148,22 @@ fn permissions(s: &W, t: Theme) -> Vec<Group> {
         row_of(tr("Global shortcuts"), None, text(summary).key("permissions.shortcuts").font(type_::BODY).color(t.c(summary_role))),
         Row { title: String::new(), caption: None, control: Some(buttons) },
     ])]
+}
+
+/// The button that opens the system's privacy settings: "Open Settings" on Windows.
+fn open_settings_title() -> String {
+    if crate::actions::KeyLabels::windows_wording() { tr("Open Settings") } else { tr("Open System Settings") }
+}
+
+/// What Shortcuts only keeps: Command or Control keys on macOS, Ctrl or Win keys on Windows.
+fn shortcuts_only_note() -> String {
+    if crate::actions::KeyLabels::windows_wording() {
+        let name = crate::actions::windows_key_name;
+        tr_args(
+            "Shortcuts only shows keys pressed with {ctrl} or {win}.",
+            &[("ctrl", name(crate::actions::modifiers::CONTROL).into()), ("win", name(crate::actions::modifiers::COMMAND).into())],
+        )
+    } else {
+        tr("Shortcuts only shows keys pressed with Command or Control.")
+    }
 }

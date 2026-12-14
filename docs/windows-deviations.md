@@ -51,12 +51,12 @@ Open questions the maintainer has to answer (wording, a security gap, settings t
 | URL actions: file paths | `open?path=`, `edit-recording?path=` and `record/test-window?editor=` take a path starting with `/` or a `file://` URL. | Also a drive or UNC path (`C:\…`, `file:///C:/…`). Image and video types are judged by file extension, using the list macOS gives for `public.image` and MP4/QuickTime. | Windows paths start with a drive or `\\`; Windows has no uniform type identifiers. | [S4] |
 | URL scheme registration | The bundle declares the scheme. | The installer registers it under `HKCU\Software\Classes\<scheme>` (`"<exe>" "%1"`). | Windows registers schemes in the registry. | [S4], [W1] |
 | Permission status | Screen Recording, Input Monitoring, microphone and camera status read from the system; macOS asks the first time. | Screen and input need no permission and read Allowed. Microphone and camera read the privacy switches (group policy, the device-wide and user switches, "Let desktop apps access"): Not allowed when any is off, else Allowed. There is never a "not asked" state or a prompt; Open System Settings opens `ms-settings:privacy-microphone` / `privacy-webcam`. | Windows never asks a desktop app; access is a switch in Settings. | [S2], [W1], [R3] |
-| Video project folders | `.cornermarkvideo` is a package Finder opens with the app. | A plain folder: Explorer opens it as a folder, so no file association is registered; projects open from the app or `cornermark://edit-recording`. Save As writes the folder through the shell's save dialog. | Windows has no packages. | [W1], [V2] |
+| Video project folders | `.cornermarkvideo` is a package Finder opens with the app. | A plain folder: Explorer opens it as a folder, since Windows associates no extension with a folder. The installer adds a folder verb, "Open in Cornermark" (English), shown only on folders named `*.cornermarkvideo` (`Directory\shell` with `AppliesTo`), which opens the project in the app. Save As writes the folder through the shell's save dialog. | Windows has no packages. | [W1], [V2] |
 | Editor image projects | Save Project (⇧⌘S) writes a `.cornermark` package. | Save Project (Ctrl+Shift+S) writes a folder named `….cornermark`; the save dialog filters `*.cornermark`. | Windows has no packages. | [E4] |
 | Importing the Swift app's data | The first launch reads the Swift app's preferences once (settings, editor favourites and presets) and keeps its history folder. | Nothing to import. | There was never a Swift app on Windows. | [M1] |
-| Capture sound | "Grab" (or the alert sound) after a capture when Play a sound is on. | No sound; Play a sound has no effect. | Windows has no capture sound (Snipping Tool and Win+Print Screen play none). | [C1], [W2] |
+| Capture sound | "Grab" (or the alert sound) after a capture when Play a sound is on. | No sound; the Play a sound setting is hidden. | Windows has no capture sound (Snipping Tool and Win+Print Screen play none). | [C1], [W2] |
 | Display and window capture | ScreenCaptureKit pictures every display and window, leaving Cornermark's own windows out. | Displays through DXGI desktop duplication (Windows.Graphics.Capture when duplication is refused, e.g. a rotated display); windows through Windows.Graphics.Capture with the yellow border off and no cursor. Cornermark's windows get `WDA_EXCLUDEFROMCAPTURE` during each display capture. Overlay panes open on every display (by `HMONITOR`). | DXGI gives the already-composed desktop with no wait and no border; only Windows.Graphics.Capture pictures one window under others. Windows 10 cannot turn the yellow border off. | [C1], [W2] |
-| Window shadow in window captures | Included unless turned off (or Option is held). | Never: the setting and Option do nothing. Windows 11's rounded corners come out square and opaque. | Windows.Graphics.Capture draws no shadow, as Snipping Tool's window snips have none. | [W2] |
+| Window shadow in window captures | Included unless turned off (or Option is held). | Never: the setting is hidden and Option does nothing. Windows 11's rounded corners come out square and opaque. | Windows.Graphics.Capture draws no shadow, as Snipping Tool's window snips have none. | [W2] |
 | Escape from any app | An `NSEvent` global monitor while the overlay or countdown is up, only when Accessibility is trusted (read, never asked). | A low-level keyboard hook (`WH_KEYBOARD_LL`) while the overlay or countdown is up. It observes Escape and passes it on. | Windows needs no permission for a low-level hook. | [C3] |
 | Activation around a capture | The app activates when the overlay opens and gives the focus back to the previous app when the capture is cancelled. | Nothing activates: the overlay takes keys through Rune's `request_keys`, and Windows returns the foreground to the window under it. | Windows restricts stealing the foreground; it is not needed for keys. | [C1], [C3] |
 | HUD placement | 18% of the way up the visible frame of the pointer's display. | The same, from the work area of the monitor under the pointer. | The work area is Windows' visible frame. | [C3], [W2] |
@@ -64,16 +64,16 @@ Open questions the maintainer has to answer (wording, a security gap, settings t
 | Pins | A floating (level 3) non-activating panel on every Space. | A topmost tool window (`WS_EX_NOACTIVATE`) that takes keys when clicked; Lock Mode makes it click-through (`WS_EX_TRANSPARENT`). It stays on the virtual desktop it opened on. | Windows has no window levels or all-desktop windows. | [C7] |
 | Recording an area or a window | ScreenCaptureKit streams the area, leaving Cornermark's own windows out. | Windows.Graphics.Capture streams the display (cut to the area) or the window, at most one frame every 0.92 / fps s like Swift's stream, the yellow border off where Windows allows it. Frames stay on the GPU (the D3D11 video processor scales them); without one (Basic Render Driver) frames are scaled in memory. The control bar, countdown and dimming open on the area's display. | Windows.Graphics.Capture is Windows' screen stream. | [R1], [W3] |
 | Recording: Cornermark's windows | The stream's filter leaves every Cornermark window out of this recording only. | During a display recording each visible Cornermark window (checked four times a second) gets `WDA_EXCLUDEFROMCAPTURE`, so other apps' screen sharing does not see it either until the recording stops. | Windows can only keep a process's own windows out of every capture at once. | [W3] |
-| Recording: Hide notifications | Notification Center's banners stay on screen but out of the video. | Toasts are recorded; the setting has no effect. | Windows cannot keep another process's windows out of a capture. | [W3] |
-| Recording: Keep desktop icons out | The Finder's desktop window is left out of the video. | The desktop icons are recorded; the setting has no effect. | Same reason: Windows cannot leave Explorer's windows out. | [R1], [W3] |
-| System audio track | The screen stream's own sound, leaving Cornermark's own sounds out. | WASAPI loopback of the default output device: everything it plays, Cornermark's own sounds included; silence fills the gaps when nothing plays. | Windows has no stream sound tied to the screen capture. | [R3] |
+| Recording: Hide notifications | Notification Center's banners stay on screen but out of the video. | Toasts are recorded; the setting is hidden. | Windows cannot keep another process's windows out of a capture. | [W3] |
+| Recording: Keep desktop icons out | The Finder's desktop window is left out of the video. | The desktop icons are recorded; the setting is hidden. | Same reason: Windows cannot leave Explorer's windows out. | [R1], [W3] |
+| System audio track | The screen stream's own sound, leaving Cornermark's own sounds out. | WASAPI process loopback of the default output that leaves out Cornermark's own process tree (`PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`), so Cornermark's own sounds stay out as on macOS; silence fills the gaps when nothing plays. | Windows has no stream sound tied to the screen capture. | [R3] |
 | Microphone access | macOS asks once, when someone turns the microphone on in Settings > Audio; a recording never asks. | No prompt: turning it on reads the privacy switches and answers with them. | Windows never asks a desktop app. | [R3] |
 | Camera | AVCaptureSession on the default camera at 1280 × 720 BGRA; the first use asks for access. | The first camera Media Foundation lists, in its native format closest to 1280 × 720 at 30 fps, converted to RGB32 and scaled to fill 1280 × 720 (cut evenly from the sides that stick out). No prompt: nothing opens while the privacy switches say no. | Media Foundation is Windows' camera API; it has no default camera or prompt for desktop apps. | [W3] |
 | MP4 encoding | AVAssetWriter (VideoToolbox) writes a fragmented MP4 with a key frame at least every 2 s, so a recording cut off by a crash stays readable to its last second. | The Media Foundation sink writer (hardware encoder when present, else Microsoft's software H.264 encoder) writes a fragmented MP4 (`FMPEG4`) with a key frame every second. A finished file that states no length is rewritten as a plain MP4 (pictures copied, not encoded again). Where the fragmented writer or the GPU device manager is refused, the plainer way is used. | Media Foundation is Windows' encoder; its fragments start at a key frame. | [R1], [W3] |
 | Sound tracks in the MP4 | AAC through AVAssetWriter, fragmented like the video. | Microsoft's AAC encoder through the sink writer, fed 16-bit PCM (it takes no float), no fragments; the mix passes the H.264 samples through. | Media Foundation's AAC encoder takes only 16-bit PCM. | [R3] |
 | Recovering a cut-off recording | At the next launch the journal's fragmented MP4 is rewritten up to its last whole second, and a project gets its `project.json` back. | The same journal; whole fragments are copied into a plain MP4 through Media Foundation. A file without fragments (a system whose Media Foundation has no fragmented writer) cannot be read when cut off, so its entry is dropped with a log line. | Media Foundation can only read back what it wrote as fragments. | [R7], [W3] |
 | Clicks and keystrokes: watching | A listen-only `CGEventTap`, only with Input Monitoring (the recording panel's toggle asks once). | Low-level hooks (`WH_MOUSE_LL`, `WH_KEYBOARD_LL`) on a thread of their own; the toggles read Allowed and nothing is asked. Key repeats are detected by the key still being held. | Windows has no permission for low-level hooks; its hook reports no repeats. | [R5] |
-| Clicks and keystrokes: password fields | No key is kept while secure input is on (a password field has the focus). | Windows has no secure-input flag: with All keys, keys typed into a password field are recorded. Shortcuts only (the default) keeps only Ctrl/Win shortcuts. See [Maintainer decisions](#maintainer-decisions). | Windows has no secure-input flag. | [R5] |
+| Clicks and keystrokes: password fields | No key is kept while secure input is on (a password field has the focus). | No key is kept while the focused element is a password field: every key is checked against UI Automation's `IsPassword` (decided 2026-12-14). Fields that don't report `IsPassword` (some custom-drawn ones) are not caught. | Windows has no secure-input flag. | [R5] |
 | Text recognition: lines and boxes | Vision gives each block of text its own line, its box padded around it. | Windows.Media.Ocr gives a row's words as one line; Cornermark splits it where two words are more than twice the line's height apart, so columns read as on macOS. A line's box is the box around its words' ink, a little smaller than Vision's; reading order and copied text do not change. | Windows OCR groups by row, not by block. | [W5] |
 | Text recognition: QR codes | Vision reads QR codes. | A pure-Rust decoder (`rqrr`). Pictures larger than `OcrEngine.MaxImageDimension` are shrunk for the text (not for QR codes); transparent pixels read as white. | Windows has no QR decoder for a still picture (its barcode API needs a scanner device). | [W5] |
 | Opening pictures | ImageIO reads every image type and its resolution. | PNG and JPEG are read by the app; other types go through WIC (HEIC needs Microsoft's HEIF extension, as in Photos). A file without a resolution reads 96 dpi (1×, as 72 dpi is on macOS). | WIC is Windows' image codec layer. | [E4] |
@@ -134,7 +134,7 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 - [ ] The History window opens; Reveal opens Explorer with the file selected; the right-click menu works; Ctrl-click and Shift-click select.
 - [ ] Dates in History and the menu panel read naturally in two or three interface languages.
 - [ ] Copy File on a recording card pastes the file in Explorer.
-- [ ] Captures and recordings save to the Desktop Explorer shows (see [Known issues](#known-issues): OneDrive Desktop).
+- [ ] Captures and recordings save to the Desktop Explorer shows, also with a OneDrive-backed Desktop (`FOLDERID_Desktop`).
 - [ ] Editor: Save image (PNG, JPEG), Save Project as a `….cornermark` folder, open it again; the colour dialog and Image… open.
 - [ ] Opening a HEIC (with Microsoft's HEIF extension) and a TIFF through WIC.
 - [ ] The eyedropper freezes the screen on every display and picks a colour.
@@ -146,40 +146,36 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 - [ ] During a display recording Cornermark's windows stay out of the video; note that screen sharing in another app also loses them.
 - [ ] Measure CPU while recording 1080p60 and the stop time of a long recording against the Swift baseline.
 - [ ] Camera bubble: the first camera opens, fills 1280 × 720 and stays in sync; with the camera switch off nothing opens.
-- [ ] Microphone and system audio (loopback) record and stay in sync; check length and sync against the looser CI tolerances (50 ms, 25 ms) and whether Media Foundation trims the AAC encoder's delay.
+- [ ] Microphone and system audio (process loopback) record and stay in sync, and Cornermark's own sounds (the capture sound, the video editor's preview) are not in the system audio track; check length and sync against the looser CI tolerances (50 ms, 25 ms) and whether Media Foundation trims the AAC encoder's delay.
 - [ ] Clicks and keystrokes show in a recording; AltGr characters show as typed; the pointer track lines up on mixed-scale displays.
 - [ ] Kill the app mid-recording; the next launch recovers the recording to its last whole second.
 
 ### Video editor ([V1], [V2], [V6], [W4])
 
 - [ ] The editor window opens and plays with sound; F11 toggles the full-screen preview; Ctrl+Alt+arrow trims a clip's end.
-- [ ] Save As writes a `….cornermarkvideo` folder that opens again.
+- [ ] Save As writes a `….cornermarkvideo` folder that opens again, also from Explorer's "Open in Cornermark" on the folder.
 - [ ] Export on a hardware GPU and encoder; measure the export time.
 - [ ] Noise removal on a real voice recording sounds acceptable next to the macOS result.
 
 ## Maintainer decisions
 
-1. **Windows wording.** The catalogs (`Localization/*.json`) have no Windows strings, and new strings must come from
-   the Swift catalogs, so Windows shows Mac wording. A fix means Windows-only keys translated into all 40 languages.
-   Strings a Windows user can see today:
-   - "Reveal in Finder" (History window, Quick Access card).
-   - The shortcut recorder hint "Add ⌃ ⌥ ⇧ or ⌘" (Mac key symbols), and the editor keys list in Settings > Shortcuts
-     and the editor tooltips ("Save image… (⌘S)", "Copy (⌘C)", "Split Clip at Playhead (⌘B)", "Press Command-S to save
-     now"), which show Mac symbols though the keys are Ctrl on Windows.
-   - "Taken by another app or macOS" (replaced on Windows by "Registration failed (error 1409)", see Convention).
-   - "System Settings > Privacy & Security > …" in the microphone and camera notes, "Open System Settings".
-   - "Records what your Mac plays … Cornermark's own sounds are left out" (Settings > Audio, record panel): on Windows
-     the loopback does include Cornermark's sounds.
-   - "Anywhere on your Mac", "Hold Option while clicking a window…", "Finder windows are still recorded.", "Shortcuts
-     only shows keys pressed with Command or Control."
-2. **Modifier names are not localized.** Windows labels read Ctrl/Alt/Shift/Win in every language (German Windows
-   prints "Strg"). Keep, or add per-language key names?
-3. **Password fields and All keys** ([R5]). Windows has no secure-input flag, so with All keys on, a password typed
-   during a recording ends up in the video. Options: check UI Automation's `IsPassword` on the focused element, or
-   allow only Shortcuts only on Windows.
-4. **Settings that do nothing on Windows.** Play a sound, Window shadow (and Option), Hide notifications and Keep
-   desktop icons out of the video still show on Windows with no effect. Hide them on Windows, or keep the panes the
-   same on both platforms?
+1. **Windows wording.** Decided 2026-12-14: Windows-only catalog keys, translated into all 40 languages, replace the
+   Mac wording on Windows (the Swift side lists them in `Sources/CornermarkShell/WindowsWording.swift`, which the macOS
+   app never reads, so `L10nCheck` keeps them in `Localization/en.json`): "Show in Explorer", the recorder hint with
+   key names, "Taken by another app or Windows", "Open Settings" and the Settings > Privacy & security paths for the
+   microphone and camera, "Records what your PC plays…", "Anywhere on your PC", the Shortcuts only note, the editor
+   and video editor tooltips and key help with Ctrl keys, the record panel's Enter keys, and the editor keys list in
+   Settings > Shortcuts (Command keys shown as Ctrl). Screen Recording and Input Monitoring texts stay Mac-only: Windows
+   never shows them.
+2. **Modifier names are localized.** Decided 2026-12-14: Ctrl/Alt/Shift/Win/Enter come from the catalogs (German
+   "Strg", "Umschalt", "Eingabe") in shortcut labels, the recorder, tooltips and key help. The keystroke badges drawn
+   into recordings keep the English names.
+3. **Password fields and All keys** ([R5]). Decided 2026-12-14: keys typed while UI Automation reports a focused
+   password field are dropped, as macOS does with secure input; All keys stays.
+4. **Settings that do nothing on Windows.** Decided 2026-12-14: hidden on Windows (`cornermark_platform::SUPPORTS`):
+   Play a sound after capture (and its Feedback group), Include window shadow, Keep desktop icons out of the video and
+   Keep notifications out of the video. Their stored values are kept, so a settings file moved between platforms
+   keeps them.
 5. **Pins and Quick Access cards on virtual desktops** stay on the desktop they opened on. Pinning to all desktops
    needs the shell's private, build-specific interface; accept the gap?
 
@@ -187,11 +183,8 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
 
 Found while checking each row against the code; not fixed in [W6] (a documentation ticket).
 
-- **Default save folder ignores a redirected Desktop.** The default save folder is `%USERPROFILE%\Desktop`
-  (`settings/system.rs`, `capture/mod.rs`, `recording/mod.rs`). When OneDrive backs up the Desktop (the default on
-  many Windows 11 machines) or the Desktop was moved, the Desktop Explorer shows is elsewhere, so captures and
-  recordings land in a folder the user does not see. Fix: read `FOLDERID_Desktop` (`SHGetKnownFolderPath`) in
-  `cornermark-platform` and use it in those three places.
+- None open. (Fixed in the review pass: the default save folder is the known folder `FOLDERID_Desktop`, so a Desktop
+  backed up by OneDrive or moved elsewhere is where captures and recordings land.)
 
 [#64]: https://github.com/emretfn/cornermark/issues/64
 [S1]: https://github.com/emretfn/cornermark/issues/70

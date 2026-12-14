@@ -49,12 +49,14 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT",
   "Win32_System_WinRT_Direct3D11",
   "Win32_System_WinRT_Graphics_Capture",
+  "Win32_UI_Accessibility",
   "Win32_UI_HiDpi",
   "Win32_UI_Controls",
   "Win32_UI_Controls_Dialogs",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_Globalization",
   "Win32_Devices_FunctionDiscovery",
+  "Win32_System_Diagnostics_Debug",
   "Win32_Media_Audio",
   "Win32_Media_MediaFoundation",
   "Win32_Media_Multimedia",
@@ -72,6 +74,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ] }
+windows-core = "0.62"
 windows-registry = "0.6"
 
 # Not `workspace = true`: this crate denies unsafe code at its root and allows it only inside
