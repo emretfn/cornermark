@@ -53,7 +53,11 @@ pub(crate) fn open(s: &mut Shell, files: &[PathBuf]) {
     for file in files {
         let shown = file.display();
         let report = match dispatch::perform(&AppAction::OpenFile(file.clone()), s.features.as_mut()) {
-            Outcome::Done => None,
+            Outcome::Done => {
+                // The dev build's link log says each file arrived (the installer check reads it).
+                links::log(&format!("opened file {shown}"));
+                None
+            }
             Outcome::NotAvailableYet(feature) => {
                 links::log(&format!("opened file {shown}: not available yet ({})", feature.name()));
                 Some(format!("Not available yet: {}", feature.name()))

@@ -13,7 +13,11 @@ enum VoiceFixtures {
         var state: UInt64
         mutating func next() -> Float {
             state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Float(Double(state >> 11) / Double(1 << 53) * 2 - 1)
+            // Split into typed steps: CI's Swift gives up type-checking the one-line form.
+            let top: UInt64 = state >> 11
+            let scale: Double = Double(UInt64(1) << 53)
+            let unit: Double = Double(top) / scale
+            return Float(unit * 2 - 1)
         }
     }
 
@@ -22,13 +26,30 @@ enum VoiceFixtures {
         let on = (t.truncatingRemainder(dividingBy: 0.5)) < 0.3
         guard on else { return 0 }
         let level = t < 1 ? 0.5 : 0.08
-        let envelope = sin(.pi * t.truncatingRemainder(dividingBy: 0.5) / 0.3)
-        return level * envelope * (sin(2 * .pi * 180 * t) + 0.5 * sin(2 * .pi * 360 * t) + 0.25 * sin(2 * .pi * 540 * t)) / 1.75
+        let envelope: Double = sin(.pi * t.truncatingRemainder(dividingBy: 0.5) / 0.3)
+        // One typed step per term: CI's Swift gives up type-checking the one-line sum.
+        let fundamental: Double = sin(2 * .pi * 180 * t)
+        let second: Double = 0.5 * sin(2 * .pi * 360 * t)
+        let third: Double = 0.25 * sin(2 * .pi * 540 * t)
+        let harmonics: Double = fundamental + second + third
+        return level * envelope * harmonics / 1.75
+    }
+
+    static func humAndTone(_ t: Double) -> Double {
+        let hum: Double = 0.3 * sin(2 * .pi * 50 * t)
+        let tone: Double = 0.3 * sin(2 * .pi * 1_000 * t)
+        return hum + tone
+    }
+
+    static func voiceWithRoomNoise(_ t: Double, _ n: inout Noise) -> Double {
+        let room: Double = 0.002 * Double(n.next())
+        let mains: Double = 0.05 * sin(2 * .pi * 60 * t)
+        return voice(t) + room + mains
     }
 
     static let inputs: [(String, Double, (Double, inout Noise) -> Double)] = [
-        ("hum-and-tone", 1, { t, _ in 0.3 * sin(2 * .pi * 50 * t) + 0.3 * sin(2 * .pi * 1_000 * t) }),
-        ("voice-with-room-noise", 2, { t, n in voice(t) + 0.002 * Double(n.next()) + 0.05 * sin(2 * .pi * 60 * t) }),
+        ("hum-and-tone", 1, { t, _ in humAndTone(t) }),
+        ("voice-with-room-noise", 2, { t, n in voiceWithRoomNoise(t, &n) }),
         ("quiet-voice", 2, { t, _ in 0.1 * voice(t) }),
     ]
 

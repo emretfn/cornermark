@@ -16,6 +16,25 @@ fn fixture(name: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/{name}")).expect("fixture")).expect("json")
 }
 
+/// The macOS the fixtures were written on: the system formatter's words match from it on.
+const FIXTURE_MACOS: u32 = 26;
+
+/// The running macOS's major version, 0 where it cannot be read.
+fn macos_major() -> u32 {
+    std::process::Command::new("sw_vers")
+        .arg("-productVersion")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|v| v.trim().split('.').next()?.parse().ok())
+        .unwrap_or(0)
+}
+
+/// The digits of `text` in order, whatever script writes them.
+fn digits(text: &str) -> Vec<char> {
+    text.chars().filter(|c| c.is_numeric()).collect()
+}
+
 fn s(v: &Value) -> &str {
     v.as_str().expect("a string")
 }
@@ -105,8 +124,12 @@ fn the_updater_s_words_match_swift() {
         let locale = cornermark_l10n::current().locale_tag().to_owned();
         for d in row["dates"].as_array().unwrap() {
             let ours = cornermark_platform::long_date(d["at"].as_f64().unwrap(), &locale, true);
-            if cfg!(target_os = "macos") {
+            if cfg!(target_os = "macos") && macos_major() >= FIXTURE_MACOS {
                 assert_eq!(ours, s(&d["text"]), "{} ({locale}, Swift {})", s(&row["language"]), s(&row["locale"]));
+            } else if cfg!(target_os = "macos") {
+                // An older macOS (CI's macOS 15) has older locale data: a month may be spelled
+                // otherwise, but the day and year are the same numbers in the same digits.
+                assert_eq!(digits(&ours), digits(s(&d["text"])), "{} ({locale}): {ours} vs Swift {}", s(&row["language"]), s(&d["text"]));
             } else {
                 // Windows writes its own long date (docs/windows-deviations.md); it must say something.
                 assert!(!ours.is_empty());

@@ -202,10 +202,17 @@ impl Clicks {
         if since < 0.0 { since + self.period } else { since }
     }
 
-    /// True for the frame at `clock` when a click happened since the frame before it.
+    /// True for the frame at `clock` when a click happened since the frame before it, one frame
+    /// at `fps` earlier.
     pub fn is_first_frame(&self, clock: f64, fps: u32) -> bool {
+        self.clicked_between(clock - 1.0 / f64::from(fps), clock)
+    }
+
+    /// True when a click happened after `previous` and no later than `clock`: the frame at
+    /// `clock` is the first to show it, however long the source took since its last frame.
+    pub fn clicked_between(&self, previous: f64, clock: f64) -> bool {
         let into = self.phase_at(clock);
-        into < 1.0 / f64::from(fps) - 1e-6 || self.period - into < 1e-6
+        clock - previous >= self.period || into < clock - previous - 1e-6 || self.period - into < 1e-6
     }
 
     /// The burst's sample at `clock`, or `None` outside a burst.

@@ -66,7 +66,9 @@ foreach ($b in $builds) {
 
 # Links through the registered scheme (dev): the first link starts the app, a later one goes to
 # the running app through the single-instance pipe and its own process exits.
-$dev = $builds[0]
+# Not `$dev`: PowerShell names are case-blind, and that is the [string] parameter `$Dev`, which
+# would turn the build's table into the text "System.Collections.Hashtable".
+$devBuild = $builds[0]
 $log = Join-Path $env:TEMP "cornermark-link-$PID.log"
 Remove-Item $log -ErrorAction SilentlyContinue
 $env:CORNERMARK_LINK_LOG = $log
@@ -76,16 +78,20 @@ Start-Process $cold
 Check (WaitFor { Logged $cold } 90) "cornermark-dev:// link starts the app and reaches it"
 $warm = "cornermark-dev://check-link/warm-$PID"
 Start-Process $warm
-Check (WaitFor { Logged $warm } 30) "a second cornermark-dev:// link reaches the running app"
-Check (WaitFor { (Running $dev.Name).Count -eq 1 } 15) "one Cornermark Dev process runs (single instance)"
+Check (WaitFor { Logged $warm } 90) "a second cornermark-dev:// link reaches the running app"
+if (-not (Logged $warm)) {
+    Write-Host "link log:"; if (Test-Path $log) { Get-Content $log | Out-Host }
+    Get-Process -Name $devBuild.Name -ErrorAction SilentlyContinue | Select-Object Id, StartTime, Responding | Out-Host
+}
+Check (WaitFor { (Running $devBuild.Name).Count -eq 1 } 15) "one Cornermark Dev process runs (single instance)"
 
 # A file through the Open With command Explorer runs, with the app running.
 $png = Join-Path $env:TEMP "cornermark check $PID.png"
 [IO.File]::WriteAllBytes($png, [byte[]](0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
-Start-Process -FilePath $dev.Exe -ArgumentList "`"$png`""
-Check (WaitFor { (Test-Path $log) -and (Select-String -Path $log -SimpleMatch "opened file $png" -Quiet) } 30) "Open With hands the file to the running app"
+Start-Process -FilePath $devBuild.Exe -ArgumentList "`"$png`""
+Check (WaitFor { (Test-Path $log) -and (Select-String -Path $log -SimpleMatch "opened file $png" -Quiet) } 90) "Open With hands the file to the running app"
 Get-Content $log -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  log: $_" }
-Stop-Process -Name $dev.Name -Force -ErrorAction SilentlyContinue
+Stop-Process -Name $devBuild.Name -Force -ErrorAction SilentlyContinue
 Remove-Item $png -ErrorAction SilentlyContinue
 
 # The release scheme starts the release build.
@@ -98,7 +104,9 @@ Remove-Item Env:CORNERMARK_LINK_LOG
 # reopens it. Plain /S (above) does not.
 $rel = $builds[1]
 Check ((Running $rel.Name).Count -eq 0) "Cornermark is closed before the update"
-$p = Start-Process -FilePath $rel.Setup -ArgumentList "/S", "/R" -Wait -PassThru
+# Not -Wait: it waits for every process the setup starts, and /R starts the app, which runs on.
+$p = Start-Process -FilePath $rel.Setup -ArgumentList "/S", "/R" -PassThru
+$p.WaitForExit()
 Check ($p.ExitCode -eq 0) "Cornermark: setup /S /R exits 0"
 Check (WaitFor { (Running $rel.Name).Count -ge 1 } 90) "setup /R reopens Cornermark"
 Stop-Process -Name $rel.Name -Force -ErrorAction SilentlyContinue

@@ -256,6 +256,7 @@ pub(super) fn passthrough(input: &Path, output: &Path) -> Result<(), MediaError>
                 .ReadSample(MF_SOURCE_READER_ANY_STREAM.0 as u32, 0, Some(&mut index), Some(&mut flags), None, Some(&mut sample))
                 .map_err(|e| failed("ReadSample", e))?;
             if let (Some(sample), Some(Some(out))) = (sample, tracks.get(index as usize)) {
+                undo_truncation(&sample);
                 writer.WriteSample(*out, &sample).map_err(|e| failed("WriteSample", e))?;
             }
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
@@ -284,6 +285,26 @@ pub(super) fn plain(path: &Path) -> Result<(), MediaError> {
 
 /// A recording cut off by a crash: its whole fragments ([`fragments`]) are copied into a plain
 /// `output`. A file without fragments is complete when it opens, and is copied as it is.
+/// A sample read back has its time and length cut down to 100 ns (a frame of 1000/30000 s reads
+/// as 333333); written again as they are, the MP4 sink cuts them down once more in its own time
+/// scale and the copy comes out a unit short (a one-second film lasts 0.99997 s). One more
+/// 100 ns puts each back on its own unit there, which the sink then keeps.
+fn undo_truncation(sample: &windows::Win32::Media::MediaFoundation::IMFSample) {
+    // SAFETY: plain reads and writes of a live sample's time and length.
+    unsafe {
+        if let Ok(t) = sample.GetSampleTime()
+            && t >= 0
+        {
+            let _ = sample.SetSampleTime(t + 1);
+        }
+        if let Ok(d) = sample.GetSampleDuration()
+            && d > 0
+        {
+            let _ = sample.SetSampleDuration(d + 1);
+        }
+    }
+}
+
 pub fn remux(input: &Path, output: &Path) -> Result<(), MediaError> {
     let io = |e: std::io::Error| MediaError::Failed(e.to_string());
     let mut file = std::fs::File::open(input).map_err(io)?;
@@ -347,6 +368,7 @@ pub fn mux(video: &Path, stereo: &[f32], output: &Path) -> Result<(), MediaError
                 write_pcm(&writer, sound, &pcm16(&stereo[at * 2..end * 2]), t, e - t)?;
                 at = end;
             }
+            undo_truncation(&sample);
             writer.WriteSample(pictures, &sample).map_err(|e| failed("WriteSample video", e))?;
         }
         while at < frames {
