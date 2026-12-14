@@ -149,8 +149,7 @@ pub fn view(p: &CardPane, cx: &mut Cx<CardPane>) -> El {
                 return e.momentum;
             }
             let ended = e.phase == GesturePhase::Ended;
-            let dx = super::model::finger_travel(f64::from(e.dx), cornermark_platform::natural_scrolling());
-            s.emit(CardEvent::Swipe { dx, dy: f64::from(e.dy), ended });
+            s.emit(CardEvent::Swipe { dx: f64::from(e.dx), dy: f64::from(e.dy), ended });
             true
         });
     if p.hovering {
@@ -188,7 +187,24 @@ pub fn view(p: &CardPane, cx: &mut Cx<CardPane>) -> El {
             .border(1.0, t.c(Role::BorderSubtle))
             .a11y_hidden(),
     );
-    root.child(card)
+    // A new card springs in from a little smaller (Swift `springIn`: a critically damped spring,
+    // stiffness 320, mass 1, while the overlay fades in); keyed by the card, so a reused overlay
+    // springs again for the next card.
+    root.child(el().key(format!("quickaccess.enter.{}", p.card)).absolute(0.0, 0.0).w_full().h_full().transition(spring_in()).child(card))
+}
+
+/// The entrance: from [`motion::ENTER_SCALE`] to full size on a spring of stiffness 320 and
+/// critical damping (a 0.35 s response, no bounce); nothing on the way out, where the overlay
+/// fades or slides.
+fn spring_in() -> rune::Transition {
+    let response = std::f32::consts::TAU / 320f32.sqrt();
+    let spring = rune::Spring::new(response, 0.0);
+    rune::Transition {
+        insertion: rune::Effect::scale(cornermark_design::motion::ENTER_SCALE),
+        removal: rune::Effect::IDENTITY,
+        pop_layout: true,
+        springs: rune::SpringPair::new(spring, spring),
+    }
 }
 
 /// A card for previews and snapshots: the first synthetic golden display (600 × 400) at the medium size.

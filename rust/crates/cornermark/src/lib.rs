@@ -286,6 +286,7 @@ fn install_features(
     card_services.actions.make_gif = gifs.card_action();
     card_services.actions.edit_recording = open_project(app.handle());
     let cards = quick_access::install(app, store.clone(), &capturer, card_services);
+    cards.read_natural_scrolling(cornermark_platform::natural_scrolling);
     text_recognition::install(app, &capturer, text);
     let mut history_services = history::Services::live(outputs, places::is_isolated());
     history_services.actions = history::HistoryActions {

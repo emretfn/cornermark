@@ -237,6 +237,21 @@ fn a_two_finger_swipe_toward_the_edge_dismisses_the_card() {
     assert_eq!(w.cards.recently_closed().last().map(|c| c.id), Some(id), "and it can be restored");
 }
 
+/// With natural scrolling off the content travels against the fingers: a swipe toward the edge
+/// arrives as negative content travel and still dismisses the card.
+#[test]
+fn with_natural_scrolling_off_a_swipe_toward_the_edge_still_dismisses() {
+    let w = World::new("swipe-unnatural");
+    w.cards.read_natural_scrolling(|| false);
+    let id = w.add();
+    w.cards.heard(id, CardEvent::Swipe { dx: 40.0, dy: 1.0, ended: false });
+    w.cards.heard(id, CardEvent::Swipe { dx: 120.0, dy: 0.0, ended: true });
+    assert_eq!(w.state(id), Some(CardState::Visible), "content travel toward the edge is the fingers moving away");
+    w.cards.heard(id, CardEvent::Swipe { dx: -40.0, dy: 1.0, ended: false });
+    w.cards.heard(id, CardEvent::Swipe { dx: -120.0, dy: 0.0, ended: true });
+    assert_eq!(w.state(id), None);
+}
+
 #[test]
 fn the_countdown_pauses_on_hover_and_restore_and_hide_run_from_their_actions() {
     let w = World::new("timer");

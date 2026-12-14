@@ -254,6 +254,8 @@ struct Inner {
     stack: Mutex<Stack>,
     slots: Mutex<Vec<Slot>>,
     swipes: Mutex<HashMap<u64, Swipe>>,
+    /// Whether scrolling is natural (the system's setting in the live app; on in tests).
+    natural_scrolling: Mutex<fn() -> bool>,
     /// Each card's PNG, made once, for Copy and the dragged file.
     pngs: Mutex<HashMap<u64, Arc<OnceLock<Vec<u8>>>>>,
     timer_running: AtomicBool,
@@ -262,6 +264,11 @@ struct Inner {
 }
 
 impl QuickAccess {
+    /// Where the natural-scrolling setting is read (the live app: the system's).
+    pub fn read_natural_scrolling(&self, read: fn() -> bool) {
+        *self.0.natural_scrolling.lock().unwrap_or_else(|e| e.into_inner()) = read;
+    }
+
     pub fn new(app: AppHandle<Shell>, settings: SharedStore, huds: Huds, services: Services) -> QuickAccess {
         let inner = Arc::new(Inner {
             app,
@@ -271,6 +278,7 @@ impl QuickAccess {
             stack: Mutex::default(),
             slots: Mutex::default(),
             swipes: Mutex::default(),
+            natural_scrolling: Mutex::new(|| true),
             pngs: Mutex::default(),
             timer_running: AtomicBool::new(false),
             seen: Mutex::default(),
@@ -735,7 +743,10 @@ impl Inner {
         }
     }
 
+    /// `dx` is the scroll step's content travel; the swipe follows the fingers.
     fn swipe(&self, id: u64, dx: f64, dy: f64, ended: bool) {
+        let natural = (*self.natural_scrolling.lock().unwrap_or_else(|e| e.into_inner()))();
+        let dx = model::finger_travel(dx, natural);
         let toward = layout::toward_edge(self.look().0);
         let width = layout::card_width(self.look().1);
         let step = self.swipes.lock().unwrap_or_else(|e| e.into_inner()).entry(id).or_default().step(dx, dy, ended, width, toward);

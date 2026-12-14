@@ -208,13 +208,13 @@ pub struct BarActions {
 
 impl Default for BarActions {
     fn default() -> BarActions {
-        let none: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
+        let nothing: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
         BarActions {
-            stop: none.clone(),
-            pause: none.clone(),
-            resume: none.clone(),
-            restart: none.clone(),
-            delete: none,
+            stop: nothing.clone(),
+            pause: nothing.clone(),
+            resume: nothing.clone(),
+            restart: nothing.clone(),
+            delete: nothing,
             armed: Arc::new(|_, _| {}),
             dragged: Arc::new(|_, _, _| {}),
         }
