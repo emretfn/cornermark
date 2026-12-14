@@ -517,6 +517,13 @@ impl Stack {
     }
 }
 
+/// The fingers' horizontal travel from a scroll step's content travel `dx`: the same with natural
+/// scrolling, the opposite without (Swift `isDirectionInvertedFromDevice ? dx : -dx` on
+/// `scrollingDeltaX`, which already follows the setting).
+pub fn finger_travel(dx: f64, natural: bool) -> f64 {
+    if natural { dx } else { -dx }
+}
+
 /// A two-finger swipe on a card (Swift `QuickAccessCardView.swipe`): toward the screen edge it
 /// slides the card along and fades it; letting go past 40% of the card's width dismisses it,
 /// earlier it springs back.

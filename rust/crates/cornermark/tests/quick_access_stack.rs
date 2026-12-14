@@ -131,3 +131,13 @@ fn a_swipe_toward_the_edge_slides_and_dismisses_and_a_short_one_springs_back() {
     sw.step(1000.0, 0.0, false, width, 1.0);
     assert_eq!(sw.step(0.0, 0.0, false, width, 1.0), SwipeStep::Moved { dx: 1000.0, alpha: 0.2 });
 }
+
+/// The swipe follows the fingers whichever way the system scrolls (Swift reads
+/// `isDirectionInvertedFromDevice`): with natural scrolling off, content travels against them.
+#[test]
+fn a_swipe_follows_the_fingers_with_natural_scrolling_on_or_off() {
+    use cornermark::quick_access::model::finger_travel;
+    assert_eq!(finger_travel(12.0, true), 12.0);
+    assert_eq!(finger_travel(12.0, false), -12.0);
+    assert_eq!(finger_travel(-5.0, false), 5.0);
+}

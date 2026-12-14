@@ -149,7 +149,8 @@ pub fn view(p: &CardPane, cx: &mut Cx<CardPane>) -> El {
                 return e.momentum;
             }
             let ended = e.phase == GesturePhase::Ended;
-            s.emit(CardEvent::Swipe { dx: f64::from(e.dx), dy: f64::from(e.dy), ended });
+            let dx = super::model::finger_travel(f64::from(e.dx), cornermark_platform::natural_scrolling());
+            s.emit(CardEvent::Swipe { dx, dy: f64::from(e.dy), ended });
             true
         });
     if p.hovering {
