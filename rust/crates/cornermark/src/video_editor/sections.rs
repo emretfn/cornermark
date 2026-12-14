@@ -141,7 +141,7 @@ fn settings(s: &VideoEditorWindow, cx: &Cx<VideoEditorWindow>, t: Theme) -> El {
         .child(text(title).font(type_::HEADING).color(t.c(Role::TextPrimary)).key("video.panel.title"));
     let note = note(s, section);
     if let Some(zoom) = zoom {
-        body = body.child(super::zooms::panel(s, zoom, t, INNER, LABEL_COLUMN, READOUT_WIDTH));
+        body = body.child(super::zooms::panel(s, cx, zoom, t, INNER, LABEL_COLUMN, READOUT_WIDTH));
     } else if note.is_empty() {
         body = match section {
             Section::Cursor => cursor(s, t, body),

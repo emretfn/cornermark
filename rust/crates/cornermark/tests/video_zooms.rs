@@ -169,9 +169,16 @@ fn a_click_on_the_zoom_lane_adds_a_zoom_that_takes_the_settings_over() {
     assert_eq!(picked, Some(w.rt.state.project.edits.zooms[0].id));
     assert!(w.find_opt("video.zoom.0").is_some(), "the lane draws it");
     assert!(w.find_opt("video.zoom.panel").is_some(), "its settings take the column over");
+    // The mode is a menu: open it, pick Manual.
+    w.click("video.zoom.mode");
     let manual = cornermark_l10n::tr("Manual");
-    let [mx, my, mw, mh] =
-        w.rt.elements().into_iter().find(|e| e.label.as_deref() == Some(manual.as_str()) && e.role == "segment").expect("Manual").rect;
+    let [mx, my, mw, mh] = w
+        .rt
+        .elements()
+        .into_iter()
+        .find(|e| e.role == "menuitemradio" && (e.label.as_deref() == Some(manual.as_str()) || e.text.as_deref() == Some(manual.as_str())))
+        .expect("Manual")
+        .rect;
     w.rt.pointer_down(mx + mw / 2.0, my + mh / 2.0);
     w.rt.pointer_up(mx + mw / 2.0, my + mh / 2.0);
     w.frame();

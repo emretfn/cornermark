@@ -9,9 +9,9 @@ use cornermark_core::frame_state::frame_state;
 use cornermark_core::project::{Zoom, ZoomMode, ZoomPoint, pointer_position};
 use cornermark_core::zoom::{ZoomEdge, ZoomLane};
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, Role, SegmentStyle, Segments, Slider, Theme, glyph, radius, size, space, text as type_};
+use cornermark_design::{Button, ComponentSize, Role, Select, SelectItem, Slider, Theme, glyph, radius, size, space, text as type_};
 use cornermark_l10n::{tr, tr_args};
-use rune::{El, Key, KeyEvent, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
+use rune::{Cx, El, Key, KeyEvent, PointerPress, PopupItem, PopupMenu, Tx, col, el, row, text};
 
 use super::timeline::{Layout, Scrub};
 use super::window::{VideoEditorWindow, timecode_text};
@@ -501,7 +501,15 @@ fn block(s: &VideoEditorWindow, zoom: &Zoom, i: usize, x: f32, w: f32, h: f32, t
 }
 
 /// The picked zoom's settings, in place of the settings column's sections (Swift `ZoomPanel`).
-pub fn panel(s: &VideoEditorWindow, zoom: &Zoom, t: Theme, inner: f32, label_width: f32, readout_width: f32) -> El {
+pub fn panel(
+    s: &VideoEditorWindow,
+    cx: &Cx<VideoEditorWindow>,
+    zoom: &Zoom,
+    t: Theme,
+    inner: f32,
+    label_width: f32,
+    readout_width: f32,
+) -> El {
     let id = zoom.id;
     let shown = level(zoom.scale);
     let slider = Slider::new(tr("Zoom level"), zoom.scale, Zoom::SCALE_RANGE.0, Zoom::SCALE_RANGE.1)
@@ -518,21 +526,26 @@ pub fn panel(s: &VideoEditorWindow, zoom: &Zoom, t: Theme, inner: f32, label_wid
             tx.instant();
         })
         .key("video.zoom.level");
-    let labels: Vec<String> = MODES.iter().map(|&m| mode_title(m)).collect();
-    let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-    let mode = Segments::labels(&refs)
-        .style(SegmentStyle::Track)
-        .size(ComponentSize::Small)
-        .selected(MODES.iter().position(|&m| m == zoom.mode).unwrap_or(0))
-        .fill_width(inner - label_width, &[])
-        .build(t, move |s: &mut VideoEditorWindow, i, tx: &mut Tx| {
-            if let Some(&m) = MODES.get(i) {
-                s.set_zoom_mode(id, m);
-            }
-            tx.instant();
-        })
-        .key("video.zoom.mode")
-        .label(tr("Zoom mode"))
+    // The mode is a menu (Swift's `Select`), its detail as the help.
+    const MODE_MENU: &str = "video.zoom.mode";
+    let items: Vec<SelectItem> = MODES.iter().map(|&m| SelectItem::new(mode_title(m))).collect();
+    let state = s.menus.get(MODE_MENU).cloned().unwrap_or_default();
+    let mode = Select::new(MODE_MENU, tr("Zoom mode"), items, MODES.iter().position(|&m| m == zoom.mode).unwrap_or(0))
+        .width(inner - label_width)
+        .state(&state)
+        .place_in(cx)
+        .in_layer(super::window::MENU_LAYER)
+        .build(
+            t,
+            |s: &mut VideoEditorWindow| s.menus.entry(MODE_MENU.to_owned()).or_default(),
+            move |s: &mut VideoEditorWindow, i, tx: &mut Tx| {
+                if let Some(&m) = MODES.get(i) {
+                    s.set_zoom_mode(id, m);
+                }
+                tx.instant();
+            },
+        )
+        .key(MODE_MENU)
         .help(mode_detail(zoom.mode));
     let label = |name: String| text(name).font(type_::CAPTION).color(t.c(Role::TextSecondary)).w(label_width).truncate();
     let count = s.project.edits.zooms.len();
