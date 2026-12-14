@@ -1,0 +1,16 @@
+[package]
+name = "cornermark-core"
+description = "Cornermark's OS-independent core: geometry, the document model and its edits, annotation and crop geometry, the selection state machine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+regex.workspace = true
+# Badge text is cut by characters as read (Swift `String.count`).
+unicode-segmentation = "1.14"
+
+[lints]
+workspace = true

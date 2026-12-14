@@ -1,0 +1,50 @@
+[
+  {
+    "appName": "Notes",
+    "frame": {
+      "height": 200.0,
+      "width": 260.0,
+      "x": 40.0,
+      "y": 60.0
+    },
+    "id": 11,
+    "image": "window-11.png",
+    "includeShadow": false
+  },
+  {
+    "appName": "Notes",
+    "frame": {
+      "height": 200.0,
+      "width": 260.0,
+      "x": 40.0,
+      "y": 60.0
+    },
+    "id": 11,
+    "image": "window-11-shadow.png",
+    "includeShadow": true
+  },
+  {
+    "appName": "Terminal",
+    "frame": {
+      "height": 80.0,
+      "width": 120.0,
+      "x": 650.0,
+      "y": 50.0
+    },
+    "id": 12,
+    "image": "window-12.png",
+    "includeShadow": false
+  },
+  {
+    "appName": "Terminal",
+    "frame": {
+      "height": 80.0,
+      "width": 120.0,
+      "x": 650.0,
+      "y": 50.0
+    },
+    "id": 12,
+    "image": "window-12-shadow.png",
+    "includeShadow": true
+  }
+]

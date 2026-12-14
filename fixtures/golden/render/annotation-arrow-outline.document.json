@@ -1,0 +1,41 @@
+{
+  "annotations" : [
+    {
+      "id" : "00000000-0000-0000-0000-000000000001",
+      "kind" : {
+        "arrow" : {
+          "from" : [
+            20,
+            150
+          ],
+          "style" : "outline",
+          "to" : [
+            200,
+            40
+          ]
+        }
+      },
+      "stroke" : {
+        "color" : {
+          "a" : 1,
+          "b" : 0.1,
+          "g" : 0.1,
+          "r" : 0.9
+        },
+        "width" : 6
+      }
+    }
+  ],
+  "base" : "detail",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    260,
+    170
+  ],
+  "pointScale" : 1
+}

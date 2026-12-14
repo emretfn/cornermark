@@ -1,0 +1,39 @@
+{
+  "frames": ["overlapping-slices/frame-0.png", "overlapping-slices/frame-1.png", "overlapping-slices/frame-2.png", "overlapping-slices/frame-3.png", "overlapping-slices/frame-4.png", "overlapping-slices/frame-5.png"],
+  "image": "overlapping-slices.png",
+  "lineCount": 1000,
+  "lineCountAfterEachFrame": [300, 440, 600, 690, 900, 1000],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "appended",
+      "lines": 140
+    },
+    {
+      "case": "appended",
+      "lines": 160
+    },
+    {
+      "case": "appended",
+      "lines": 90
+    },
+    {
+      "case": "appended",
+      "lines": 210
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    }
+  ]
+}

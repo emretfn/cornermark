@@ -1,0 +1,202 @@
+[
+  {
+    "language": "en",
+    "menuEnabled": true,
+    "menuTitle": "Check for Updates…",
+    "state": "idle",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, update available"
+  },
+  {
+    "language": "en",
+    "menuEnabled": false,
+    "menuTitle": "Checking for Updates…",
+    "state": "checkingManual",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, update available"
+  },
+  {
+    "language": "en",
+    "menuEnabled": false,
+    "menuTitle": "Checking for Updates…",
+    "state": "checkingAutomatic",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, update available"
+  },
+  {
+    "language": "en",
+    "menuEnabled": true,
+    "menuTitle": "Install Cornermark 0.3.0…",
+    "state": "available",
+    "statusLabel": "Update",
+    "updateAvailable": "Cornermark, update available"
+  },
+  {
+    "language": "en",
+    "menuEnabled": false,
+    "menuTitle": "Installing Cornermark 0.3.0…",
+    "state": "installing",
+    "statusLabel": "Updating…",
+    "updateAvailable": "Cornermark, update available"
+  },
+  {
+    "language": "de",
+    "menuEnabled": true,
+    "menuTitle": "Nach Updates suchen …",
+    "state": "idle",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, Update verfügbar"
+  },
+  {
+    "language": "de",
+    "menuEnabled": false,
+    "menuTitle": "Suche nach Updates …",
+    "state": "checkingManual",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, Update verfügbar"
+  },
+  {
+    "language": "de",
+    "menuEnabled": false,
+    "menuTitle": "Suche nach Updates …",
+    "state": "checkingAutomatic",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, Update verfügbar"
+  },
+  {
+    "language": "de",
+    "menuEnabled": true,
+    "menuTitle": "Cornermark 0.3.0 installieren …",
+    "state": "available",
+    "statusLabel": "Aktualisieren",
+    "updateAvailable": "Cornermark, Update verfügbar"
+  },
+  {
+    "language": "de",
+    "menuEnabled": false,
+    "menuTitle": "Cornermark 0.3.0 wird installiert …",
+    "state": "installing",
+    "statusLabel": "Wird aktualisiert …",
+    "updateAvailable": "Cornermark, Update verfügbar"
+  },
+  {
+    "language": "tr",
+    "menuEnabled": true,
+    "menuTitle": "Güncellemeleri Denetle…",
+    "state": "idle",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, güncelleme var"
+  },
+  {
+    "language": "tr",
+    "menuEnabled": false,
+    "menuTitle": "Güncellemeler Denetleniyor…",
+    "state": "checkingManual",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, güncelleme var"
+  },
+  {
+    "language": "tr",
+    "menuEnabled": false,
+    "menuTitle": "Güncellemeler Denetleniyor…",
+    "state": "checkingAutomatic",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark, güncelleme var"
+  },
+  {
+    "language": "tr",
+    "menuEnabled": true,
+    "menuTitle": "Cornermark 0.3.0 Sürümünü Yükle…",
+    "state": "available",
+    "statusLabel": "Güncelle",
+    "updateAvailable": "Cornermark, güncelleme var"
+  },
+  {
+    "language": "tr",
+    "menuEnabled": false,
+    "menuTitle": "Cornermark 0.3.0 yükleniyor…",
+    "state": "installing",
+    "statusLabel": "Güncelleniyor…",
+    "updateAvailable": "Cornermark, güncelleme var"
+  },
+  {
+    "language": "ar",
+    "menuEnabled": true,
+    "menuTitle": "التحقق من وجود تحديثات…",
+    "state": "idle",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark، يتوفر تحديث"
+  },
+  {
+    "language": "ar",
+    "menuEnabled": false,
+    "menuTitle": "جارٍ التحقق من وجود تحديثات…",
+    "state": "checkingManual",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark، يتوفر تحديث"
+  },
+  {
+    "language": "ar",
+    "menuEnabled": false,
+    "menuTitle": "جارٍ التحقق من وجود تحديثات…",
+    "state": "checkingAutomatic",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark، يتوفر تحديث"
+  },
+  {
+    "language": "ar",
+    "menuEnabled": true,
+    "menuTitle": "تثبيت Cornermark 0.3.0…",
+    "state": "available",
+    "statusLabel": "تحديث",
+    "updateAvailable": "Cornermark، يتوفر تحديث"
+  },
+  {
+    "language": "ar",
+    "menuEnabled": false,
+    "menuTitle": "جارٍ تثبيت Cornermark 0.3.0…",
+    "state": "installing",
+    "statusLabel": "جارٍ التحديث…",
+    "updateAvailable": "Cornermark، يتوفر تحديث"
+  },
+  {
+    "language": "ja",
+    "menuEnabled": true,
+    "menuTitle": "アップデートを確認…",
+    "state": "idle",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark、アップデートあり"
+  },
+  {
+    "language": "ja",
+    "menuEnabled": false,
+    "menuTitle": "アップデートを確認中…",
+    "state": "checkingManual",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark、アップデートあり"
+  },
+  {
+    "language": "ja",
+    "menuEnabled": false,
+    "menuTitle": "アップデートを確認中…",
+    "state": "checkingAutomatic",
+    "statusLabel": null,
+    "updateAvailable": "Cornermark、アップデートあり"
+  },
+  {
+    "language": "ja",
+    "menuEnabled": true,
+    "menuTitle": "Cornermark 0.3.0をインストール…",
+    "state": "available",
+    "statusLabel": "アップデート",
+    "updateAvailable": "Cornermark、アップデートあり"
+  },
+  {
+    "language": "ja",
+    "menuEnabled": false,
+    "menuTitle": "Cornermark 0.3.0をインストール中…",
+    "state": "installing",
+    "statusLabel": "アップデート中…",
+    "updateAvailable": "Cornermark、アップデートあり"
+  }
+]

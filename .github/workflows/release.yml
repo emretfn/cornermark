@@ -1,17 +1,39 @@
 name: Release
 
+# release-please opens the release PR and, once it is merged, makes the GitHub release; the jobs
+# after it build the Rust app (spec #64, M4 #108) for that release:
+#   macOS    Cornermark.dmg (universal, release certificate; what the Swift updater installs) and
+#            Cornermark.app.tar.gz (cargo-packager-updater)
+#   Windows  Cornermark-<v>-x64-setup.exe and Cornermark-<v>-arm64-setup.exe (NSIS)
+#   publish  a minisign .sig for each updater asset and latest.json, then uploads everything,
+#            Cornermark.dmg last: neither updater offers a release before its DMG is there.
+# Pull requests into main (and a manual run) are dry runs: the same builds, uploaded as workflow
+# artifacts only. A dry run signs ad-hoc and with a throwaway updater key when the secrets are
+# missing; a release, and release-please's own release PR, fail instead (job "preflight").
+# Secrets and variables: port notes, user-decisions.md, "Maintainer setup".
+
 on:
   push:
     branches: [main]
   pull_request:
-    # Only a pull request into main can become a release, so only it needs the DMG check.
+    # Only a pull request into main can become a release, so only it needs the dry run.
     branches: [main]
     paths:
       - .github/workflows/release.yml
+      - release-please-config.json
       - scripts/**
-      - Package.swift
       - Resources/**
+      - rust/**
+      - Localization/**
       - version.txt
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
 
 jobs:
   release-please:
@@ -30,27 +52,90 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  dmg:
+  # Decides between a release and a dry run, and fails a release early, before anything is built,
+  # when a version disagrees or a secret is missing.
+  preflight:
     needs: release-please
     # release-please is skipped on pull requests, so a bare needs would skip this job too.
     if: >-
-      ${{ !cancelled() && (github.event_name == 'pull_request' ||
+      ${{ !cancelled() && (github.event_name != 'push' ||
       (needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true')) }}
-    runs-on: macos-15
-    permissions:
-      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.mode.outputs.release }}
+      tag: ${{ steps.mode.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      # Pull requests from forks get no secrets and fall back to ad-hoc signing. A release must never do that, because it would make users grant Screen Recording again.
+      - id: mode
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "Release $TAG"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "Dry run: nothing is uploaded to a release"
+          fi
+          # release-please's PR is the release about to happen: hold it to the release's rules.
+          case "$HEAD_REF" in
+            release-please--*) echo "strict=true" >> "$GITHUB_OUTPUT" ;;
+            *) [ "$GITHUB_EVENT_NAME" = push ] && echo "strict=true" >> "$GITHUB_OUTPUT" || echo "strict=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Versions agree (version.txt, rust/Cargo.toml, rust/Cargo.lock, tag)
+        run: rust/scripts/check-version.sh "${{ steps.mode.outputs.tag }}"
+      - name: Signing secrets and variables are set
+        env:
+          STRICT: ${{ steps.mode.outputs.strict }}
+          CERT_P12: ${{ secrets.CORNERMARK_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.CORNERMARK_CERT_PASSWORD }}
+          UPDATER_KEY: ${{ secrets.CORNERMARK_UPDATER_KEY }}
+          UPDATER_PUBKEY: ${{ vars.CORNERMARK_UPDATER_PUBKEY }}
+        run: |
+          missing=()
+          [ -n "$CERT_P12" ] || missing+=("secret CORNERMARK_CERT_P12")
+          [ -n "$CERT_PASSWORD" ] || missing+=("secret CORNERMARK_CERT_PASSWORD")
+          [ -n "$UPDATER_KEY" ] || missing+=("secret CORNERMARK_UPDATER_KEY")
+          [ -n "$UPDATER_PUBKEY" ] || missing+=("variable CORNERMARK_UPDATER_PUBKEY")
+          # CORNERMARK_UPDATER_KEY_PASSWORD may be empty (a key without a password), so it is not checked.
+          [ ${#missing[@]} -eq 0 ] && { echo "ok: every signing secret and variable is set"; exit 0; }
+          list="$(printf '%s, ' "${missing[@]}")"; list="${list%, }"
+          if [ "$STRICT" = true ]; then
+            echo "::error title=Release signing is not set up::Missing $list. A release must be signed with the Cornermark Self-Signed certificate and the updater key; see the port notes' Maintainer setup."
+            exit 1
+          fi
+          echo "::warning title=DRY RUN WITHOUT RELEASE SIGNING::Missing $list. This dry run signs ad-hoc and with a throwaway updater key; a release would fail here."
+
+  macos:
+    needs: preflight
+    if: ${{ !cancelled() && needs.preflight.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      # The updater's public key is compiled into the app (M3); empty in a dry run without it.
+      CORNERMARK_UPDATER_PUBKEY: ${{ vars.CORNERMARK_UPDATER_PUBKEY }}
+      # Xcode for the icon and DMG background scripts, as the Swift release used.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app
+    steps:
+      - uses: actions/checkout@v7
+      # A release must never be signed ad-hoc or with another certificate: the Swift updater would
+      # refuse it and users would have to grant Screen Recording again.
       - name: Import the signing certificate
         env:
+          RELEASE: ${{ needs.preflight.outputs.release }}
           CERT_P12: ${{ secrets.CORNERMARK_CERT_P12 }}
           CERT_PASSWORD: ${{ secrets.CORNERMARK_CERT_PASSWORD }}
         run: |
           if [ -z "$CERT_P12" ]; then
-            [ "$GITHUB_EVENT_NAME" = pull_request ] && exit 0
-            echo "CORNERMARK_CERT_P12 is not set" >&2
-            exit 1
+            if [ "$RELEASE" = true ]; then
+              echo "::error::CORNERMARK_CERT_P12 is not set: the release cannot be signed"
+              exit 1
+            fi
+            echo "::warning::CORNERMARK_CERT_P12 is not set: this dry run signs ad-hoc"
+            echo "SIGN_ARGS=--ad-hoc" >> "$GITHUB_ENV"
+            exit 0
           fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD="$(uuidgen)"
@@ -64,24 +149,155 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           # The certificate is self-signed and untrusted, so find-identity -v would hide it.
           IDENTITY="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/\)/ { print $2; exit }')"
+          [ -n "$IDENTITY" ] || { echo "::error::CORNERMARK_CERT_P12 holds no code signing identity"; exit 1; }
           echo "CORNERMARK_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
-      # The default Xcode 16.4 cannot build a universal binary from swiftLanguageMode targets.
-      - name: Build the DMG
-        run: scripts/build-dmg.sh
+      - name: Rust toolchain (rust/rust-toolchain.toml) with both macOS targets
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: macos-universal
+          save-if: ${{ github.event_name != 'push' }}
+      - name: Build Cornermark.dmg and Cornermark.app.tar.gz (universal)
+        run: rust/scripts/release-macos.sh "$RUNNER_TEMP/dist" $SIGN_ARGS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: |
+            ${{ runner.temp }}/dist/Cornermark.dmg
+            ${{ runner.temp }}/dist/Cornermark.app.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  windows:
+    needs: preflight
+    if: ${{ !cancelled() && needs.preflight.result == 'success' }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+          # Cross-compiled on the x64 runner, as rust.yml's windows-arm64 job does.
+          - target: aarch64-pc-windows-msvc
+            arch: arm64
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CORNERMARK_UPDATER_PUBKEY: ${{ vars.CORNERMARK_UPDATER_PUBKEY }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml) with ${{ matrix.target }}
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: release-windows-${{ matrix.arch }}
+          save-if: ${{ github.event_name != 'push' }}
+      # W1's script: cargo build --release with CORNERMARK_RELEASE=1, then makensis.
+      - name: Build Cornermark-<version>-${{ matrix.arch }}-setup.exe
+        shell: pwsh
+        run: |
+          $setup = scripts/windows-installer.ps1 -Release -Target ${{ matrix.target }} | Select-Object -Last 1
+          $version = (Get-Content ../version.txt -Raw).Trim()
+          $want = "Cornermark-$version-${{ matrix.arch }}-setup.exe"
+          if ((Split-Path $setup -Leaf) -ne $want) { throw "built $setup, want $want" }
+          "SETUP=$setup" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows-${{ matrix.arch }}
+          path: ${{ env.SETUP }}
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: [preflight, macos, windows]
+    if: ${{ !cancelled() && needs.macos.result == 'success' && needs.windows.result == 'success' }}
+    # The manifest tool is a workspace crate that links the platform crate; macOS builds it as rust.yml does.
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      RELEASE: ${{ needs.preflight.outputs.release }}
+      TAG: ${{ needs.preflight.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: ${{ runner.temp }}/dist
+          merge-multiple: true
+      - name: Rust toolchain (rust/rust-toolchain.toml)
+        working-directory: rust
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: macos-universal
+          save-if: false
+      - name: Sign the updater assets and write latest.json
+        working-directory: rust
         env:
-          DEVELOPER_DIR: /Applications/Xcode_26.3.app
-      - name: Show the signing requirement
-        run: codesign -d -r- build/Cornermark.app
-      - name: Upload the DMG as a workflow artifact
-        if: github.event_name == 'pull_request'
+          CORNERMARK_UPDATER_KEY: ${{ secrets.CORNERMARK_UPDATER_KEY }}
+          CORNERMARK_UPDATER_KEY_PASSWORD: ${{ secrets.CORNERMARK_UPDATER_KEY_PASSWORD }}
+          CORNERMARK_UPDATER_PUBKEY: ${{ vars.CORNERMARK_UPDATER_PUBKEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          version="$(tr -d '[:space:]' < ../version.txt)"
+          tool() { cargo run --locked -q --release -p cornermark-updater --bin cornermark-update-manifest -- "$@"; }
+          if [ -z "$CORNERMARK_UPDATER_KEY" ] || [ -z "$CORNERMARK_UPDATER_PUBKEY" ]; then
+            if [ "$RELEASE" = true ]; then
+              echo "::error::CORNERMARK_UPDATER_KEY (secret) or CORNERMARK_UPDATER_PUBKEY (variable) is not set: the update assets cannot be signed"
+              exit 1
+            fi
+            echo "::warning::No updater key: this dry run signs with a throwaway key"
+            mkdir "$RUNNER_TEMP/throwaway"
+            export CORNERMARK_UPDATER_KEY_PASSWORD=""
+            tool generate "$RUNNER_TEMP/throwaway"
+            export CORNERMARK_UPDATER_KEY="$(cat "$RUNNER_TEMP/throwaway/cornermark-updater.key")"
+            export CORNERMARK_UPDATER_PUBKEY="$(cat "$RUNNER_TEMP/throwaway/cornermark-updater.key.pub")"
+          fi
+          if [ "$RELEASE" = true ]; then
+            notes="$(gh release view "$TAG" --json body --jq .body)"
+          else
+            notes="Dry run"
+          fi
+          assets=("$dist/Cornermark.app.tar.gz" "$dist/Cornermark-$version-x64-setup.exe" "$dist/Cornermark-$version-arm64-setup.exe")
+          tool --version "$version" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/v$version" \
+            --notes "$notes" --out "$dist/latest.json" "${assets[@]}"
+          # The secret signs what the public key compiled into the apps accepts.
+          for a in "${assets[@]}"; do tool verify "$a"; done
+          cat "$dist/latest.json"
+      - name: Upload the dry run as a workflow artifact
+        if: needs.preflight.outputs.release != 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: Cornermark-dmg
-          path: build/Cornermark.dmg
+          name: release-dry-run
+          path: ${{ runner.temp }}/dist/
           retention-days: 7
-      - name: Attach the DMG to the release
-        if: github.event_name == 'push'
-        run: gh release upload "$TAG" build/Cornermark.dmg --clobber
+          if-no-files-found: error
+      - name: Attach everything to the release, Cornermark.dmg last
+        if: needs.preflight.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          version="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/version.txt")"
+          gh release upload "$TAG" --clobber \
+            Cornermark.app.tar.gz Cornermark.app.tar.gz.sig \
+            "Cornermark-$version-x64-setup.exe" "Cornermark-$version-x64-setup.exe.sig" \
+            "Cornermark-$version-arm64-setup.exe" "Cornermark-$version-arm64-setup.exe.sig"
+          gh release upload "$TAG" --clobber latest.json
+          # The Swift and Rust update checks offer a release only once this asset is there.
+          gh release upload "$TAG" --clobber Cornermark.dmg

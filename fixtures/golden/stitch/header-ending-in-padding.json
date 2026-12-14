@@ -1,0 +1,31 @@
+{
+  "frames": ["header-ending-in-padding/frame-0.png", "header-ending-in-padding/frame-1.png", "header-ending-in-padding/frame-2.png", "header-ending-in-padding/frame-3.png"],
+  "image": "header-ending-in-padding.png",
+  "lineCount": 700,
+  "lineCountAfterEachFrame": [300, 420, 540, 700],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "appended",
+      "lines": 120
+    },
+    {
+      "case": "appended",
+      "lines": 120
+    },
+    {
+      "case": "appended",
+      "lines": 160
+    }
+  ]
+}

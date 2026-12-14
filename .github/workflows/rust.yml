@@ -1,0 +1,156 @@
+name: Rust
+
+# The Rust port (spec #64) in rust/. Builds and tests on macOS and Windows x64, cross-compiles
+# Windows ARM64. Tests render headless Rune scenes on the runner's GPU (Metal on macOS, D3D12
+# WARP on Windows); none captures the screen, taps input or asks for a permission.
+# Pull requests only: the umbrella PR already runs on every push to feat/rust-port, and a push
+# trigger as well would queue every job twice.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  # Let each run finish: macOS runners queue for a long time, and cancelling on every merge
+  # meant the macOS job never ran to the end.
+  cancel-in-progress: false
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+defaults:
+  run:
+    working-directory: rust
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml) with the Intel target
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: macos
+          cache-on-failure: true
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Port of the Swift L10nCheck: the Rust code's strings against the 40 shared catalogs.
+      - name: L10n check
+        run: cargo run --locked -p l10n-check
+      - name: Test (headless snapshots on Metal)
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Build for Intel
+        run: cargo build --locked -p cornermark --target x86_64-apple-darwin
+      # No dev certificate on the runner: bundle signs ad-hoc and the check skips the
+      # certificate part of the requirement (it runs on the maintainer's Mac).
+      - name: Bundle Cornermark Dev.app and check its identity
+        run: |
+          scripts/bundle.sh --ad-hoc
+          scripts/check-bundle.sh "target/bundle/Cornermark Dev.app"
+      # M3: the updater's minisign key. The release job (M4) signs with the secret; the app is built
+      # with the public key (repository variable). This proves the two belong together, once the
+      # maintainer has set them (port notes, "Maintainer setup"); until then it says so and passes.
+      - name: Updater key (secret) matches the app's public key
+        env:
+          CORNERMARK_UPDATER_KEY: ${{ secrets.CORNERMARK_UPDATER_KEY }}
+          CORNERMARK_UPDATER_KEY_PASSWORD: ${{ secrets.CORNERMARK_UPDATER_KEY_PASSWORD }}
+          CORNERMARK_UPDATER_PUBKEY: ${{ vars.CORNERMARK_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$CORNERMARK_UPDATER_KEY" ] || [ -z "$CORNERMARK_UPDATER_PUBKEY" ]; then
+            echo "skip: CORNERMARK_UPDATER_KEY (secret) or CORNERMARK_UPDATER_PUBKEY (variable) is not set"
+            exit 0
+          fi
+          dir="$RUNNER_TEMP/updater-key"
+          mkdir -p "$dir"
+          echo "probe" > "$dir/Cornermark.app.tar.gz"
+          cargo run --locked -q -p cornermark-updater --bin cornermark-update-manifest -- \
+            --version 0.0.0 --base-url https://example.invalid --out "$dir/latest.json" "$dir/Cornermark.app.tar.gz"
+          cargo run --locked -q -p cornermark-updater --bin cornermark-update-manifest -- verify "$dir/Cornermark.app.tar.gz"
+
+  # M3: the last Swift release installs the first Rust release. The Swift updater's own code runs
+  # against a fake release on 127.0.0.1 and installs the universal Rust app (in Cornermark.dmg)
+  # over a Swift release app in a scratch folder; both are signed with a scratch certificate in a
+  # temporary keychain, as the real releases share one certificate.
+  swift-update:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml) with the Intel target
+        run: |
+          rustup toolchain install
+          rustup target add x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: macos-universal
+          cache-on-failure: true
+      - name: The Swift updater installs the Rust app
+        run: scripts/check-swift-update.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (rust/rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: windows
+          cache-on-failure: true
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Port of the Swift L10nCheck: the Rust code's strings against the 40 shared catalogs.
+      - name: L10n check
+        run: cargo run --locked -p l10n-check
+      - name: Test (D3D12 WARP)
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Build (release)
+        run: cargo build --release --locked -p cornermark
+      # W1: the NSIS installers (dev and release, side by side), their registrations, links through
+      # cornermark-dev:// and cornermark://, Open With, then a clean uninstall.
+      - name: Installers (build, install, links, uninstall)
+        shell: pwsh
+        run: |
+          $dev = scripts/windows-installer.ps1 | Select-Object -Last 1
+          $release = scripts/windows-installer.ps1 -Release | Select-Object -Last 1
+          scripts/check-installer.ps1 -Dev $dev -Release $release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cornermark-windows-x64-setup
+          path: rust/target/windows/*-setup.exe
+          retention-days: 7
+
+  windows-arm64:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain with the ARM64 target
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: windows-arm64
+          cache-on-failure: true
+      # Cross-compiled only: hosted runners can't run it.
+      - name: Build (aarch64-pc-windows-msvc)
+        run: cargo build --release --locked -p cornermark --target aarch64-pc-windows-msvc

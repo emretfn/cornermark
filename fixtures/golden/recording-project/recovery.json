@@ -1,0 +1,30 @@
+[
+  {
+    "duration": 1.0,
+    "file": "recovery/project-30fps.project.json",
+    "fps": 30,
+    "frames": 30,
+    "height": 48,
+    "name": "project-30fps",
+    "pattern": "blocks",
+    "pixelHeight": 48.0,
+    "pixelWidth": 64.0,
+    "pointHeight": 24.0,
+    "pointWidth": 32.0,
+    "width": 64
+  },
+  {
+    "duration": 0.75,
+    "file": "recovery/project-60fps.project.json",
+    "fps": 60,
+    "frames": 45,
+    "height": 64,
+    "name": "project-60fps",
+    "pattern": "blocks",
+    "pixelHeight": 64.0,
+    "pixelWidth": 96.0,
+    "pointHeight": 64.0,
+    "pointWidth": 96.0,
+    "width": 96
+  }
+]

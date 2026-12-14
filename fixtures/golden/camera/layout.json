@@ -1,0 +1,601 @@
+{
+  "aspectFill": [
+    {
+      "fill": {
+        "height": 200.0,
+        "width": 355.55555555555554,
+        "x": -67.77777777777777,
+        "y": 20.0
+      },
+      "image": {
+        "height": 720.0,
+        "width": 1280.0
+      },
+      "rect": {
+        "height": 200.0,
+        "width": 200.0,
+        "x": 10.0,
+        "y": 20.0
+      }
+    },
+    {
+      "fill": {
+        "height": 225.0,
+        "width": 300.0,
+        "x": 0.0,
+        "y": -62.5
+      },
+      "image": {
+        "height": 480.0,
+        "width": 640.0
+      },
+      "rect": {
+        "height": 100.0,
+        "width": 300.0,
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    {
+      "fill": {
+        "height": 236.44444444444446,
+        "width": 133.0,
+        "x": 5.5,
+        "y": -22.47222222222223
+      },
+      "image": {
+        "height": 640.0,
+        "width": 360.0
+      },
+      "rect": {
+        "height": 177.0,
+        "width": 133.0,
+        "x": 5.5,
+        "y": 7.25
+      }
+    },
+    {
+      "fill": {
+        "height": 4.0,
+        "width": 3.0,
+        "x": 1.0,
+        "y": 2.0
+      },
+      "image": {
+        "height": 10.0,
+        "width": 0.0
+      },
+      "rect": {
+        "height": 4.0,
+        "width": 3.0,
+        "x": 1.0,
+        "y": 2.0
+      }
+    }
+  ],
+  "hidden": null,
+  "margins": [
+    {
+      "area": {
+        "height": 720.0,
+        "width": 1280.0
+      },
+      "margin": 29.0
+    },
+    {
+      "area": {
+        "height": 1280.0,
+        "width": 720.0
+      },
+      "margin": 29.0
+    },
+    {
+      "area": {
+        "height": 201.0,
+        "width": 333.0
+      },
+      "margin": 8.0
+    }
+  ],
+  "moving": {
+    "fullScreen": [
+      {
+        "from": 1.0,
+        "to": 3.0
+      },
+      {
+        "from": 3.2,
+        "to": 3.25
+      }
+    ],
+    "isMirrored": false,
+    "isVisible": true,
+    "position": "topRight",
+    "shape": "square",
+    "size": "small"
+  },
+  "rectangleAspect": 1.3333333333333333,
+  "rests": [
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "topLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 29.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "topCenter", "rect": {"height": 158.0, "width": 158.0, "x": 561.0, "y": 29.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "topRight", "rect": {"height": 158.0, "width": 158.0, "x": 1093.0, "y": 29.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "middleLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 281.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "center", "rect": {"height": 158.0, "width": 158.0, "x": 561.0, "y": 281.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "middleRight", "rect": {"height": 158.0, "width": 158.0, "x": 1093.0, "y": 281.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "bottomLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 533.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "bottomCenter", "rect": {"height": 158.0, "width": 158.0, "x": 561.0, "y": 533.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 79.0, "position": "bottomRight", "rect": {"height": 158.0, "width": 158.0, "x": 1093.0, "y": 533.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "topLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 29.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "topCenter", "rect": {"height": 216.0, "width": 216.0, "x": 532.0, "y": 29.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "topRight", "rect": {"height": 216.0, "width": 216.0, "x": 1035.0, "y": 29.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "middleLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 252.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "center", "rect": {"height": 216.0, "width": 216.0, "x": 532.0, "y": 252.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "middleRight", "rect": {"height": 216.0, "width": 216.0, "x": 1035.0, "y": 252.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "bottomLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 475.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "bottomCenter", "rect": {"height": 216.0, "width": 216.0, "x": 532.0, "y": 475.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 108.0, "position": "bottomRight", "rect": {"height": 216.0, "width": 216.0, "x": 1035.0, "y": 475.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "topLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 29.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "topCenter", "rect": {"height": 302.0, "width": 302.0, "x": 489.0, "y": 29.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "topRight", "rect": {"height": 302.0, "width": 302.0, "x": 949.0, "y": 29.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "middleLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 209.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "center", "rect": {"height": 302.0, "width": 302.0, "x": 489.0, "y": 209.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "middleRight", "rect": {"height": 302.0, "width": 302.0, "x": 949.0, "y": 209.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "bottomLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 389.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "bottomCenter", "rect": {"height": 302.0, "width": 302.0, "x": 489.0, "y": 389.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 151.0, "position": "bottomRight", "rect": {"height": 302.0, "width": 302.0, "x": 949.0, "y": 389.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "topLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 29.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "topCenter", "rect": {"height": 158.0, "width": 158.0, "x": 561.0, "y": 29.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "topRight", "rect": {"height": 158.0, "width": 158.0, "x": 1093.0, "y": 29.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "middleLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 281.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "center", "rect": {"height": 158.0, "width": 158.0, "x": 561.0, "y": 281.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "middleRight", "rect": {"height": 158.0, "width": 158.0, "x": 1093.0, "y": 281.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "bottomLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 533.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "bottomCenter", "rect": {"height": 158.0, "width": 158.0, "x": 561.0, "y": 533.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "bottomRight", "rect": {"height": 158.0, "width": 158.0, "x": 1093.0, "y": 533.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "topLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 29.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "topCenter", "rect": {"height": 216.0, "width": 216.0, "x": 532.0, "y": 29.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "topRight", "rect": {"height": 216.0, "width": 216.0, "x": 1035.0, "y": 29.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "middleLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 252.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "center", "rect": {"height": 216.0, "width": 216.0, "x": 532.0, "y": 252.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "middleRight", "rect": {"height": 216.0, "width": 216.0, "x": 1035.0, "y": 252.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "bottomLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 475.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "bottomCenter", "rect": {"height": 216.0, "width": 216.0, "x": 532.0, "y": 475.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "bottomRight", "rect": {"height": 216.0, "width": 216.0, "x": 1035.0, "y": 475.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "topLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 29.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "topCenter", "rect": {"height": 302.0, "width": 302.0, "x": 489.0, "y": 29.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "topRight", "rect": {"height": 302.0, "width": 302.0, "x": 949.0, "y": 29.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "middleLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 209.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "center", "rect": {"height": 302.0, "width": 302.0, "x": 489.0, "y": 209.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "middleRight", "rect": {"height": 302.0, "width": 302.0, "x": 949.0, "y": 209.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "bottomLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 389.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "bottomCenter", "rect": {"height": 302.0, "width": 302.0, "x": 489.0, "y": 389.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "bottomRight", "rect": {"height": 302.0, "width": 302.0, "x": 949.0, "y": 389.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "topLeft", "rect": {"height": 158.0, "width": 211.0, "x": 29.0, "y": 29.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "topCenter", "rect": {"height": 158.0, "width": 211.0, "x": 535.0, "y": 29.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "topRight", "rect": {"height": 158.0, "width": 211.0, "x": 1040.0, "y": 29.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "middleLeft", "rect": {"height": 158.0, "width": 211.0, "x": 29.0, "y": 281.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "center", "rect": {"height": 158.0, "width": 211.0, "x": 535.0, "y": 281.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "middleRight", "rect": {"height": 158.0, "width": 211.0, "x": 1040.0, "y": 281.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "bottomLeft", "rect": {"height": 158.0, "width": 211.0, "x": 29.0, "y": 533.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "bottomCenter", "rect": {"height": 158.0, "width": 211.0, "x": 535.0, "y": 533.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 25.0, "position": "bottomRight", "rect": {"height": 158.0, "width": 211.0, "x": 1040.0, "y": 533.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "topLeft", "rect": {"height": 216.0, "width": 288.0, "x": 29.0, "y": 29.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "topCenter", "rect": {"height": 216.0, "width": 288.0, "x": 496.0, "y": 29.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "topRight", "rect": {"height": 216.0, "width": 288.0, "x": 963.0, "y": 29.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "middleLeft", "rect": {"height": 216.0, "width": 288.0, "x": 29.0, "y": 252.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "center", "rect": {"height": 216.0, "width": 288.0, "x": 496.0, "y": 252.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "middleRight", "rect": {"height": 216.0, "width": 288.0, "x": 963.0, "y": 252.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "bottomLeft", "rect": {"height": 216.0, "width": 288.0, "x": 29.0, "y": 475.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "bottomCenter", "rect": {"height": 216.0, "width": 288.0, "x": 496.0, "y": 475.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 35.0, "position": "bottomRight", "rect": {"height": 216.0, "width": 288.0, "x": 963.0, "y": 475.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "topLeft", "rect": {"height": 302.0, "width": 403.0, "x": 29.0, "y": 29.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "topCenter", "rect": {"height": 302.0, "width": 403.0, "x": 439.0, "y": 29.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "topRight", "rect": {"height": 302.0, "width": 403.0, "x": 848.0, "y": 29.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "middleLeft", "rect": {"height": 302.0, "width": 403.0, "x": 29.0, "y": 209.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "center", "rect": {"height": 302.0, "width": 403.0, "x": 439.0, "y": 209.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "middleRight", "rect": {"height": 302.0, "width": 403.0, "x": 848.0, "y": 209.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "bottomLeft", "rect": {"height": 302.0, "width": 403.0, "x": 29.0, "y": 389.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "bottomCenter", "rect": {"height": 302.0, "width": 403.0, "x": 439.0, "y": 389.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 720.0, "width": 1280.0}, "cornerRadius": 48.0, "position": "bottomRight", "rect": {"height": 302.0, "width": 403.0, "x": 848.0, "y": 389.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "topLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 29.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "topCenter", "rect": {"height": 158.0, "width": 158.0, "x": 281.0, "y": 29.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "topRight", "rect": {"height": 158.0, "width": 158.0, "x": 533.0, "y": 29.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "middleLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 561.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "center", "rect": {"height": 158.0, "width": 158.0, "x": 281.0, "y": 561.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "middleRight", "rect": {"height": 158.0, "width": 158.0, "x": 533.0, "y": 561.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "bottomLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 1093.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "bottomCenter", "rect": {"height": 158.0, "width": 158.0, "x": 281.0, "y": 1093.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 79.0, "position": "bottomRight", "rect": {"height": 158.0, "width": 158.0, "x": 533.0, "y": 1093.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "topLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 29.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "topCenter", "rect": {"height": 216.0, "width": 216.0, "x": 252.0, "y": 29.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "topRight", "rect": {"height": 216.0, "width": 216.0, "x": 475.0, "y": 29.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "middleLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 532.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "center", "rect": {"height": 216.0, "width": 216.0, "x": 252.0, "y": 532.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "middleRight", "rect": {"height": 216.0, "width": 216.0, "x": 475.0, "y": 532.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "bottomLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 1035.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "bottomCenter", "rect": {"height": 216.0, "width": 216.0, "x": 252.0, "y": 1035.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 108.0, "position": "bottomRight", "rect": {"height": 216.0, "width": 216.0, "x": 475.0, "y": 1035.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "topLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 29.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "topCenter", "rect": {"height": 302.0, "width": 302.0, "x": 209.0, "y": 29.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "topRight", "rect": {"height": 302.0, "width": 302.0, "x": 389.0, "y": 29.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "middleLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 489.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "center", "rect": {"height": 302.0, "width": 302.0, "x": 209.0, "y": 489.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "middleRight", "rect": {"height": 302.0, "width": 302.0, "x": 389.0, "y": 489.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "bottomLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 949.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "bottomCenter", "rect": {"height": 302.0, "width": 302.0, "x": 209.0, "y": 949.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 151.0, "position": "bottomRight", "rect": {"height": 302.0, "width": 302.0, "x": 389.0, "y": 949.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "topLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 29.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "topCenter", "rect": {"height": 158.0, "width": 158.0, "x": 281.0, "y": 29.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "topRight", "rect": {"height": 158.0, "width": 158.0, "x": 533.0, "y": 29.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "middleLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 561.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "center", "rect": {"height": 158.0, "width": 158.0, "x": 281.0, "y": 561.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "middleRight", "rect": {"height": 158.0, "width": 158.0, "x": 533.0, "y": 561.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "bottomLeft", "rect": {"height": 158.0, "width": 158.0, "x": 29.0, "y": 1093.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "bottomCenter", "rect": {"height": 158.0, "width": 158.0, "x": 281.0, "y": 1093.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "bottomRight", "rect": {"height": 158.0, "width": 158.0, "x": 533.0, "y": 1093.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "topLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 29.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "topCenter", "rect": {"height": 216.0, "width": 216.0, "x": 252.0, "y": 29.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "topRight", "rect": {"height": 216.0, "width": 216.0, "x": 475.0, "y": 29.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "middleLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 532.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "center", "rect": {"height": 216.0, "width": 216.0, "x": 252.0, "y": 532.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "middleRight", "rect": {"height": 216.0, "width": 216.0, "x": 475.0, "y": 532.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "bottomLeft", "rect": {"height": 216.0, "width": 216.0, "x": 29.0, "y": 1035.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "bottomCenter", "rect": {"height": 216.0, "width": 216.0, "x": 252.0, "y": 1035.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "bottomRight", "rect": {"height": 216.0, "width": 216.0, "x": 475.0, "y": 1035.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "topLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 29.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "topCenter", "rect": {"height": 302.0, "width": 302.0, "x": 209.0, "y": 29.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "topRight", "rect": {"height": 302.0, "width": 302.0, "x": 389.0, "y": 29.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "middleLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 489.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "center", "rect": {"height": 302.0, "width": 302.0, "x": 209.0, "y": 489.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "middleRight", "rect": {"height": 302.0, "width": 302.0, "x": 389.0, "y": 489.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "bottomLeft", "rect": {"height": 302.0, "width": 302.0, "x": 29.0, "y": 949.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "bottomCenter", "rect": {"height": 302.0, "width": 302.0, "x": 209.0, "y": 949.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "bottomRight", "rect": {"height": 302.0, "width": 302.0, "x": 389.0, "y": 949.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "topLeft", "rect": {"height": 158.0, "width": 211.0, "x": 29.0, "y": 29.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "topCenter", "rect": {"height": 158.0, "width": 211.0, "x": 255.0, "y": 29.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "topRight", "rect": {"height": 158.0, "width": 211.0, "x": 480.0, "y": 29.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "middleLeft", "rect": {"height": 158.0, "width": 211.0, "x": 29.0, "y": 561.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "center", "rect": {"height": 158.0, "width": 211.0, "x": 255.0, "y": 561.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "middleRight", "rect": {"height": 158.0, "width": 211.0, "x": 480.0, "y": 561.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "bottomLeft", "rect": {"height": 158.0, "width": 211.0, "x": 29.0, "y": 1093.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "bottomCenter", "rect": {"height": 158.0, "width": 211.0, "x": 255.0, "y": 1093.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 25.0, "position": "bottomRight", "rect": {"height": 158.0, "width": 211.0, "x": 480.0, "y": 1093.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "topLeft", "rect": {"height": 216.0, "width": 288.0, "x": 29.0, "y": 29.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "topCenter", "rect": {"height": 216.0, "width": 288.0, "x": 216.0, "y": 29.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "topRight", "rect": {"height": 216.0, "width": 288.0, "x": 403.0, "y": 29.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "middleLeft", "rect": {"height": 216.0, "width": 288.0, "x": 29.0, "y": 532.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "center", "rect": {"height": 216.0, "width": 288.0, "x": 216.0, "y": 532.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "middleRight", "rect": {"height": 216.0, "width": 288.0, "x": 403.0, "y": 532.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "bottomLeft", "rect": {"height": 216.0, "width": 288.0, "x": 29.0, "y": 1035.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "bottomCenter", "rect": {"height": 216.0, "width": 288.0, "x": 216.0, "y": 1035.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 35.0, "position": "bottomRight", "rect": {"height": 216.0, "width": 288.0, "x": 403.0, "y": 1035.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "topLeft", "rect": {"height": 302.0, "width": 403.0, "x": 29.0, "y": 29.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "topCenter", "rect": {"height": 302.0, "width": 403.0, "x": 159.0, "y": 29.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "topRight", "rect": {"height": 302.0, "width": 403.0, "x": 288.0, "y": 29.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "middleLeft", "rect": {"height": 302.0, "width": 403.0, "x": 29.0, "y": 489.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "center", "rect": {"height": 302.0, "width": 403.0, "x": 159.0, "y": 489.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "middleRight", "rect": {"height": 302.0, "width": 403.0, "x": 288.0, "y": 489.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "bottomLeft", "rect": {"height": 302.0, "width": 403.0, "x": 29.0, "y": 949.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "bottomCenter", "rect": {"height": 302.0, "width": 403.0, "x": 159.0, "y": 949.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 1280.0, "width": 720.0}, "cornerRadius": 48.0, "position": "bottomRight", "rect": {"height": 302.0, "width": 403.0, "x": 288.0, "y": 949.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "topLeft", "rect": {"height": 44.0, "width": 44.0, "x": 8.0, "y": 8.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "topCenter", "rect": {"height": 44.0, "width": 44.0, "x": 145.0, "y": 8.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "topRight", "rect": {"height": 44.0, "width": 44.0, "x": 281.0, "y": 8.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "middleLeft", "rect": {"height": 44.0, "width": 44.0, "x": 8.0, "y": 79.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "center", "rect": {"height": 44.0, "width": 44.0, "x": 145.0, "y": 79.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "middleRight", "rect": {"height": 44.0, "width": 44.0, "x": 281.0, "y": 79.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "bottomLeft", "rect": {"height": 44.0, "width": 44.0, "x": 8.0, "y": 149.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "bottomCenter", "rect": {"height": 44.0, "width": 44.0, "x": 145.0, "y": 149.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 22.0, "position": "bottomRight", "rect": {"height": 44.0, "width": 44.0, "x": 281.0, "y": 149.0}, "shape": "circle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "topLeft", "rect": {"height": 60.0, "width": 60.0, "x": 8.0, "y": 8.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "topCenter", "rect": {"height": 60.0, "width": 60.0, "x": 137.0, "y": 8.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "topRight", "rect": {"height": 60.0, "width": 60.0, "x": 265.0, "y": 8.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "middleLeft", "rect": {"height": 60.0, "width": 60.0, "x": 8.0, "y": 71.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "center", "rect": {"height": 60.0, "width": 60.0, "x": 137.0, "y": 71.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "middleRight", "rect": {"height": 60.0, "width": 60.0, "x": 265.0, "y": 71.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "bottomLeft", "rect": {"height": 60.0, "width": 60.0, "x": 8.0, "y": 133.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "bottomCenter", "rect": {"height": 60.0, "width": 60.0, "x": 137.0, "y": 133.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 30.0, "position": "bottomRight", "rect": {"height": 60.0, "width": 60.0, "x": 265.0, "y": 133.0}, "shape": "circle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "topLeft", "rect": {"height": 84.0, "width": 84.0, "x": 8.0, "y": 8.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "topCenter", "rect": {"height": 84.0, "width": 84.0, "x": 125.0, "y": 8.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "topRight", "rect": {"height": 84.0, "width": 84.0, "x": 241.0, "y": 8.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "middleLeft", "rect": {"height": 84.0, "width": 84.0, "x": 8.0, "y": 59.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "center", "rect": {"height": 84.0, "width": 84.0, "x": 125.0, "y": 59.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "middleRight", "rect": {"height": 84.0, "width": 84.0, "x": 241.0, "y": 59.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "bottomLeft", "rect": {"height": 84.0, "width": 84.0, "x": 8.0, "y": 109.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "bottomCenter", "rect": {"height": 84.0, "width": 84.0, "x": 125.0, "y": 109.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 42.0, "position": "bottomRight", "rect": {"height": 84.0, "width": 84.0, "x": 241.0, "y": 109.0}, "shape": "circle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "topLeft", "rect": {"height": 44.0, "width": 44.0, "x": 8.0, "y": 8.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "topCenter", "rect": {"height": 44.0, "width": 44.0, "x": 145.0, "y": 8.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "topRight", "rect": {"height": 44.0, "width": 44.0, "x": 281.0, "y": 8.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "middleLeft", "rect": {"height": 44.0, "width": 44.0, "x": 8.0, "y": 79.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "center", "rect": {"height": 44.0, "width": 44.0, "x": 145.0, "y": 79.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "middleRight", "rect": {"height": 44.0, "width": 44.0, "x": 281.0, "y": 79.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "bottomLeft", "rect": {"height": 44.0, "width": 44.0, "x": 8.0, "y": 149.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "bottomCenter", "rect": {"height": 44.0, "width": 44.0, "x": 145.0, "y": 149.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "bottomRight", "rect": {"height": 44.0, "width": 44.0, "x": 281.0, "y": 149.0}, "shape": "square", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "topLeft", "rect": {"height": 60.0, "width": 60.0, "x": 8.0, "y": 8.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "topCenter", "rect": {"height": 60.0, "width": 60.0, "x": 137.0, "y": 8.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "topRight", "rect": {"height": 60.0, "width": 60.0, "x": 265.0, "y": 8.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "middleLeft", "rect": {"height": 60.0, "width": 60.0, "x": 8.0, "y": 71.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "center", "rect": {"height": 60.0, "width": 60.0, "x": 137.0, "y": 71.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "middleRight", "rect": {"height": 60.0, "width": 60.0, "x": 265.0, "y": 71.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "bottomLeft", "rect": {"height": 60.0, "width": 60.0, "x": 8.0, "y": 133.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "bottomCenter", "rect": {"height": 60.0, "width": 60.0, "x": 137.0, "y": 133.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "bottomRight", "rect": {"height": 60.0, "width": 60.0, "x": 265.0, "y": 133.0}, "shape": "square", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "topLeft", "rect": {"height": 84.0, "width": 84.0, "x": 8.0, "y": 8.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "topCenter", "rect": {"height": 84.0, "width": 84.0, "x": 125.0, "y": 8.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "topRight", "rect": {"height": 84.0, "width": 84.0, "x": 241.0, "y": 8.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "middleLeft", "rect": {"height": 84.0, "width": 84.0, "x": 8.0, "y": 59.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "center", "rect": {"height": 84.0, "width": 84.0, "x": 125.0, "y": 59.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "middleRight", "rect": {"height": 84.0, "width": 84.0, "x": 241.0, "y": 59.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "bottomLeft", "rect": {"height": 84.0, "width": 84.0, "x": 8.0, "y": 109.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "bottomCenter", "rect": {"height": 84.0, "width": 84.0, "x": 125.0, "y": 109.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "bottomRight", "rect": {"height": 84.0, "width": 84.0, "x": 241.0, "y": 109.0}, "shape": "square", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "topLeft", "rect": {"height": 44.0, "width": 59.0, "x": 8.0, "y": 8.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "topCenter", "rect": {"height": 44.0, "width": 59.0, "x": 137.0, "y": 8.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "topRight", "rect": {"height": 44.0, "width": 59.0, "x": 266.0, "y": 8.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "middleLeft", "rect": {"height": 44.0, "width": 59.0, "x": 8.0, "y": 79.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "center", "rect": {"height": 44.0, "width": 59.0, "x": 137.0, "y": 79.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "middleRight", "rect": {"height": 44.0, "width": 59.0, "x": 266.0, "y": 79.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "bottomLeft", "rect": {"height": 44.0, "width": 59.0, "x": 8.0, "y": 149.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "bottomCenter", "rect": {"height": 44.0, "width": 59.0, "x": 137.0, "y": 149.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 7.0, "position": "bottomRight", "rect": {"height": 44.0, "width": 59.0, "x": 266.0, "y": 149.0}, "shape": "rectangle", "size": "small"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "topLeft", "rect": {"height": 60.0, "width": 80.0, "x": 8.0, "y": 8.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "topCenter", "rect": {"height": 60.0, "width": 80.0, "x": 127.0, "y": 8.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "topRight", "rect": {"height": 60.0, "width": 80.0, "x": 245.0, "y": 8.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "middleLeft", "rect": {"height": 60.0, "width": 80.0, "x": 8.0, "y": 71.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "center", "rect": {"height": 60.0, "width": 80.0, "x": 127.0, "y": 71.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "middleRight", "rect": {"height": 60.0, "width": 80.0, "x": 245.0, "y": 71.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "bottomLeft", "rect": {"height": 60.0, "width": 80.0, "x": 8.0, "y": 133.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "bottomCenter", "rect": {"height": 60.0, "width": 80.0, "x": 127.0, "y": 133.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 10.0, "position": "bottomRight", "rect": {"height": 60.0, "width": 80.0, "x": 245.0, "y": 133.0}, "shape": "rectangle", "size": "medium"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "topLeft", "rect": {"height": 84.0, "width": 112.0, "x": 8.0, "y": 8.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "topCenter", "rect": {"height": 84.0, "width": 112.0, "x": 111.0, "y": 8.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "topRight", "rect": {"height": 84.0, "width": 112.0, "x": 213.0, "y": 8.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "middleLeft", "rect": {"height": 84.0, "width": 112.0, "x": 8.0, "y": 59.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "center", "rect": {"height": 84.0, "width": 112.0, "x": 111.0, "y": 59.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "middleRight", "rect": {"height": 84.0, "width": 112.0, "x": 213.0, "y": 59.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "bottomLeft", "rect": {"height": 84.0, "width": 112.0, "x": 8.0, "y": 109.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "bottomCenter", "rect": {"height": 84.0, "width": 112.0, "x": 111.0, "y": 109.0}, "shape": "rectangle", "size": "large"},
+    {"area": {"height": 201.0, "width": 333.0}, "cornerRadius": 13.0, "position": "bottomRight", "rect": {"height": 84.0, "width": 112.0, "x": 213.0, "y": 109.0}, "shape": "rectangle", "size": "large"}
+  ],
+  "spans": [
+    {
+      "from": 1.0,
+      "to": 3.0
+    },
+    {
+      "from": 3.2,
+      "to": 3.25
+    }
+  ],
+  "timeline": [
+    {
+      "amount": 0.0,
+      "frame": {
+        "cornerRadius": 25.0,
+        "fill": 0.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 158.0,
+          "width": 158.0,
+          "x": 1093.0,
+          "y": 29.0
+        }
+      },
+      "t": 0.0
+    },
+    {
+      "amount": 0.0,
+      "frame": {
+        "cornerRadius": 25.0,
+        "fill": 0.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 158.0,
+          "width": 158.0,
+          "x": 1093.0,
+          "y": 29.0
+        }
+      },
+      "t": 0.99
+    },
+    {
+      "amount": 0.0,
+      "frame": {
+        "cornerRadius": 25.0,
+        "fill": 0.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 158.0,
+          "width": 158.0,
+          "x": 1093.0,
+          "y": 29.0
+        }
+      },
+      "t": 1.0
+    },
+    {
+      "amount": 0.03549382716049392,
+      "frame": {
+        "cornerRadius": 24.11265432098765,
+        "fill": 0.03549382716049392,
+        "isMirrored": false,
+        "rect": {
+          "height": 177.94753086419757,
+          "width": 197.8240740740742,
+          "x": 1054.2052469135801,
+          "y": 27.970679012345677
+        }
+      },
+      "t": 1.05
+    },
+    {
+      "amount": 0.4999999999999995,
+      "frame": {
+        "cornerRadius": 12.500000000000012,
+        "fill": 0.4999999999999995,
+        "isMirrored": false,
+        "rect": {
+          "height": 438.9999999999997,
+          "width": 718.9999999999994,
+          "x": 546.5000000000006,
+          "y": 14.500000000000014
+        }
+      },
+      "t": 1.15
+    },
+    {
+      "amount": 1.0,
+      "frame": {
+        "cornerRadius": 0.0,
+        "fill": 1.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 720.0,
+          "width": 1280.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
+      "t": 1.3
+    },
+    {
+      "amount": 1.0,
+      "frame": {
+        "cornerRadius": 0.0,
+        "fill": 1.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 720.0,
+          "width": 1280.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
+      "t": 2.0
+    },
+    {
+      "amount": 1.0,
+      "frame": {
+        "cornerRadius": 0.0,
+        "fill": 1.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 720.0,
+          "width": 1280.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
+      "t": 3.0
+    },
+    {
+      "amount": 0.790123456790123,
+      "frame": {
+        "cornerRadius": 5.246913580246925,
+        "fill": 0.790123456790123,
+        "isMirrored": false,
+        "rect": {
+          "height": 602.0493827160491,
+          "width": 1044.518518518518,
+          "x": 229.3950617283956,
+          "y": 6.086419753086435
+        }
+      },
+      "t": 3.1
+    },
+    {
+      "amount": 0.20987654320987548,
+      "frame": {
+        "cornerRadius": 19.753086419753114,
+        "fill": 0.20987654320987548,
+        "isMirrored": false,
+        "rect": {
+          "height": 275.95061728395,
+          "width": 393.4814814814803,
+          "x": 863.6049382716061,
+          "y": 22.91358024691361
+        }
+      },
+      "t": 3.2
+    },
+    {
+      "amount": 0.121868641975308,
+      "frame": {
+        "cornerRadius": 21.9532839506173,
+        "fill": 0.121868641975308,
+        "isMirrored": false,
+        "rect": {
+          "height": 226.4901767901231,
+          "width": 294.73661629629555,
+          "x": 959.7975743209884,
+          "y": 25.465809382716067
+        }
+      },
+      "t": 3.22
+    },
+    {
+      "amount": 0.035493827160493985,
+      "frame": {
+        "cornerRadius": 24.11265432098765,
+        "fill": 0.035493827160493985,
+        "isMirrored": false,
+        "rect": {
+          "height": 177.94753086419763,
+          "width": 197.82407407407425,
+          "x": 1054.2052469135801,
+          "y": 27.970679012345673
+        }
+      },
+      "t": 3.25
+    },
+    {
+      "amount": 0.2098765432098748,
+      "frame": {
+        "cornerRadius": 19.75308641975313,
+        "fill": 0.2098765432098748,
+        "isMirrored": false,
+        "rect": {
+          "height": 275.95061728394967,
+          "width": 393.48148148147953,
+          "x": 863.6049382716069,
+          "y": 22.913580246913632
+        }
+      },
+      "t": 3.3
+    },
+    {
+      "amount": 0.0,
+      "frame": {
+        "cornerRadius": 25.0,
+        "fill": 0.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 158.0,
+          "width": 158.0,
+          "x": 1093.0,
+          "y": 29.0
+        }
+      },
+      "t": 3.6
+    },
+    {
+      "amount": 0.0,
+      "frame": {
+        "cornerRadius": 25.0,
+        "fill": 0.0,
+        "isMirrored": false,
+        "rect": {
+          "height": 158.0,
+          "width": 158.0,
+          "x": 1093.0,
+          "y": 29.0
+        }
+      },
+      "t": 10.0
+    }
+  ],
+  "transition": 0.3
+}

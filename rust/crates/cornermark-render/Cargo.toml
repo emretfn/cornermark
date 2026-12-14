@@ -1,0 +1,22 @@
+[package]
+name = "cornermark-render"
+description = "Cornermark's document renderer: a capture with its annotations, crop, turns, flips and background, as pixels (Swift Renderer, AnnotationPainter, PixelEffects, TextLayout)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cornermark-core.workspace = true
+png.workspace = true
+# Coverage rasterizer for paths, gradients and images (Rune already builds it).
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# Text shaping with system-font fallback for scripts Inter lacks, and glyph outlines (Rune's versions).
+parley = { version = "0.12", default-features = false, features = ["system"] }
+skrifa = "0.44"
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

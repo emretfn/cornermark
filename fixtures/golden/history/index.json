@@ -1,0 +1,168 @@
+{
+  "records" : [
+    {
+      "createdAt" : 818778605,
+      "directoryName" : "2026-12-12_143005_00000000",
+      "id" : "00000000-0000-4000-8000-000000000001",
+      "kind" : "area",
+      "pixelSize" : [
+        2880,
+        1800
+      ],
+      "pointScale" : 2
+    },
+    {
+      "createdAt" : 818767814.75,
+      "directoryName" : "2026-12-12_113014_00000000",
+      "id" : "00000000-0000-4000-8000-000000000002",
+      "kind" : "window",
+      "pixelSize" : [
+        1200,
+        800
+      ],
+      "pointScale" : 2
+    },
+    {
+      "createdAt" : 818685015,
+      "directoryName" : "2026-12-11_123015_00000000",
+      "id" : "00000000-0000-4000-8000-000000000003",
+      "kind" : "fullscreen",
+      "pixelSize" : [
+        1920,
+        1080
+      ],
+      "pointScale" : 1
+    },
+    {
+      "createdAt" : 818519415,
+      "directoryName" : "2026-12-09_143015_00000000",
+      "id" : "00000000-0000-4000-8000-000000000004",
+      "kind" : "scrolling",
+      "pixelSize" : [
+        1440,
+        5400
+      ],
+      "pointScale" : 2
+    },
+    {
+      "createdAt" : 818260214.5,
+      "directoryName" : "2026-12-06_143014_00000000",
+      "id" : "00000000-0000-4000-8000-000000000005",
+      "kind" : "timed",
+      "pixelSize" : [
+        800,
+        600
+      ],
+      "pointScale" : 1
+    },
+    {
+      "createdAt" : 818087415,
+      "directoryName" : "2026-12-04_143015_00000000",
+      "id" : "00000000-0000-4000-8000-000000000006",
+      "kind" : "imported",
+      "pixelSize" : [
+        300,
+        200
+      ],
+      "pointScale" : 3
+    },
+    {
+      "createdAt" : 817741815,
+      "directoryName" : "2026-11-30_143015_00000000",
+      "id" : "00000000-0000-4000-8000-000000000007",
+      "kind" : "area",
+      "pixelSize" : [
+        1280,
+        720
+      ],
+      "pointScale" : 1,
+      "video" : {
+        "duration" : 75.5,
+        "format" : "video",
+        "location" : "file:\/\/\/Users\/me\/Movies\/Cornermark%202026-11-30%20at%2010.00.00.mp4"
+      }
+    },
+    {
+      "createdAt" : 817050615,
+      "directoryName" : "2026-11-22_143015_00000000",
+      "id" : "00000000-0000-4000-8000-000000000008",
+      "kind" : "window",
+      "pixelSize" : [
+        2560,
+        1600
+      ],
+      "pointScale" : 1,
+      "video" : {
+        "duration" : 3725.25,
+        "format" : "project",
+        "location" : "file:\/\/\/Users\/me\/Movies\/Recording.cornermarkvideo\/"
+      }
+    },
+    {
+      "createdAt" : 816229815,
+      "directoryName" : "2026-11-13_023015_00000000",
+      "id" : "00000000-0000-4000-8000-000000000009",
+      "kind" : "fullscreen",
+      "pixelSize" : [
+        1920,
+        1080
+      ],
+      "pointScale" : 1,
+      "video" : {
+        "duration" : 4,
+        "format" : "gif",
+        "location" : "file:\/\/\/Users\/me\/Movies\/Loop%20u%CC%88.gif"
+      }
+    },
+    {
+      "createdAt" : 816186615,
+      "directoryName" : "2026-11-12_143015_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000A",
+      "kind" : "area",
+      "pixelSize" : [
+        640,
+        480
+      ],
+      "pointScale" : 1
+    },
+    {
+      "createdAt" : 814890615,
+      "directoryName" : "2026-10-28_143015_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000B",
+      "kind" : "fullscreen",
+      "pixelSize" : [
+        1920,
+        1080
+      ],
+      "pointScale" : 1,
+      "video" : {
+        "duration" : 12,
+        "format" : "video",
+        "location" : "file:\/\/\/History\/2026-10-28_143015_00000000\/Export.mp4"
+      }
+    },
+    {
+      "createdAt" : 816100215,
+      "directoryName" : "2026-11-11_143015_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000C",
+      "kind" : "window",
+      "pixelSize" : [
+        1,
+        1
+      ],
+      "pointScale" : 1
+    },
+    {
+      "createdAt" : 818778605,
+      "directoryName" : "2026-12-12_143005_00000000",
+      "id" : "00000000-0000-4000-8000-00000000000D",
+      "kind" : "timed",
+      "pixelSize" : [
+        1024,
+        768
+      ],
+      "pointScale" : 1
+    }
+  ],
+  "version" : 1
+}

@@ -1,0 +1,41 @@
+{
+  "annotations" : [
+
+  ],
+  "background" : {
+    "alignment" : "center",
+    "autoBalance" : false,
+    "cornerRadius" : 12,
+    "fill" : {
+      "gradient" : {
+        "_0" : {
+          "a" : 1,
+          "b" : 0.4,
+          "g" : 0.2,
+          "r" : 0.9
+        },
+        "_1" : {
+          "a" : 1,
+          "b" : 0.9,
+          "g" : 0.3,
+          "r" : 0.2
+        },
+        "angleDegrees" : 135
+      }
+    },
+    "padding" : 40,
+    "shadow" : true
+  },
+  "base" : "gray-100",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    100,
+    100
+  ],
+  "pointScale" : 1
+}

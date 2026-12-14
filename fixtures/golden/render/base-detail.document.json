@@ -1,0 +1,17 @@
+{
+  "annotations" : [
+
+  ],
+  "base" : "detail",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    260,
+    170
+  ],
+  "pointScale" : 1
+}

@@ -1,0 +1,81 @@
+{
+  "annotations" : [
+    {
+      "id" : "00000000-0000-0000-0000-000000000001",
+      "kind" : {
+        "rect" : {
+          "_0" : [
+            [
+              20,
+              20
+            ],
+            [
+              100,
+              60
+            ]
+          ],
+          "cornerRadius" : 0,
+          "filled" : false
+        }
+      },
+      "stroke" : {
+        "color" : {
+          "a" : 1,
+          "b" : 0.1,
+          "g" : 0.1,
+          "r" : 0.9
+        },
+        "width" : 4
+      }
+    },
+    {
+      "id" : "00000000-0000-0000-0000-000000000002",
+      "kind" : {
+        "arrow" : {
+          "from" : [
+            240,
+            160
+          ],
+          "style" : "classic",
+          "to" : [
+            130,
+            60
+          ]
+        }
+      },
+      "stroke" : {
+        "color" : {
+          "a" : 1,
+          "b" : 0.1,
+          "g" : 0.1,
+          "r" : 0.9
+        },
+        "width" : 4
+      }
+    }
+  ],
+  "background" : {
+    "alignment" : "center",
+    "autoBalance" : false,
+    "cornerRadius" : 12,
+    "fill" : {
+      "builtin" : {
+        "index" : 0
+      }
+    },
+    "padding" : 64,
+    "shadow" : true
+  },
+  "base" : "detail",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    260,
+    170
+  ],
+  "pointScale" : 2
+}

@@ -1,0 +1,90 @@
+[
+  {
+    "image": "inside-one-display.png",
+    "name": "inside-one-display",
+    "pointScale": 1.0,
+    "rect": {
+      "height": 150.0,
+      "width": 200.0,
+      "x": 100.0,
+      "y": 100.0
+    }
+  },
+  {
+    "image": "inside-retina-display.png",
+    "name": "inside-retina-display",
+    "pointScale": 2.0,
+    "rect": {
+      "height": 80.25,
+      "width": 120.5,
+      "x": 650.0,
+      "y": 50.0
+    }
+  },
+  {
+    "image": "across-displays.png",
+    "name": "across-displays",
+    "pointScale": 2.0,
+    "rect": {
+      "height": 100.0,
+      "width": 200.0,
+      "x": 500.0,
+      "y": 100.0
+    }
+  },
+  {
+    "image": "across-three-displays.png",
+    "name": "across-three-displays",
+    "pointScale": 2.0,
+    "rect": {
+      "height": 250.0,
+      "width": 800.0,
+      "x": -100.0,
+      "y": 250.0
+    }
+  },
+  {
+    "image": "into-the-gap.png",
+    "name": "into-the-gap",
+    "pointScale": 2.0,
+    "rect": {
+      "height": 120.0,
+      "width": 200.0,
+      "x": 550.0,
+      "y": 250.0
+    }
+  },
+  {
+    "image": "fractional-edges.png",
+    "name": "fractional-edges",
+    "pointScale": 2.0,
+    "rect": {
+      "height": 33.3,
+      "width": 50.5,
+      "x": 599.5,
+      "y": 10.25
+    }
+  },
+  {
+    "image": "whole-display.png",
+    "name": "whole-display",
+    "pointScale": 2.0,
+    "rect": {
+      "height": 300.0,
+      "width": 400.0,
+      "x": 600.0,
+      "y": 0.0
+    }
+  },
+  {
+    "image": null,
+    "name": "off-every-display",
+    "pointScale": null,
+    "rect": {
+      "height": 50.0,
+      "width": 50.0,
+      "x": 2000.0,
+      "y": 2000.0
+    }
+  }
+]

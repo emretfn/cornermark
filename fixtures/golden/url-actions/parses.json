@@ -1,0 +1,746 @@
+[
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "allInOne"
+        }
+      }
+    },
+    "url": "cornermark://all-in-one"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "area"
+        }
+      }
+    },
+    "url": "cornermark://capture-area"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "window"
+        }
+      }
+    },
+    "url": "cornermark://capture-window"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "fullscreen"
+        }
+      }
+    },
+    "url": "cornermark://capture-fullscreen"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "previousArea"
+        }
+      }
+    },
+    "url": "cornermark://previous-area"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "scrolling"
+        }
+      }
+    },
+    "url": "cornermark://scrolling"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "captureOCR"
+      }
+    },
+    "url": "cornermark://ocr"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "recording"
+        }
+      }
+    },
+    "url": "cornermark://record-screen"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "timed",
+          "seconds": 5
+        }
+      }
+    },
+    "url": "cornermark://timer"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "timed",
+          "seconds": 7
+        }
+      }
+    },
+    "url": "cornermark://timer?seconds=7"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "timed",
+          "seconds": 1
+        }
+      }
+    },
+    "url": "cornermark://timer?seconds=0"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "timed",
+          "seconds": 60
+        }
+      }
+    },
+    "url": "cornermark://timer?seconds=999"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "timed",
+          "seconds": 5
+        }
+      }
+    },
+    "url": "cornermark://timer?seconds=abc"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "restoreLastOverlay"
+      }
+    },
+    "url": "cornermark://restore-overlay"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "hideOverlays"
+      }
+    },
+    "url": "cornermark://hide-overlays"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "openHistory"
+      }
+    },
+    "url": "cornermark://history"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "openSettings"
+      }
+    },
+    "url": "cornermark://settings"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "checkForUpdates"
+      }
+    },
+    "url": "cornermark://check-for-updates"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "whatsNew"
+      }
+    },
+    "url": "cornermark://whats-new"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "area"
+        }
+      }
+    },
+    "url": "cornermark:///capture-area"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "area"
+        }
+      }
+    },
+    "url": "CORNERMARK://Capture-Area"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "area"
+        }
+      }
+    },
+    "url": "cornermark://capture-area/"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "capture",
+        "value": {
+          "case": "area"
+        }
+      }
+    },
+    "url": "cornermark://capture-area?x=1"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "missingPath"
+      }
+    },
+    "url": "cornermark://open"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "missingPath"
+      }
+    },
+    "url": "cornermark://open?path="
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidFile",
+        "value": "relative/path.png"
+      }
+    },
+    "url": "cornermark://open?path=relative/path.png"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidFile",
+        "value": "/definitely/not/here.png"
+      }
+    },
+    "url": "cornermark://open?path=/definitely/not/here.png"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidFile",
+        "value": "../etc/passwd"
+      }
+    },
+    "url": "cornermark://open?path=../etc/passwd"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "missingPath"
+      }
+    },
+    "url": "cornermark://edit-recording"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidProject",
+        "value": "/definitely/not/here"
+      }
+    },
+    "url": "cornermark://edit-recording?path=/definitely/not/here"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "name a window, a display or an area"
+      }
+    },
+    "url": "cornermark://record"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "case": "window",
+          "value": 42
+        },
+        "value1": {
+          "case": "editing"
+        }
+      }
+    },
+    "url": "cornermark://record?window=42"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "case": "window",
+          "value": 42
+        },
+        "value1": {
+          "case": "video"
+        }
+      }
+    },
+    "url": "cornermark://record?window=42&style=video"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "case": "window",
+          "value": 42
+        },
+        "value1": {
+          "case": "gif"
+        }
+      }
+    },
+    "url": "cornermark://record?window=42&style=gif"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "style"
+      }
+    },
+    "url": "cornermark://record?window=42&style=bogus"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "window"
+      }
+    },
+    "url": "cornermark://record?window=0"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "window excludes display and area"
+      }
+    },
+    "url": "cornermark://record?window=42&display=1"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "area": null,
+          "case": "display",
+          "value0": 1
+        },
+        "value1": {
+          "case": "editing"
+        }
+      }
+    },
+    "url": "cornermark://record?display=1"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "area": null,
+          "case": "display",
+          "value0": 1
+        },
+        "value1": {
+          "case": "video"
+        }
+      }
+    },
+    "url": "cornermark://record?display=1&style=video"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "area": {
+            "height": 200.0,
+            "width": 300.0,
+            "x": 10.0,
+            "y": 20.0
+          },
+          "case": "display",
+          "value0": null
+        },
+        "value1": {
+          "case": "editing"
+        }
+      }
+    },
+    "url": "cornermark://record?x=10&y=20&width=300&height=200"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "startRecording",
+        "value0": {
+          "area": {
+            "height": 200.0,
+            "width": 300.0,
+            "x": 10.0,
+            "y": 20.0
+          },
+          "case": "display",
+          "value0": 2
+        },
+        "value1": {
+          "case": "editing"
+        }
+      }
+    },
+    "url": "cornermark://record?display=2&x=10&y=20&width=300&height=200"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "area needs x, y, width and height, with a positive size"
+      }
+    },
+    "url": "cornermark://record?x=10&y=20&width=300"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "area needs x, y, width and height, with a positive size"
+      }
+    },
+    "url": "cornermark://record?x=10&y=20&width=-1&height=5"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "area needs x, y, width and height, with a positive size"
+      }
+    },
+    "url": "cornermark://record?x=nan&y=20&width=300&height=200"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "stopRecording"
+      }
+    },
+    "url": "cornermark://record/stop"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "controlRecording",
+        "value": {
+          "case": "pause"
+        }
+      }
+    },
+    "url": "cornermark://record/pause"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "controlRecording",
+        "value": {
+          "case": "resume"
+        }
+      }
+    },
+    "url": "cornermark://record/resume"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "controlRecording",
+        "value": {
+          "case": "restart"
+        }
+      }
+    },
+    "url": "cornermark://record/restart"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "controlRecording",
+        "value": {
+          "case": "discard"
+        }
+      }
+    },
+    "url": "cornermark://record/discard"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "stopRecording"
+      }
+    },
+    "url": "cornermark://RECORD/STOP"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": null,
+          "fullScreen": {
+            "case": "toggle"
+          },
+          "mirrored": null,
+          "shape": null,
+          "size": null
+        }
+      }
+    },
+    "url": "cornermark://record/camera"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": null,
+          "fullScreen": null,
+          "mirrored": null,
+          "shape": {
+            "case": "circle"
+          },
+          "size": null
+        }
+      }
+    },
+    "url": "cornermark://record/camera?shape=circle"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "camera shape"
+      }
+    },
+    "url": "cornermark://record/camera?shape=bogus"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": {
+            "case": "topLeft"
+          },
+          "fullScreen": null,
+          "mirrored": null,
+          "shape": null,
+          "size": {
+            "case": "large"
+          }
+        }
+      }
+    },
+    "url": "cornermark://record/camera?size=large&corner=topLeft"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "camera corner"
+      }
+    },
+    "url": "cornermark://record/camera?corner=center"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": null,
+          "fullScreen": null,
+          "mirrored": true,
+          "shape": null,
+          "size": null
+        }
+      }
+    },
+    "url": "cornermark://record/camera?mirror=1"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidRecording",
+        "value": "camera mirror"
+      }
+    },
+    "url": "cornermark://record/camera?mirror=2"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": null,
+          "fullScreen": {
+            "case": "on"
+          },
+          "mirrored": null,
+          "shape": null,
+          "size": null
+        }
+      }
+    },
+    "url": "cornermark://record/camera?full-screen=on"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": null,
+          "fullScreen": {
+            "case": "off"
+          },
+          "mirrored": null,
+          "shape": null,
+          "size": null
+        }
+      }
+    },
+    "url": "cornermark://record/camera?full-screen=off"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "changeCamera",
+        "value": {
+          "corner": null,
+          "fullScreen": {
+            "case": "toggle"
+          },
+          "mirrored": null,
+          "shape": null,
+          "size": null
+        }
+      }
+    },
+    "url": "cornermark://record/camera?full-screen=toggle"
+  },
+  {
+    "result": {
+      "ok": {
+        "case": "openRecordingTestWindow"
+      }
+    },
+    "url": "cornermark://record/test-window"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "invalidProject",
+        "value": "/definitely/not/here"
+      }
+    },
+    "url": "cornermark://record/test-window?editor=/definitely/not/here&scene=a"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "unknownPath",
+        "value": "bogus"
+      }
+    },
+    "url": "cornermark://bogus"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "unknownPath",
+        "value": "quit"
+      }
+    },
+    "url": "cornermark://quit"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "missingPath"
+      }
+    },
+    "url": "cornermark://"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "wrongScheme"
+      }
+    },
+    "url": "https://example.com/capture-area"
+  },
+  {
+    "result": {
+      "error": {
+        "case": "wrongScheme"
+      }
+    },
+    "url": "cornermark-dev://capture-area"
+  }
+]

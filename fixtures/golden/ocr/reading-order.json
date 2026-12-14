@@ -1,0 +1,169 @@
+[
+  {
+    "input": [
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.3,
+          "x": 0.1,
+          "y": 0.1
+        },
+        "text": "bottom"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.3,
+          "x": 0.6,
+          "y": 0.81
+        },
+        "text": "right"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.3,
+          "x": 0.1,
+          "y": 0.8
+        },
+        "text": "left"
+      }
+    ],
+    "name": "rows and a shared row",
+    "output": ["left", "right", "bottom"]
+  },
+  {
+    "input": [
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.2,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "text": "b"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.2,
+          "x": 0.1,
+          "y": 0.451
+        },
+        "text": "a"
+      }
+    ],
+    "name": "just under half a line apart share a row",
+    "output": ["a", "b"]
+  },
+  {
+    "input": [
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.2,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "text": "b"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.2,
+          "x": 0.1,
+          "y": 0.45
+        },
+        "text": "a"
+      }
+    ],
+    "name": "exactly half a line apart start a new row",
+    "output": ["b", "a"]
+  },
+  {
+    "input": [
+      {
+        "box": {
+          "height": 0.4,
+          "width": 0.2,
+          "x": 0.1,
+          "y": 0.4
+        },
+        "text": "tall"
+      },
+      {
+        "box": {
+          "height": 0.04,
+          "width": 0.2,
+          "x": 0.7,
+          "y": 0.62
+        },
+        "text": "short"
+      }
+    ],
+    "name": "the smaller height decides",
+    "output": ["short", "tall"]
+  },
+  {
+    "input": [
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.1,
+          "x": 0.05,
+          "y": 0.42
+        },
+        "text": "c"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.1,
+          "x": 0.4,
+          "y": 0.46
+        },
+        "text": "b"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.1,
+          "x": 0.1,
+          "y": 0.5
+        },
+        "text": "a"
+      }
+    ],
+    "name": "a row compares with its first box",
+    "output": ["a", "b", "c"]
+  },
+  {
+    "input": [
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.2,
+          "x": 0.1,
+          "y": 0.5
+        },
+        "text": "first"
+      },
+      {
+        "box": {
+          "height": 0.1,
+          "width": 0.2,
+          "x": 0.1,
+          "y": 0.5
+        },
+        "text": "second"
+      }
+    ],
+    "name": "equal heights keep their order",
+    "output": ["first", "second"]
+  },
+  {
+    "input": [],
+    "name": "empty",
+    "output": []
+  }
+]

@@ -1,0 +1,18 @@
+[package]
+name = "l10n-check"
+description = "Checks the interface translations against the code (port of the Swift L10nCheck)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "l10n-check"
+path = "src/main.rs"
+
+[dependencies]
+cornermark-l10n.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

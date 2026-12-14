@@ -19,9 +19,12 @@ let package = Package(
         .executableTarget(name: "HarnessShell", dependencies: ["CornermarkShell"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "HarnessExport", dependencies: ["CornermarkVideoEditor", "CornermarkCapture", "CornermarkCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "HarnessReadme", dependencies: ["CornermarkShell", "CornermarkCapture", "CornermarkEditor", "CornermarkCore", "CornermarkDesign"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "CornermarkGolden", dependencies: ["CornermarkCore", "CornermarkCapture", "CornermarkDesign", "CornermarkShell", "CornermarkEditor", "CornermarkVideoEditor", "CornermarkL10n"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .executableTarget(name: "GoldenFixtures", dependencies: ["CornermarkGolden"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(name: "L10nCheck", dependencies: ["CornermarkL10n"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CornermarkCoreTests", dependencies: ["CornermarkCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CornermarkL10nTests", dependencies: ["CornermarkL10n"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "CornermarkGoldenTests", dependencies: ["CornermarkGolden"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CornermarkVideoEditorTests", dependencies: ["CornermarkVideoEditor"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

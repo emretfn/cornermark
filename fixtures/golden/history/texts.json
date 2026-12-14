@@ -1,0 +1,692 @@
+[
+  {
+    "counts": [
+      {
+        "captures": "0 captures",
+        "count": 0,
+        "recordings": "0 recordings"
+      },
+      {
+        "captures": "1 capture",
+        "count": 1,
+        "recordings": "1 recording"
+      },
+      {
+        "captures": "2 captures",
+        "count": 2,
+        "recordings": "2 recordings"
+      },
+      {
+        "captures": "5 captures",
+        "count": 5,
+        "recordings": "5 recordings"
+      },
+      {
+        "captures": "21 captures",
+        "count": 21,
+        "recordings": "21 recordings"
+      }
+    ],
+    "dimensions": ["2880 × 1800", "1 × 12345"],
+    "durations": [
+      {
+        "seconds": 0.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": 5.9,
+        "text": "0:05"
+      },
+      {
+        "seconds": 59.0,
+        "text": "0:59"
+      },
+      {
+        "seconds": 60.0,
+        "text": "1:00"
+      },
+      {
+        "seconds": 75.5,
+        "text": "1:15"
+      },
+      {
+        "seconds": 3599.0,
+        "text": "59:59"
+      },
+      {
+        "seconds": 3600.0,
+        "text": "1:00:00"
+      },
+      {
+        "seconds": 3725.25,
+        "text": "1:02:05"
+      },
+      {
+        "seconds": 360000.0,
+        "text": "100:00:00"
+      },
+      {
+        "seconds": -3.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": "nan",
+        "text": "0:00"
+      },
+      {
+        "seconds": "inf",
+        "text": "0:00"
+      }
+    ],
+    "filters": ["All", "Area", "Window", "Fullscreen", "Scrolling", "Timer", "Imported", "Recordings"],
+    "kinds": {
+      "area": "Area",
+      "fullscreen": "Fullscreen",
+      "imported": "Imported",
+      "scrolling": "Scrolling",
+      "timed": "Timer",
+      "window": "Window"
+    },
+    "language": "en",
+    "nouns": {
+      "gif": "GIF",
+      "project": "Recording",
+      "video": "Recording"
+    },
+    "spoken": {
+      "capture": "Window capture, 12:00",
+      "recent": "Area recording, 12:00",
+      "recording": "GIF, 0:04, 12:00"
+    },
+    "strings": {
+      "copy": "Copy",
+      "delete": "Delete",
+      "earlier": "Earlier",
+      "edit": "Edit",
+      "empty": "No captures yet",
+      "filter": "Filter",
+      "gif": "Convert to GIF",
+      "restore": "Show Overlay",
+      "reveal": "Reveal in Finder",
+      "title": "Capture History",
+      "today": "Today",
+      "week": "Previous 7 Days",
+      "yesterday": "Yesterday"
+    }
+  },
+  {
+    "counts": [
+      {
+        "captures": "0 Aufnahmen",
+        "count": 0,
+        "recordings": "0 Aufzeichnungen"
+      },
+      {
+        "captures": "1 Aufnahme",
+        "count": 1,
+        "recordings": "1 Aufzeichnung"
+      },
+      {
+        "captures": "2 Aufnahmen",
+        "count": 2,
+        "recordings": "2 Aufzeichnungen"
+      },
+      {
+        "captures": "5 Aufnahmen",
+        "count": 5,
+        "recordings": "5 Aufzeichnungen"
+      },
+      {
+        "captures": "21 Aufnahmen",
+        "count": 21,
+        "recordings": "21 Aufzeichnungen"
+      }
+    ],
+    "dimensions": ["2880 × 1800", "1 × 12345"],
+    "durations": [
+      {
+        "seconds": 0.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": 5.9,
+        "text": "0:05"
+      },
+      {
+        "seconds": 59.0,
+        "text": "0:59"
+      },
+      {
+        "seconds": 60.0,
+        "text": "1:00"
+      },
+      {
+        "seconds": 75.5,
+        "text": "1:15"
+      },
+      {
+        "seconds": 3599.0,
+        "text": "59:59"
+      },
+      {
+        "seconds": 3600.0,
+        "text": "1:00:00"
+      },
+      {
+        "seconds": 3725.25,
+        "text": "1:02:05"
+      },
+      {
+        "seconds": 360000.0,
+        "text": "100:00:00"
+      },
+      {
+        "seconds": -3.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": "nan",
+        "text": "0:00"
+      },
+      {
+        "seconds": "inf",
+        "text": "0:00"
+      }
+    ],
+    "filters": ["Alle", "Bereich", "Fenster", "Vollbild", "Scrollend", "Timer", "Importiert", "Aufzeichnungen"],
+    "kinds": {
+      "area": "Bereich",
+      "fullscreen": "Vollbild",
+      "imported": "Importiert",
+      "scrolling": "Scrollend",
+      "timed": "Timer",
+      "window": "Fenster"
+    },
+    "language": "de",
+    "nouns": {
+      "gif": "GIF",
+      "project": "Aufzeichnung",
+      "video": "Aufzeichnung"
+    },
+    "spoken": {
+      "capture": "Aufnahme (Fenster), 12:00",
+      "recent": "Aufzeichnung (Bereich), 12:00",
+      "recording": "GIF, 0:04, 12:00"
+    },
+    "strings": {
+      "copy": "Kopieren",
+      "delete": "Löschen",
+      "earlier": "Früher",
+      "edit": "Bearbeiten",
+      "empty": "Noch keine Aufnahmen",
+      "filter": "Filter",
+      "gif": "In GIF umwandeln",
+      "restore": "Overlay anzeigen",
+      "reveal": "Im Finder zeigen",
+      "title": "Aufnahmeverlauf",
+      "today": "Heute",
+      "week": "Vorherige 7 Tage",
+      "yesterday": "Gestern"
+    }
+  },
+  {
+    "counts": [
+      {
+        "captures": "0 yakalama",
+        "count": 0,
+        "recordings": "0 kayıt"
+      },
+      {
+        "captures": "1 yakalama",
+        "count": 1,
+        "recordings": "1 kayıt"
+      },
+      {
+        "captures": "2 yakalama",
+        "count": 2,
+        "recordings": "2 kayıt"
+      },
+      {
+        "captures": "5 yakalama",
+        "count": 5,
+        "recordings": "5 kayıt"
+      },
+      {
+        "captures": "21 yakalama",
+        "count": 21,
+        "recordings": "21 kayıt"
+      }
+    ],
+    "dimensions": ["2880 × 1800", "1 × 12345"],
+    "durations": [
+      {
+        "seconds": 0.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": 5.9,
+        "text": "0:05"
+      },
+      {
+        "seconds": 59.0,
+        "text": "0:59"
+      },
+      {
+        "seconds": 60.0,
+        "text": "1:00"
+      },
+      {
+        "seconds": 75.5,
+        "text": "1:15"
+      },
+      {
+        "seconds": 3599.0,
+        "text": "59:59"
+      },
+      {
+        "seconds": 3600.0,
+        "text": "1:00:00"
+      },
+      {
+        "seconds": 3725.25,
+        "text": "1:02:05"
+      },
+      {
+        "seconds": 360000.0,
+        "text": "100:00:00"
+      },
+      {
+        "seconds": -3.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": "nan",
+        "text": "0:00"
+      },
+      {
+        "seconds": "inf",
+        "text": "0:00"
+      }
+    ],
+    "filters": ["Tümü", "Alan", "Pencere", "Tam Ekran", "Kaydırmalı", "Zamanlayıcı", "İçe aktarılan", "Kayıtlar"],
+    "kinds": {
+      "area": "Alan",
+      "fullscreen": "Tam Ekran",
+      "imported": "İçe aktarılan",
+      "scrolling": "Kaydırmalı",
+      "timed": "Zamanlayıcı",
+      "window": "Pencere"
+    },
+    "language": "tr",
+    "nouns": {
+      "gif": "GIF",
+      "project": "Kayıt",
+      "video": "Kayıt"
+    },
+    "spoken": {
+      "capture": "Pencere yakalaması, 12:00",
+      "recent": "Alan kaydı, 12:00",
+      "recording": "GIF, 0:04, 12:00"
+    },
+    "strings": {
+      "copy": "Kopyala",
+      "delete": "Sil",
+      "earlier": "Daha Önce",
+      "edit": "Düzenle",
+      "empty": "Henüz yakalama yok",
+      "filter": "Filtre",
+      "gif": "GIF'e Dönüştür",
+      "restore": "Kaplamayı Göster",
+      "reveal": "Finder'da Göster",
+      "title": "Yakalama Geçmişi",
+      "today": "Bugün",
+      "week": "Önceki 7 Gün",
+      "yesterday": "Dün"
+    }
+  },
+  {
+    "counts": [
+      {
+        "captures": "لا توجد لقطات",
+        "count": 0,
+        "recordings": "لا توجد تسجيلات"
+      },
+      {
+        "captures": "لقطة واحدة",
+        "count": 1,
+        "recordings": "تسجيل واحد"
+      },
+      {
+        "captures": "لقطتان",
+        "count": 2,
+        "recordings": "تسجيلان"
+      },
+      {
+        "captures": "٥ لقطات",
+        "count": 5,
+        "recordings": "٥ تسجيلات"
+      },
+      {
+        "captures": "٢١ لقطة",
+        "count": 21,
+        "recordings": "٢١ تسجيلًا"
+      }
+    ],
+    "dimensions": ["٢٨٨٠ × ١٨٠٠", "١ × ١٢٣٤٥"],
+    "durations": [
+      {
+        "seconds": 0.0,
+        "text": "٠:٠٠"
+      },
+      {
+        "seconds": 5.9,
+        "text": "٠:٠٥"
+      },
+      {
+        "seconds": 59.0,
+        "text": "٠:٥٩"
+      },
+      {
+        "seconds": 60.0,
+        "text": "١:٠٠"
+      },
+      {
+        "seconds": 75.5,
+        "text": "١:١٥"
+      },
+      {
+        "seconds": 3599.0,
+        "text": "٥٩:٥٩"
+      },
+      {
+        "seconds": 3600.0,
+        "text": "١:٠٠:٠٠"
+      },
+      {
+        "seconds": 3725.25,
+        "text": "١:٠٢:٠٥"
+      },
+      {
+        "seconds": 360000.0,
+        "text": "١٠٠:٠٠:٠٠"
+      },
+      {
+        "seconds": -3.0,
+        "text": "٠:٠٠"
+      },
+      {
+        "seconds": "nan",
+        "text": "٠:٠٠"
+      },
+      {
+        "seconds": "inf",
+        "text": "٠:٠٠"
+      }
+    ],
+    "filters": ["الكل", "منطقة", "نافذة", "ملء الشاشة", "مع التمرير", "المؤقت", "مستورد", "التسجيلات"],
+    "kinds": {
+      "area": "منطقة",
+      "fullscreen": "ملء الشاشة",
+      "imported": "مستورد",
+      "scrolling": "مع التمرير",
+      "timed": "المؤقت",
+      "window": "نافذة"
+    },
+    "language": "ar",
+    "nouns": {
+      "gif": "GIF",
+      "project": "التسجيل",
+      "video": "التسجيل"
+    },
+    "spoken": {
+      "capture": "لقطة (نافذة)، 12:00",
+      "recent": "تسجيل (منطقة)، 12:00",
+      "recording": "GIF، 0:04، 12:00"
+    },
+    "strings": {
+      "copy": "نسخ",
+      "delete": "حذف",
+      "earlier": "أقدم",
+      "edit": "تحرير",
+      "empty": "لا توجد لقطات بعد",
+      "filter": "تصفية",
+      "gif": "تحويل إلى GIF",
+      "restore": "إظهار اللوحة",
+      "reveal": "إظهار في Finder",
+      "title": "سجل اللقطات",
+      "today": "اليوم",
+      "week": "الأيام السبعة السابقة",
+      "yesterday": "أمس"
+    }
+  },
+  {
+    "counts": [
+      {
+        "captures": "۰ تصویر",
+        "count": 0,
+        "recordings": "۰ ضبط"
+      },
+      {
+        "captures": "۱ تصویر",
+        "count": 1,
+        "recordings": "۱ ضبط"
+      },
+      {
+        "captures": "۲ تصویر",
+        "count": 2,
+        "recordings": "۲ ضبط"
+      },
+      {
+        "captures": "۵ تصویر",
+        "count": 5,
+        "recordings": "۵ ضبط"
+      },
+      {
+        "captures": "۲۱ تصویر",
+        "count": 21,
+        "recordings": "۲۱ ضبط"
+      }
+    ],
+    "dimensions": ["۲۸۸۰ × ۱۸۰۰", "۱ × ۱۲۳۴۵"],
+    "durations": [
+      {
+        "seconds": 0.0,
+        "text": "۰:۰۰"
+      },
+      {
+        "seconds": 5.9,
+        "text": "۰:۰۵"
+      },
+      {
+        "seconds": 59.0,
+        "text": "۰:۵۹"
+      },
+      {
+        "seconds": 60.0,
+        "text": "۱:۰۰"
+      },
+      {
+        "seconds": 75.5,
+        "text": "۱:۱۵"
+      },
+      {
+        "seconds": 3599.0,
+        "text": "۵۹:۵۹"
+      },
+      {
+        "seconds": 3600.0,
+        "text": "۱:۰۰:۰۰"
+      },
+      {
+        "seconds": 3725.25,
+        "text": "۱:۰۲:۰۵"
+      },
+      {
+        "seconds": 360000.0,
+        "text": "۱۰۰:۰۰:۰۰"
+      },
+      {
+        "seconds": -3.0,
+        "text": "۰:۰۰"
+      },
+      {
+        "seconds": "nan",
+        "text": "۰:۰۰"
+      },
+      {
+        "seconds": "inf",
+        "text": "۰:۰۰"
+      }
+    ],
+    "filters": ["همه", "ناحیه", "پنجره", "تمام‌صفحه", "پیمایشی", "زمان‌سنج", "واردشده", "ضبط‌ها"],
+    "kinds": {
+      "area": "ناحیه",
+      "fullscreen": "تمام‌صفحه",
+      "imported": "واردشده",
+      "scrolling": "پیمایشی",
+      "timed": "زمان‌سنج",
+      "window": "پنجره"
+    },
+    "language": "fa",
+    "nouns": {
+      "gif": "GIF",
+      "project": "ضبط",
+      "video": "ضبط"
+    },
+    "spoken": {
+      "capture": "تصویر (پنجره)، 12:00",
+      "recent": "ضبط (ناحیه)، 12:00",
+      "recording": "GIF، 0:04، 12:00"
+    },
+    "strings": {
+      "copy": "کپی",
+      "delete": "حذف",
+      "earlier": "قدیمی‌تر",
+      "edit": "ویرایش",
+      "empty": "هنوز تصویری نیست",
+      "filter": "فیلتر",
+      "gif": "تبدیل به GIF",
+      "restore": "نمایش پنل",
+      "reveal": "نمایش در Finder",
+      "title": "تاریخچهٔ تصاویر",
+      "today": "امروز",
+      "week": "۷ روز گذشته",
+      "yesterday": "دیروز"
+    }
+  },
+  {
+    "counts": [
+      {
+        "captures": "0件のキャプチャ",
+        "count": 0,
+        "recordings": "0件の録画"
+      },
+      {
+        "captures": "1件のキャプチャ",
+        "count": 1,
+        "recordings": "1件の録画"
+      },
+      {
+        "captures": "2件のキャプチャ",
+        "count": 2,
+        "recordings": "2件の録画"
+      },
+      {
+        "captures": "5件のキャプチャ",
+        "count": 5,
+        "recordings": "5件の録画"
+      },
+      {
+        "captures": "21件のキャプチャ",
+        "count": 21,
+        "recordings": "21件の録画"
+      }
+    ],
+    "dimensions": ["2880 × 1800", "1 × 12345"],
+    "durations": [
+      {
+        "seconds": 0.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": 5.9,
+        "text": "0:05"
+      },
+      {
+        "seconds": 59.0,
+        "text": "0:59"
+      },
+      {
+        "seconds": 60.0,
+        "text": "1:00"
+      },
+      {
+        "seconds": 75.5,
+        "text": "1:15"
+      },
+      {
+        "seconds": 3599.0,
+        "text": "59:59"
+      },
+      {
+        "seconds": 3600.0,
+        "text": "1:00:00"
+      },
+      {
+        "seconds": 3725.25,
+        "text": "1:02:05"
+      },
+      {
+        "seconds": 360000.0,
+        "text": "100:00:00"
+      },
+      {
+        "seconds": -3.0,
+        "text": "0:00"
+      },
+      {
+        "seconds": "nan",
+        "text": "0:00"
+      },
+      {
+        "seconds": "inf",
+        "text": "0:00"
+      }
+    ],
+    "filters": ["すべて", "範囲", "ウインドウ", "画面全体", "スクロール", "タイマー", "読み込み済み", "録画"],
+    "kinds": {
+      "area": "範囲",
+      "fullscreen": "画面全体",
+      "imported": "読み込み済み",
+      "scrolling": "スクロール",
+      "timed": "タイマー",
+      "window": "ウインドウ"
+    },
+    "language": "ja",
+    "nouns": {
+      "gif": "GIF",
+      "project": "録画",
+      "video": "録画"
+    },
+    "spoken": {
+      "capture": "ウインドウのキャプチャ、12:00",
+      "recent": "範囲の録画、12:00",
+      "recording": "GIF、0:04、12:00"
+    },
+    "strings": {
+      "copy": "コピー",
+      "delete": "削除",
+      "earlier": "それ以前",
+      "edit": "編集",
+      "empty": "キャプチャはまだありません",
+      "filter": "フィルタ",
+      "gif": "GIFに変換",
+      "restore": "オーバーレイを表示",
+      "reveal": "Finderに表示",
+      "title": "キャプチャ履歴",
+      "today": "今日",
+      "week": "過去7日間",
+      "yesterday": "昨日"
+    }
+  }
+]

@@ -1,0 +1,1302 @@
+{
+  "cases": [
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "bottomRight",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 86.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 205.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 324.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 443.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 562.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 681.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "bottomRight",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 86.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 246.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 406.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 566.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 726.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 886.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "bottomRight",
+      "fits": [true, true, true, false, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 86.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 300.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 514.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 728.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 942.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 1156.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "bottomLeft",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 86.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 205.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 324.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 443.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 562.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 681.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "bottomLeft",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 86.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 246.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 406.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 566.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 726.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 886.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "bottomLeft",
+      "fits": [true, true, true, false, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 86.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 300.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 514.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 728.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 942.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 1156.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "topRight",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 750.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 631.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 512.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 393.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 274.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1264.0,
+          "y": 155.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "topRight",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 709.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 549.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 389.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 229.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": 69.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1204.0,
+          "y": -91.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "topRight",
+      "fits": [true, true, true, false, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 655.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 441.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 227.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": 13.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": -201.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1124.0,
+          "y": -415.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "topLeft",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 750.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 631.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 512.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 393.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 274.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 16.0,
+          "y": 155.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "topLeft",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 709.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 549.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 389.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 229.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": 69.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 16.0,
+          "y": -91.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 805.0,
+        "width": 1440.0,
+        "x": 0.0,
+        "y": 70.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "topLeft",
+      "fits": [true, true, true, false, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 655.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 441.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 227.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": 13.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": -201.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 16.0,
+          "y": -415.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "bottomRight",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": -184.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": -65.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 54.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 173.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 292.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 411.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "bottomRight",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": -184.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": -24.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 136.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 296.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 456.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 616.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "bottomRight",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": -184.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 30.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 244.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 458.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 672.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 886.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "bottomLeft",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": -184.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": -65.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 54.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 173.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 292.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 411.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "bottomLeft",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": -184.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": -24.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 136.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 296.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 456.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 616.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "bottomLeft",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": -184.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 30.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 244.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 458.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 672.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 886.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "topRight",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 730.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 611.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 492.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 373.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 254.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 3184.0,
+          "y": 135.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "topRight",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 689.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 529.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 369.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 209.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": 49.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 3124.0,
+          "y": -111.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "topRight",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 635.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 421.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": 207.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": -7.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": -221.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 3044.0,
+          "y": -435.0
+        }
+      ],
+      "size": "large"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 109.0,
+        "width": 160.0
+      },
+      "cardWidth": 160.0,
+      "corner": "topLeft",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 730.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 611.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 492.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 373.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 254.0
+        },
+        {
+          "height": 109.0,
+          "width": 160.0,
+          "x": 1456.0,
+          "y": 135.0
+        }
+      ],
+      "size": "small"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 150.0,
+        "width": 220.0
+      },
+      "cardWidth": 220.0,
+      "corner": "topLeft",
+      "fits": [true, true, true, true, true, true],
+      "frames": [
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 689.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 529.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 369.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 209.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": 49.0
+        },
+        {
+          "height": 150.0,
+          "width": 220.0,
+          "x": 1456.0,
+          "y": -111.0
+        }
+      ],
+      "size": "medium"
+    },
+    {
+      "bounds": {
+        "height": 1055.0,
+        "width": 1920.0,
+        "x": 1440.0,
+        "y": -200.0
+      },
+      "cardSize": {
+        "height": 204.0,
+        "width": 300.0
+      },
+      "cardWidth": 300.0,
+      "corner": "topLeft",
+      "fits": [true, true, true, true, false, false],
+      "frames": [
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 635.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 421.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": 207.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": -7.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": -221.0
+        },
+        {
+          "height": 204.0,
+          "width": 300.0,
+          "x": 1456.0,
+          "y": -435.0
+        }
+      ],
+      "size": "large"
+    }
+  ],
+  "margin": 16.0,
+  "spacing": 10.0
+}

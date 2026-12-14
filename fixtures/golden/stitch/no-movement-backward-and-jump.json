@@ -1,0 +1,36 @@
+{
+  "frames": ["no-movement-backward-and-jump/frame-0.png", "no-movement-backward-and-jump/frame-1.png", "no-movement-backward-and-jump/frame-2.png", "no-movement-backward-and-jump/frame-3.png", "no-movement-backward-and-jump/frame-4.png", "no-movement-backward-and-jump/frame-5.png"],
+  "image": "no-movement-backward-and-jump.png",
+  "lineCount": 500,
+  "lineCountAfterEachFrame": [300, 400, 400, 400, 400, 500],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    },
+    {
+      "case": "noMovement"
+    },
+    {
+      "case": "scrolledBackward"
+    },
+    {
+      "case": "noOverlap"
+    },
+    {
+      "case": "appended",
+      "lines": 100
+    }
+  ]
+}

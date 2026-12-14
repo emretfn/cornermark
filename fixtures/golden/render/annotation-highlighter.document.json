@@ -1,0 +1,42 @@
+{
+  "annotations" : [
+    {
+      "id" : "00000000-0000-0000-0000-000000000001",
+      "kind" : {
+        "highlighter" : {
+          "points" : [
+            [
+              20,
+              80
+            ],
+            [
+              240,
+              80
+            ]
+          ]
+        }
+      },
+      "stroke" : {
+        "color" : {
+          "a" : 1,
+          "b" : 0,
+          "g" : 1,
+          "r" : 1
+        },
+        "width" : 28
+      }
+    }
+  ],
+  "base" : "detail",
+  "geometry" : {
+    "flipH" : false,
+    "flipV" : false,
+    "quarterTurns" : 0
+  },
+  "outputScale" : 1,
+  "pixelSize" : [
+    260,
+    170
+  ],
+  "pointScale" : 1
+}

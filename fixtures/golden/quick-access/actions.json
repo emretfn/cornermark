@@ -1,0 +1,20 @@
+{
+  "corners": ["pin", "close"],
+  "export": ["copy", "save", "play", "close"],
+  "gif": ["copy", "play", "reveal", "close"],
+  "picture": ["copy", "save", "annotate", "ocr", "pin", "close"],
+  "project": ["copy", "edit", "reveal", "close"],
+  "symbols": {
+    "annotate": "pencil.tip.crop.circle",
+    "close": "xmark",
+    "copy": "doc.on.doc",
+    "edit": "slider.horizontal.3",
+    "makeGif": "photo.stack",
+    "ocr": "text.viewfinder",
+    "pin": "pin",
+    "play": "play.fill",
+    "reveal": "folder",
+    "save": "square.and.arrow.down"
+  },
+  "video": ["copy", "play", "makeGif", "reveal", "close"]
+}

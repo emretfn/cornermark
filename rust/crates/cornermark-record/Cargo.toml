@@ -1,0 +1,24 @@
+[package]
+name = "cornermark-record"
+description = "Cornermark's recording pipeline: frame sources (live and synthetic) feeding the native H.264 encoder through one writer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cornermark-core.workspace = true
+cornermark-platform.workspace = true
+# Click rings and the keystroke badge drawn into the frames (R5), the camera (R4).
+cornermark-render.workspace = true
+gif.workspace = true
+weezl.workspace = true
+# Noise removal off macOS (W4): RNNoise in pure Rust (BSD-3-Clause, model weights built in).
+nnnoiseless = { version = "0.5", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

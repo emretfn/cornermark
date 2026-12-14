@@ -1,0 +1,25 @@
+{
+  "frames": ["solid-frames/frame-0.png", "solid-frames/frame-1.png", "solid-frames/frame-2.png"],
+  "image": "solid-frames.png",
+  "lineCount": 300,
+  "lineCountAfterEachFrame": [300, 300, 300],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "noMovement"
+    },
+    {
+      "case": "noOverlap"
+    }
+  ]
+}

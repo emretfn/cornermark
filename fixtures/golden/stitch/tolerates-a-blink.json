@@ -1,0 +1,27 @@
+{
+  "frames": ["tolerates-a-blink/frame-0.png", "tolerates-a-blink/frame-1.png", "tolerates-a-blink/frame-2.png"],
+  "image": "tolerates-a-blink.png",
+  "lineCount": 600,
+  "lineCountAfterEachFrame": [300, 440, 600],
+  "options": {
+    "axis": "vertical",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "appended",
+      "lines": 140
+    },
+    {
+      "case": "appended",
+      "lines": 160
+    }
+  ]
+}

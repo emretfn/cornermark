@@ -1,0 +1,31 @@
+{
+  "frames": ["horizontal/frame-0.png", "horizontal/frame-1.png", "horizontal/frame-2.png", "horizontal/frame-3.png"],
+  "image": "horizontal.png",
+  "lineCount": 690,
+  "lineCountAfterEachFrame": [300, 440, 600, 690],
+  "options": {
+    "axis": "horizontal",
+    "maxStickyFraction": 0.4,
+    "minOverlap": 24,
+    "mismatchTolerance": 0.01,
+    "stickyEnd": null,
+    "stickyStart": null
+  },
+  "outcomes": [
+    {
+      "case": "started"
+    },
+    {
+      "case": "appended",
+      "lines": 140
+    },
+    {
+      "case": "appended",
+      "lines": 160
+    },
+    {
+      "case": "appended",
+      "lines": 90
+    }
+  ]
+}

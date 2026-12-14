@@ -1,0 +1,268 @@
+[
+  {
+    "createdAt": 818778605.0,
+    "directoryName": "2026-12-12_143005_00000000",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "isRecording": false,
+    "kind": "area",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-12_143005_00000000/assets",
+      "directory": "2026-12-12_143005_00000000",
+      "image": "2026-12-12_143005_00000000/image.png",
+      "project": "2026-12-12_143005_00000000/project.json"
+    },
+    "pixelSize": [2880.0, 1800.0],
+    "pointScale": 2.0
+  },
+  {
+    "createdAt": 818778605.0,
+    "directoryName": "2026-12-12_143005_00000000",
+    "id": "00000000-0000-4000-8000-00000000000D",
+    "isRecording": false,
+    "kind": "timed",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-12_143005_00000000/assets",
+      "directory": "2026-12-12_143005_00000000",
+      "image": "2026-12-12_143005_00000000/image.png",
+      "project": "2026-12-12_143005_00000000/project.json"
+    },
+    "pixelSize": [1024.0, 768.0],
+    "pointScale": 1.0
+  },
+  {
+    "createdAt": 818767814.75,
+    "directoryName": "2026-12-12_113014_00000000",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "isRecording": false,
+    "kind": "window",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-12_113014_00000000/assets",
+      "directory": "2026-12-12_113014_00000000",
+      "image": "2026-12-12_113014_00000000/image.png",
+      "project": "2026-12-12_113014_00000000/project.json"
+    },
+    "pixelSize": [1200.0, 800.0],
+    "pointScale": 2.0
+  },
+  {
+    "createdAt": 818685015.0,
+    "directoryName": "2026-12-11_123015_00000000",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "isRecording": false,
+    "kind": "fullscreen",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-11_123015_00000000/assets",
+      "directory": "2026-12-11_123015_00000000",
+      "image": "2026-12-11_123015_00000000/image.png",
+      "project": "2026-12-11_123015_00000000/project.json"
+    },
+    "pixelSize": [1920.0, 1080.0],
+    "pointScale": 1.0
+  },
+  {
+    "createdAt": 818519415.0,
+    "directoryName": "2026-12-09_143015_00000000",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "isRecording": false,
+    "kind": "scrolling",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-09_143015_00000000/assets",
+      "directory": "2026-12-09_143015_00000000",
+      "image": "2026-12-09_143015_00000000/image.png",
+      "project": "2026-12-09_143015_00000000/project.json"
+    },
+    "pixelSize": [1440.0, 5400.0],
+    "pointScale": 2.0
+  },
+  {
+    "createdAt": 818260214.5,
+    "directoryName": "2026-12-06_143014_00000000",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "isRecording": false,
+    "kind": "timed",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-06_143014_00000000/assets",
+      "directory": "2026-12-06_143014_00000000",
+      "image": "2026-12-06_143014_00000000/image.png",
+      "project": "2026-12-06_143014_00000000/project.json"
+    },
+    "pixelSize": [800.0, 600.0],
+    "pointScale": 1.0
+  },
+  {
+    "createdAt": 818087415.0,
+    "directoryName": "2026-12-04_143015_00000000",
+    "id": "00000000-0000-4000-8000-000000000006",
+    "isRecording": false,
+    "kind": "imported",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-12-04_143015_00000000/assets",
+      "directory": "2026-12-04_143015_00000000",
+      "image": "2026-12-04_143015_00000000/image.png",
+      "project": "2026-12-04_143015_00000000/project.json"
+    },
+    "pixelSize": [300.0, 200.0],
+    "pointScale": 3.0
+  },
+  {
+    "createdAt": 817741815.0,
+    "directoryName": "2026-11-30_143015_00000000",
+    "id": "00000000-0000-4000-8000-000000000007",
+    "isRecording": true,
+    "kind": "area",
+    "makesGif": true,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-11-30_143015_00000000/assets",
+      "directory": "2026-11-30_143015_00000000",
+      "image": "2026-11-30_143015_00000000/image.png",
+      "project": "2026-11-30_143015_00000000/project.json"
+    },
+    "pixelSize": [1280.0, 720.0],
+    "pointScale": 1.0,
+    "video": {
+      "duration": 75.5,
+      "file": "/Users/me/Movies/Cornermark 2026-11-30 at 10.00.00.mp4",
+      "film": "/Users/me/Movies/Cornermark 2026-11-30 at 10.00.00.mp4",
+      "format": "video",
+      "location": "file:///Users/me/Movies/Cornermark%202026-11-30%20at%2010.00.00.mp4",
+      "path": "/Users/me/Movies/Cornermark 2026-11-30 at 10.00.00.mp4"
+    }
+  },
+  {
+    "createdAt": 817050615.0,
+    "directoryName": "2026-11-22_143015_00000000",
+    "id": "00000000-0000-4000-8000-000000000008",
+    "isRecording": true,
+    "kind": "window",
+    "makesGif": false,
+    "opensVideoEditor": true,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-11-22_143015_00000000/assets",
+      "directory": "2026-11-22_143015_00000000",
+      "image": "2026-11-22_143015_00000000/image.png",
+      "project": "2026-11-22_143015_00000000/project.json"
+    },
+    "pixelSize": [2560.0, 1600.0],
+    "pointScale": 1.0,
+    "video": {
+      "duration": 3725.25,
+      "file": "/Users/me/Movies/Recording.cornermarkvideo/screen.mp4",
+      "film": "/Users/me/Movies/Recording.cornermarkvideo/screen.mp4",
+      "format": "project",
+      "location": "file:///Users/me/Movies/Recording.cornermarkvideo/",
+      "path": "/Users/me/Movies/Recording.cornermarkvideo"
+    }
+  },
+  {
+    "createdAt": 816229815.0,
+    "directoryName": "2026-11-13_023015_00000000",
+    "id": "00000000-0000-4000-8000-000000000009",
+    "isRecording": true,
+    "kind": "fullscreen",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-11-13_023015_00000000/assets",
+      "directory": "2026-11-13_023015_00000000",
+      "image": "2026-11-13_023015_00000000/image.png",
+      "project": "2026-11-13_023015_00000000/project.json"
+    },
+    "pixelSize": [1920.0, 1080.0],
+    "pointScale": 1.0,
+    "video": {
+      "duration": 4.0,
+      "file": "/Users/me/Movies/Loop ü.gif",
+      "film": "/Users/me/Movies/.Loop ü.gif.mp4",
+      "format": "gif",
+      "location": "file:///Users/me/Movies/Loop%20u%CC%88.gif",
+      "path": "/Users/me/Movies/Loop ü.gif"
+    }
+  },
+  {
+    "createdAt": 816186615.0,
+    "directoryName": "2026-11-12_143015_00000000",
+    "id": "00000000-0000-4000-8000-00000000000A",
+    "isRecording": false,
+    "kind": "area",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-11-12_143015_00000000/assets",
+      "directory": "2026-11-12_143015_00000000",
+      "image": "2026-11-12_143015_00000000/image.png",
+      "project": "2026-11-12_143015_00000000/project.json"
+    },
+    "pixelSize": [640.0, 480.0],
+    "pointScale": 1.0
+  },
+  {
+    "createdAt": 816100215.0,
+    "directoryName": "2026-11-11_143015_00000000",
+    "id": "00000000-0000-4000-8000-00000000000C",
+    "isRecording": false,
+    "kind": "window",
+    "makesGif": false,
+    "opensVideoEditor": false,
+    "ownsVideo": false,
+    "paths": {
+      "assets": "2026-11-11_143015_00000000/assets",
+      "directory": "2026-11-11_143015_00000000",
+      "image": "2026-11-11_143015_00000000/image.png",
+      "project": "2026-11-11_143015_00000000/project.json"
+    },
+    "pixelSize": [1.0, 1.0],
+    "pointScale": 1.0
+  },
+  {
+    "createdAt": 814890615.0,
+    "directoryName": "2026-10-28_143015_00000000",
+    "id": "00000000-0000-4000-8000-00000000000B",
+    "isRecording": true,
+    "kind": "fullscreen",
+    "makesGif": true,
+    "opensVideoEditor": false,
+    "ownsVideo": true,
+    "paths": {
+      "assets": "2026-10-28_143015_00000000/assets",
+      "directory": "2026-10-28_143015_00000000",
+      "image": "2026-10-28_143015_00000000/image.png",
+      "project": "2026-10-28_143015_00000000/project.json"
+    },
+    "pixelSize": [1920.0, 1080.0],
+    "pointScale": 1.0,
+    "video": {
+      "duration": 12.0,
+      "file": "/History/2026-10-28_143015_00000000/Export.mp4",
+      "film": "/History/2026-10-28_143015_00000000/Export.mp4",
+      "format": "video",
+      "location": "file:///History/2026-10-28_143015_00000000/Export.mp4",
+      "path": "/History/2026-10-28_143015_00000000/Export.mp4"
+    }
+  }
+]
