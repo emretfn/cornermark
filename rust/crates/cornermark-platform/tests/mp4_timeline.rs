@@ -94,3 +94,42 @@ fn frames_keep_their_times_and_a_gap_stays_a_gap() {
     assert!((info.duration_ns - 1_000_000_000).abs() <= 34_000_000, "lasts one second: {} ns; {context}", info.duration_ns);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A width that is no whole number of macroblocks (1000 × 562) comes back unsheared: on every row
+/// the picture turns from black to white at its middle, and the colours come back.
+#[test]
+fn an_odd_size_comes_back_unsheared() {
+    let (w, h) = (1000u32, 562u32);
+    let dir = std::env::temp_dir().join(format!("cornermark-mp4-odd-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("odd.mp4");
+    let settings = VideoSettings { width: w, height: h, fps: 30, bit_rate: 8_000_000, real_time: false, fragment_seconds: None };
+    let mut writer = match Mp4Writer::create(&path, &settings) {
+        Err(media::MediaError::Unsupported) => return eprintln!("SKIPPED: no system H.264 encoder here"),
+        other => other.expect("a writer"),
+    };
+    // Left half black, right half red (230, 40, 40).
+    let data: Vec<u8> = (0..h).flat_map(|_| (0..w).flat_map(|x| if x < w / 2 { [16, 16, 16, 255] } else { [40, 40, 230, 255] })).collect();
+    let picture = Pixels::Bgra(BgraFrame::packed(w, h, data));
+    for frame in 0..3i64 {
+        while !writer.is_ready() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        writer.append(&picture, frame * 1_000_000_000 / 30).expect("appended");
+    }
+    writer.finish(100_000_000).expect("finished");
+    let mut first = None;
+    let info = media::read_video(&path, &mut |_, f| {
+        first.get_or_insert_with(|| f.clone());
+    })
+    .unwrap();
+    let f = first.expect("a picture");
+    let edges: Vec<(u32, Option<u32>)> =
+        [0, h / 4, h / 2, 3 * h / 4, h - 1].iter().map(|&y| (y, (0..w).find(|&x| f.pixel(x, y)[2] > 120))).collect();
+    let red = f.pixel(3 * w / 4, h / 2);
+    let context = format!("{}x{}, edges (row, first red column) {edges:?}, red {red:?}", info.width, info.height);
+    assert_eq!((info.width, info.height), (w, h), "{context}");
+    assert!(edges.iter().all(|(_, x)| x.is_some_and(|x| x.abs_diff(w / 2) <= 4)), "unsheared: {context}");
+    assert!(red[2].abs_diff(230) <= 12 && red[1].abs_diff(40) <= 12 && red[0].abs_diff(40) <= 12, "the colour: {context}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

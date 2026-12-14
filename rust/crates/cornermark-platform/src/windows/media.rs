@@ -28,6 +28,10 @@ use windows::Win32::Media::MediaFoundation::{
     MFT_CATEGORY_VIDEO_ENCODER, MFT_CATEGORY_VIDEO_PROCESSOR, MFTranscodeContainerType_FMPEG4, MFVideoFormat_H264, MFVideoFormat_RGB32,
     MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT709, eAVEncH264VProfile_High,
 };
+use windows::Win32::Media::MediaFoundation::{
+    MF_MT_GEOMETRIC_APERTURE, MF_MT_MINIMUM_DISPLAY_APERTURE, MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_0_255, MFVideoFormat_NV12,
+    MFVideoTransferMatrix_BT601,
+};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{HSTRING, Interface};
 
@@ -95,6 +99,109 @@ unsafe fn video_type(subtype: &windows::core::GUID, s: &VideoSettings) -> window
         t.SetUINT64(&MF_MT_FRAME_RATE, pack(s.fps, 1))?;
         t.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pack(1, 1))?;
         Ok(t)
+    }
+}
+
+/// How a decoded NV12 picture lies in its buffer and how its colours read: the decoder rounds
+/// the size up to whole macroblocks (1000 × 562 → 1008 × 576) and says which part is the picture.
+#[derive(Clone, Copy, Debug)]
+struct Nv12 {
+    /// The picture inside the decoded frame: x, y, width, height.
+    crop: (u32, u32, u32, u32),
+    /// The decoded frame's own width and height.
+    frame: (u32, u32),
+    bt601: bool,
+    full_range: bool,
+}
+
+impl Nv12 {
+    unsafe fn of(t: &IMFMediaType) -> windows::core::Result<Nv12> {
+        // SAFETY: (caller) a live media type; plain attribute reads.
+        unsafe {
+            let size = t.GetUINT64(&MF_MT_FRAME_SIZE)?;
+            let frame = ((size >> 32) as u32, size as u32);
+            // MFVideoArea: OffsetX {fract u16, value i16}, OffsetY {…}, Area {cx i32, cy i32}.
+            let area = |key: &windows::core::GUID| -> Option<(u32, u32, u32, u32)> {
+                let mut blob = [0u8; 16];
+                t.GetBlob(key, &mut blob, None).ok()?;
+                let x = i16::from_le_bytes([blob[2], blob[3]]).max(0) as u32;
+                let y = i16::from_le_bytes([blob[6], blob[7]]).max(0) as u32;
+                let w = i32::from_le_bytes(blob[8..12].try_into().ok()?).max(0) as u32;
+                let h = i32::from_le_bytes(blob[12..16].try_into().ok()?).max(0) as u32;
+                (w > 0 && h > 0 && x + w <= frame.0 && y + h <= frame.1).then_some((x, y, w, h))
+            };
+            let crop =
+                area(&MF_MT_MINIMUM_DISPLAY_APERTURE).or_else(|| area(&MF_MT_GEOMETRIC_APERTURE)).unwrap_or((0, 0, frame.0, frame.1));
+            let matrix = t.GetUINT32(&MF_MT_YUV_MATRIX).ok();
+            // Media Foundation's rule where a stream names no matrix: BT.601 below HD, else BT.709.
+            let bt601 = matrix.map_or(crop.3 < 720, |m| m == MFVideoTransferMatrix_BT601.0 as u32);
+            let full_range = t.GetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE).ok() == Some(MFNominalRange_0_255.0 as u32);
+            Ok(Nv12 { crop, frame, bt601, full_range })
+        }
+    }
+
+    /// The picture as packed opaque BGRA, read at the buffer's own row pitch.
+    unsafe fn bgra(&self, sample: &IMFSample) -> Result<BgraFrame, MediaError> {
+        let (cx, cy, w, h) = self.crop;
+        let mut out = vec![255u8; w as usize * h as usize * 4];
+        // SAFETY: (caller) a decoded NV12 sample; the planes are read only while locked, inside
+        // the length the buffer reports.
+        unsafe {
+            let own = if sample.GetBufferCount().is_ok_and(|n| n == 1) { sample.GetBufferByIndex(0).ok() } else { None };
+            let buffer = match own {
+                Some(b) => b,
+                None => sample.ConvertToContiguousBuffer().map_err(|e| failed("ConvertToContiguousBuffer", e))?,
+            };
+            let two_d = buffer.cast::<IMF2DBuffer>().ok();
+            let (base, pitch, length) = match &two_d {
+                Some(b) => {
+                    let (mut scan0, mut pitch): (*mut u8, i32) = (std::ptr::null_mut(), 0);
+                    b.Lock2D(&mut scan0, &mut pitch).map_err(|e| failed("Lock2D", e))?;
+                    let length = b.GetContiguousLength().unwrap_or(0) as usize;
+                    (scan0, pitch.unsigned_abs() as usize, length)
+                }
+                None => {
+                    let (mut data, mut length): (*mut u8, u32) = (std::ptr::null_mut(), 0);
+                    buffer.Lock(&mut data, None, Some(&mut length)).map_err(|e| failed("Lock", e))?;
+                    (data, self.frame.0 as usize, length as usize)
+                }
+            };
+            // The luma plane's rows, as the buffer holds them (at least the frame's own height).
+            let rows = (length * 2 / 3 / pitch.max(1)).max(self.frame.1 as usize);
+            let fits = pitch >= (cx + w) as usize && rows >= (cy + h) as usize && length >= pitch * rows + pitch * rows.div_ceil(2);
+            if fits {
+                let luma = std::slice::from_raw_parts(base, pitch * rows);
+                let chroma = std::slice::from_raw_parts(base.add(pitch * rows), pitch * rows.div_ceil(2));
+                let (ys, cs) = if self.full_range { (1.0, 1.0) } else { (255.0 / 219.0, 255.0 / 224.0) };
+                let y0 = if self.full_range { 0.0 } else { 16.0 };
+                let (rv, gu, gv, bu) = if self.bt601 { (1.402, 0.344_136, 0.714_136, 1.772) } else { (1.5748, 0.1873, 0.4681, 1.8556) };
+                for y in 0..h as usize {
+                    let (sy, cyy) = (cy as usize + y, (cy as usize + y) / 2);
+                    for x in 0..w as usize {
+                        let sx = cx as usize + x;
+                        let l = (f64::from(luma[sy * pitch + sx]) - y0) * ys;
+                        let c = cyy * pitch + (sx & !1);
+                        let u = (f64::from(chroma[c]) - 128.0) * cs;
+                        let v = (f64::from(chroma[c + 1]) - 128.0) * cs;
+                        let clamp = |f: f64| f.round().clamp(0.0, 255.0) as u8;
+                        let o = (y * w as usize + x) * 4;
+                        out[o] = clamp(l + bu * u);
+                        out[o + 1] = clamp(l - gu * u - gv * v);
+                        out[o + 2] = clamp(l + rv * v);
+                    }
+                }
+            }
+            match &two_d {
+                Some(b) => b.Unlock2D().map_err(|e| failed("Unlock2D", e))?,
+                None => buffer.Unlock().map_err(|e| failed("Unlock", e))?,
+            }
+            if !fits {
+                return Err(MediaError::Failed(format!(
+                    "The decoded picture is smaller than its size: {self:?}, pitch {pitch}, {length} bytes"
+                )));
+            }
+        }
+        Ok(BgraFrame::packed(w, h, out))
     }
 }
 
@@ -435,13 +542,20 @@ pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFra
         let mut attributes: Option<IMFAttributes> = None;
         MFCreateAttributes(&mut attributes, 1).map_err(|e| failed("MFCreateAttributes", e))?;
         let attributes = attributes.ok_or(MediaError::Unsupported)?;
+        // The decoder's own NV12, converted here: Media Foundation's converter reads a width the
+        // decoder rounds up (1000 → 1008) at the wrong pitch and shears the picture. Where the
+        // decoder gives no NV12, its converter makes RGB32 as before.
         attributes.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1).map_err(|e| failed("attributes", e))?;
         let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path.as_os_str()), &attributes)
             .map_err(|e| failed("MFCreateSourceReaderFromURL", e))?;
         let wanted = MFCreateMediaType().map_err(|e| failed("MFCreateMediaType", e))?;
         wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video).map_err(|e| failed("type", e))?;
-        wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).map_err(|e| failed("type", e))?;
-        reader.SetCurrentMediaType(stream, None, &wanted).map_err(|e| failed("SetCurrentMediaType", e))?;
+        wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12).map_err(|e| failed("type", e))?;
+        let nv12 = reader.SetCurrentMediaType(stream, None, &wanted).is_ok();
+        if !nv12 {
+            wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32).map_err(|e| failed("type", e))?;
+            reader.SetCurrentMediaType(stream, None, &wanted).map_err(|e| failed("SetCurrentMediaType", e))?;
+        }
         if let Ok(ex) = reader.cast::<IMFSourceReaderEx>() {
             keep_source_times(|i| {
                 let (mut category, mut transform) = (windows::core::GUID::zeroed(), None);
@@ -452,7 +566,8 @@ pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFra
         }
         let current = reader.GetCurrentMediaType(stream).map_err(|e| failed("GetCurrentMediaType", e))?;
         let size = current.GetUINT64(&MF_MT_FRAME_SIZE).map_err(|e| failed("frame size", e))?;
-        let (w, h) = ((size >> 32) as u32, size as u32);
+        let layout = if nv12 { Some(Nv12::of(&current).map_err(|e| failed("NV12 layout", e))?) } else { None };
+        let (w, h) = layout.map_or(((size >> 32) as u32, size as u32), |l| (l.crop.2, l.crop.3));
         let duration = duration_of(&reader);
         let nominal_fps = reader
             .GetNativeMediaType(stream, 0)
@@ -478,7 +593,10 @@ pub fn read_video(path: &Path, start_ns: i64, each: &mut dyn FnMut(i64, &BgraFra
             }
             let Some(sample) = sample else { continue };
             let stride = current.GetUINT32(&MF_MT_DEFAULT_STRIDE).ok().map(|s| s as i32);
-            let frame = sample_bgra(&sample, w, h, stride)?;
+            let frame = match &layout {
+                Some(l) => l.bgra(&sample)?,
+                None => sample_bgra(&sample, w, h, stride)?,
+            };
             let ns = time * 100;
             times.push(ns);
             if !each(ns, &frame) {

@@ -205,11 +205,21 @@ fn live_clock_with_a_pause_keeps_the_sound_on_the_video_timeline() {
     let mut recorder = Recorder::new(Box::new(source), Arc::new(SystemEncoders), &video, 0.2)
         .with_system_audio(AudioRecording::new(Box::new(system), &system_file));
     recorder.start(Arc::new(|_| {})).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(2100));
+    // Each phase ends at a moment of the recording clock, between two clicks, not after a fixed
+    // sleep, which a loaded machine overruns: six clicks are filmed, two fall in the pause, six
+    // more are filmed. Bounded, so a stuck clock fails rather than hangs.
+    let until = |at: f64| {
+        let waited = std::time::Instant::now();
+        while cornermark_record::audio::clock_now() < at {
+            assert!(waited.elapsed() < std::time::Duration::from_secs(20), "the clock reaches {at}");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    until(clicks.epoch + 5.5 * clicks.period);
     recorder.pause();
-    std::thread::sleep(std::time::Duration::from_millis(1130));
+    until(clicks.epoch + 7.5 * clicks.period);
     recorder.resume();
-    std::thread::sleep(std::time::Duration::from_millis(2100));
+    until(clicks.epoch + 13.5 * clicks.period);
     let report = recorder.stop().unwrap();
     let video_seconds = report.video.duration + 1.0 / 60.0;
     let track = report.audio.first().expect("the system track is written");
