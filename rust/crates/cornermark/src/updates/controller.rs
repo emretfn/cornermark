@@ -2,6 +2,7 @@
 //! `checkForUpdatesIfWanted`, `announceUpdateIfNeeded`). The request runs on a thread of its own;
 //! its answer comes back to the shell on the UI thread.
 
+use crate::capture::output::Hud;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -83,7 +84,7 @@ impl Shell {
             Ok(None) => {
                 self.set_update_state(UpdateState::Idle);
                 if manual {
-                    ui.notice(&tr("Cornermark is up to date"));
+                    ui.notice(Hud::done(&tr("Cornermark is up to date")));
                 }
             }
             Ok(Some(release)) => {
@@ -91,10 +92,13 @@ impl Shell {
                 if manual {
                     self.confirm_and_install(release, tx);
                 } else {
-                    ui.notice(&tr_args(
-                        "Cornermark {version} is available. Install it from the menu.",
-                        &[("version", release.version.to_string().into())],
-                    ));
+                    ui.notice(Hud {
+                        message: tr_args(
+                            "Cornermark {version} is available. Install it from the menu.",
+                            &[("version", release.version.to_string().into())],
+                        ),
+                        symbol: "arrow.down.circle.fill",
+                    });
                 }
             }
         }
@@ -113,7 +117,10 @@ impl Shell {
             return self.fail_install(release, UpdateError::RelaunchFailed, tx);
         };
         self.set_update_state(UpdateState::Installing(release.clone()));
-        self.updates.ui.notice(&tr_args("Downloading Cornermark {version}", &[("version", release.version.to_string().into())]));
+        self.updates.ui.notice(Hud {
+            message: tr_args("Downloading Cornermark {version}", &[("version", release.version.to_string().into())]),
+            symbol: "arrow.down.circle.fill",
+        });
         let service = Arc::clone(&self.updates.service);
         std::thread::spawn(move || {
             let staged = service.stage(&release);
@@ -147,7 +154,7 @@ impl Shell {
         let Some(current) = self.updates.service.current_version() else { return };
         let previous = lock(&self.settings).value().last_run_version.clone();
         if previous.as_deref().and_then(AppVersion::parse).is_some_and(|p| current > p) {
-            self.updates.ui.notice(&tr_args("Updated to Cornermark {version}", &[("version", current.to_string().into())]));
+            self.updates.ui.notice(Hud::done(&tr_args("Updated to Cornermark {version}", &[("version", current.to_string().into())])));
         }
         lock(&self.settings).update(|s| s.last_run_version = Some(current.to_string()));
     }

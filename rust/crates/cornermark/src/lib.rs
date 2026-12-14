@@ -182,12 +182,13 @@ pub fn run() {
             app.handle().update(move |s, _| launch::open(s, &files));
         }
     }
+    let update_huds = hud::Huds::new(app.handle());
     let service = updates::live_service();
     let window_service = service.clone();
     app.handle().update(move |s, _| {
         s.settings = shell_store;
         s.updates.service = service;
-        s.updates.ui = std::sync::Arc::new(updates::LiveUi);
+        s.updates.ui = std::sync::Arc::new(updates::LiveUi { huds: Some(update_huds) });
     });
     settings::live::install(&mut app, store, hot_keys);
     whats_new::live::install(&mut app, window_service);
