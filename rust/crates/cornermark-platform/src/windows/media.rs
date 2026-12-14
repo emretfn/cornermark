@@ -349,6 +349,9 @@ pub struct Writer {
     sink: Option<Sink>,
     path: std::path::PathBuf,
     settings: VideoSettings,
+    /// The latest picture, not written yet: its length is known only once the next picture
+    /// (or the end) comes. With its time in 100 ns units.
+    pending: Option<(IMFSample, i64)>,
 }
 
 // SAFETY: the sink writer is free-threaded; `Mp4Writer` uses it from one thread at a time.
@@ -361,7 +364,7 @@ impl Writer {
         start()?;
         let _ = std::fs::remove_file(path);
         std::fs::File::create(path).map_err(|e| MediaError::Failed(format!("{}: {e}", path.display())))?;
-        Ok(Writer { sink: None, path: path.to_path_buf(), settings: s.clone() })
+        Ok(Writer { sink: None, path: path.to_path_buf(), settings: s.clone(), pending: None })
     }
 
     /// The sink writer holds back a caller it cannot keep up with, so it always takes the next picture.
@@ -406,7 +409,7 @@ impl Writer {
     }
 
     pub fn append(&mut self, pixels: &Pixels, time_ns: i64) -> Result<(), MediaError> {
-        let (w, h, fps) = (self.settings.width, self.settings.height, self.settings.fps.max(1));
+        let (w, h) = (self.settings.width, self.settings.height);
         let native = match pixels {
             Pixels::Native(n) if n.size() == (w, h) => Some(n.0.texture().clone()),
             _ => None,
@@ -424,21 +427,31 @@ impl Writer {
             // To the nearest 100 ns, not down: the MP4 sink turns these into its own time scale
             // (30000 for 30 fps), and times cut down lose a unit there, so a one-second film of
             // 30 frames would last 0.99997 s.
-            sample.SetSampleTime((time_ns + 50).div_euclid(100)).map_err(|e| failed("SetSampleTime", e))?;
-            // Rounded up for the same reason: the sink cuts the last frame's length down in its time
-            // scale (333333 → 999 of 30000), which shortens the file by a unit.
-            let fps = i64::from(fps).max(1);
-            sample.SetSampleDuration((10_000_000 + fps - 1) / fps).map_err(|e| failed("SetSampleDuration", e))?;
-            writer.WriteSample(stream, &sample).map_err(|e| failed("WriteSample", e))?;
+            let time = (time_ns + 50).div_euclid(100);
+            sample.SetSampleTime(time).map_err(|e| failed("SetSampleTime", e))?;
+            // The picture before this one lasts until this one: the MP4 sink takes the last
+            // picture's length from the sample, and `finish` gives it the end Swift gives it.
+            if let Some((before, at)) = self.pending.take() {
+                put(&writer, stream, &before, time - at)?;
+            }
+            self.pending = Some((sample, time));
         }
         Ok(())
     }
 
-    pub fn finish(mut self, _end_ns: i64) -> Result<(), MediaError> {
+    pub fn finish(mut self, end_ns: i64) -> Result<(), MediaError> {
         let Some(sink) = self.sink.take() else {
             self.cancel();
             return Err(MediaError::Failed("No frames".into()));
         };
+        if let Some((last, at)) = self.pending.take() {
+            // The file ends at `end_ns` (Swift `endSession(atSourceTime:)`), else a frame later.
+            let fps = i64::from(self.settings.fps.max(1));
+            let end = (end_ns + 50).div_euclid(100);
+            let length = if end > at { end - at } else { (10_000_000 + fps - 1) / fps };
+            // SAFETY: a writer that began writing and one of its samples.
+            unsafe { put(&sink.writer, sink.stream, &last, length) }?;
+        }
         // SAFETY: finishing a writer that began writing.
         unsafe { sink.writer.Finalize() }.map_err(|e| failed("Finalize", e))?;
         let fragmented = sink.setup.fragmented;
@@ -456,6 +469,16 @@ impl Writer {
     pub fn cancel(mut self) {
         drop(self.sink.take());
         let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Writes `sample` lasting `length` (100 ns units). One unit more: the MP4 sink cuts lengths down
+/// in its own time scale (333333 → 999 of 30000), which would shorten the file by a unit.
+unsafe fn put(writer: &IMFSinkWriter, stream: u32, sample: &IMFSample, length: i64) -> Result<(), MediaError> {
+    // SAFETY: (caller) a writer that began writing and a sample for its stream.
+    unsafe {
+        sample.SetSampleDuration(length.max(1) + 1).map_err(|e| failed("SetSampleDuration", e))?;
+        writer.WriteSample(stream, sample).map_err(|e| failed("WriteSample", e))
     }
 }
 
