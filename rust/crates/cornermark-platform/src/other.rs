@@ -1,8 +1,43 @@
 //! Platforms the app doesn't ship on (Linux CI helpers, docs builds): no claim.
 
-pub fn claim_instance(app_id: &str) -> bool {
-    let _ = app_id;
-    true
+/// Answers for what this system lacks: each function ignores its arguments and returns its value.
+macro_rules! unsupported {
+    ($(pub fn $name:ident($($arg:tt)*) $(-> $ret:ty)? = $value:expr;)*) => {
+        $(pub fn $name($($arg)*) $(-> $ret)? {
+            $value
+        })*
+    };
+}
+
+unsupported! {
+    pub fn claim_instance(_: &str) -> bool = true;
+    pub fn screen_capture_allowed() -> bool = true;
+    pub fn input_monitoring_allowed() -> bool = true;
+    pub fn microphone_access() -> super::DeviceAccess = super::DeviceAccess::Allowed;
+    pub fn camera_access() -> super::DeviceAccess = super::DeviceAccess::Allowed;
+    pub fn open_settings_link(_: &str) -> bool = false;
+    pub fn pick_folder(_: &str) -> Option<std::path::PathBuf> = None;
+    pub fn save_image_file(_: &str) -> Option<std::path::PathBuf> = None;
+    pub fn save_project_file(_: &str) -> Option<std::path::PathBuf> = None;
+    pub fn save_video_project_file(_: &str) -> Option<std::path::PathBuf> = None;
+    pub fn decode_image(_: &[u8]) -> Option<super::DecodedImage> = None;
+    pub fn open_image_file() -> Option<std::path::PathBuf> = None;
+    pub fn pick_color(_: [f64; 4]) -> Option<[f64; 4]> = None;
+    pub fn tray_is_light() -> bool = false;
+    pub fn watch_tray_theme(_: impl Fn(bool) + Send + 'static) = ();
+    pub fn play_capture_sound() = ();
+    pub fn pointer_location() -> Option<(f64, f64)> = None;
+    pub fn process_cpu_time() -> Option<std::time::Duration> = None;
+    pub fn activate_app() -> Option<i32> = None;
+    pub fn reactivate_app(_: i32) = ();
+    pub fn watch_escape(_: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> = None;
+    pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> = None;
+    pub fn follow_current_desktop() = ();
+    pub fn pointer_pixels() -> Option<(f64, f64)> = None;
+    pub fn desktop_folder() -> Option<std::path::PathBuf> = None;
+    pub fn beep() = ();
+    pub fn natural_scrolling() -> bool = true;
+    pub fn system_log(_: &str, _: &str, _: super::LogLevel, _: &str) = ();
 }
 
 pub fn system_locale() -> Option<String> {
@@ -11,61 +46,6 @@ pub fn system_locale() -> Option<String> {
         .filter_map(|v| std::env::var(v).ok())
         .find(|v| !v.is_empty() && v != "C" && v != "POSIX")
         .map(|v| v.split('.').next().unwrap_or_default().to_owned())
-}
-
-pub fn screen_capture_allowed() -> bool {
-    true
-}
-
-pub fn input_monitoring_allowed() -> bool {
-    true
-}
-
-pub fn microphone_access() -> super::DeviceAccess {
-    super::DeviceAccess::Allowed
-}
-
-pub fn camera_access() -> super::DeviceAccess {
-    super::DeviceAccess::Allowed
-}
-
-pub fn open_settings_link(url: &str) -> bool {
-    let _ = url;
-    false
-}
-
-pub fn pick_folder(prompt: &str) -> Option<std::path::PathBuf> {
-    let _ = prompt;
-    None
-}
-
-pub fn save_image_file(name: &str) -> Option<std::path::PathBuf> {
-    let _ = name;
-    None
-}
-
-pub fn save_project_file(name: &str) -> Option<std::path::PathBuf> {
-    let _ = name;
-    None
-}
-
-pub fn save_video_project_file(name: &str) -> Option<std::path::PathBuf> {
-    let _ = name;
-    None
-}
-
-pub fn decode_image(bytes: &[u8]) -> Option<super::DecodedImage> {
-    let _ = bytes;
-    None
-}
-
-pub fn open_image_file() -> Option<std::path::PathBuf> {
-    None
-}
-
-pub fn pick_color(rgba: [f64; 4]) -> Option<[f64; 4]> {
-    let _ = rgba;
-    None
 }
 
 pub fn long_date(seconds: f64, locale: &str, utc: bool) -> String {
@@ -83,22 +63,8 @@ pub fn local_time(seconds: i64) -> ([i32; 6], i64) {
     (super::civil(seconds), 0)
 }
 
-pub fn tray_is_light() -> bool {
-    false
-}
-
-pub fn watch_tray_theme(on_change: impl Fn(bool) + Send + 'static) {
-    let _ = on_change;
-}
-
 pub fn local_now() -> [i32; 6] {
     super::utc_now()
-}
-
-pub fn play_capture_sound() {}
-
-pub fn pointer_location() -> Option<(f64, f64)> {
-    None
 }
 
 /// No screen capture on systems the app does not ship on.
@@ -201,31 +167,7 @@ pub mod stream {
     }
 }
 
-pub fn process_cpu_time() -> Option<std::time::Duration> {
-    None
-}
-
-pub fn activate_app() -> Option<i32> {
-    None
-}
-
-pub fn reactivate_app(_pid: i32) {}
-
 pub struct KeyWatch;
-
-pub fn watch_escape(_on_escape: impl Fn() + Send + Sync + 'static) -> Option<KeyWatch> {
-    None
-}
-
-pub fn pointer_screen() -> Option<([f64; 4], [f64; 4])> {
-    None
-}
-
-pub fn follow_current_desktop() {}
-
-pub fn pointer_pixels() -> Option<(f64, f64)> {
-    None
-}
 
 pub mod text {
     use crate::text::{RecognizeError, Recognized};
@@ -362,8 +304,7 @@ pub mod camera {
     }
 
     pub fn host_clock_ns() -> i64 {
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
+        super::audio::host_clock_ns()
     }
 }
 
@@ -380,10 +321,3 @@ pub mod input {
         false
     }
 }
-
-/// `~/Desktop` (the caller's fallback).
-pub fn desktop_folder() -> Option<std::path::PathBuf> {
-    None
-}
-
-pub fn beep() {}

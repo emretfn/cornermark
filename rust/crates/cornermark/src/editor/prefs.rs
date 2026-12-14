@@ -93,7 +93,7 @@ impl Prefs {
         let written =
             std::fs::write(&partial, to_swift_json(&Value::Object(object), false)).and_then(|()| std::fs::rename(&partial, &path));
         if let Err(e) = written {
-            eprintln!("cornermark: editor presets not saved: {e}");
+            crate::log::error(&format!("editor presets not saved: {e}"));
         }
     }
 

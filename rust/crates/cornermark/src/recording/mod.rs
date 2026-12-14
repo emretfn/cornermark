@@ -310,7 +310,7 @@ impl Saved {
         if self.style == RecordingStyle::Gif {
             match cornermark_record::gif::first_frame(&self.path) {
                 Ok((w, h, rgba)) => return cornermark_capture::Bitmap::new(w, h, rgba),
-                Err(e) => eprintln!("cornermark: recording poster unavailable file={}: {e}", self.name()),
+                Err(e) => crate::log::error(&format!("recording poster unavailable file={}: {e}", self.name())),
             }
         }
         let video = match self.style {
@@ -329,7 +329,7 @@ impl Saved {
                 cornermark_capture::Bitmap::new(f.width, f.height, rgba)
             }
             Err(e) => {
-                eprintln!("cornermark: recording poster unavailable file={}: {e}", self.name());
+                crate::log::error(&format!("recording poster unavailable file={}: {e}", self.name()));
                 let (w, h) = self.pixel_size;
                 let long = f64::from(w.max(h).max(1));
                 let side = |v: u32| ((f64::from(v) / long * 320.0) as u32).max(2);
@@ -559,8 +559,9 @@ impl Recordings {
         *self.0.camera.lock().unwrap_or_else(|e| e.into_inner()) = Some(services);
     }
 
-    /// The system pointer as the camera services read it (see [`camera::CameraServices::pointer`]).
-    pub(crate) fn camera_pointer(&self) -> Option<(f64, f64)> {
+    /// The system pointer as the camera services read it (see [`camera::CameraServices::pointer`]):
+    /// none in tests and scripted runs. The camera bubble's and the control bar's drags read it.
+    pub(crate) fn screen_pointer(&self) -> Option<(f64, f64)> {
         self.0.camera.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|c| (c.pointer)())
     }
 
@@ -601,19 +602,19 @@ impl Recordings {
                     if !listed {
                         inner.deliver(&saved);
                     }
-                    eprintln!(
-                        "cornermark: recording recovered location={name} format={} seconds={:.3} size={}x{} alreadyListed={listed}",
+                    crate::log::notice(&format!(
+                        "recording recovered location={name} format={} seconds={:.3} size={}x{} alreadyListed={listed}",
                         entry.format.raw(),
                         finished.duration,
                         finished.pixel_size.0,
                         finished.pixel_size.1
-                    );
+                    ));
                     (inner.services.notice)(Hud {
                         message: tr("Recovered a recording that was cut off"),
                         symbol: "arrow.uturn.backward.circle.fill",
                     });
                 }
-                Err(e) => eprintln!("cornermark: recording not recovered location={name}: {e}"),
+                Err(e) => crate::log::error(&format!("recording not recovered location={name}: {e}")),
             }
             journal.close(&entry);
         }
@@ -638,7 +639,7 @@ impl Recordings {
             match (s.phase, s.camera_look.clone()) {
                 (Some(p), Some(look)) if !matches!(p, Phase::Stopping | Phase::CleaningVoice) => look,
                 _ => {
-                    eprintln!("cornermark: recording refused: no camera is showing");
+                    crate::log::error("recording refused: no camera is showing");
                     return Outcome::Done;
                 }
             }
@@ -667,14 +668,14 @@ impl Recordings {
             look.set_full_screen(on, clock.map_or(0.0, |c| c()));
         }
         let b = look.current();
-        eprintln!(
-            "cornermark: camera changed shape={} size={} corner={} mirrored={} fullScreen={}",
+        crate::log::notice(&format!(
+            "camera changed shape={} size={} corner={} mirrored={} fullScreen={}",
             b.shape.raw(),
             b.size.raw(),
             b.position.raw(),
             b.is_mirrored,
             look.is_full_screen()
-        );
+        ));
         inner.changed();
         Outcome::Done
     }
@@ -695,7 +696,7 @@ impl Recordings {
     pub fn start(&self, target: RecordingTarget, style: RecordingStyle) -> Outcome {
         let inner = &self.0;
         if inner.lock().phase.is_some() {
-            eprintln!("cornermark: recording refused: one is already running");
+            crate::log::error("recording refused: one is already running");
             return Outcome::Done;
         }
         if !(inner.services.screen_permission)() {
@@ -707,13 +708,13 @@ impl Recordings {
         let source = match (inner.services.frame_source)(target, &options(&preferences, style)) {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("cornermark: recording refused: {e}");
+                crate::log::error(&format!("recording refused: {e}"));
                 (inner.services.notice)(Hud::warning(&tr("Recording not allowed")));
                 return Outcome::Done;
             }
         };
         if let Err(e) = std::fs::create_dir_all(&settings_folder) {
-            eprintln!("cornermark: recording refused: cannot create the folder: {e}");
+            crate::log::error(&format!("recording refused: cannot create the folder: {e}"));
             (inner.services.notice)(Hud::warning(&tr("Could not save the recording")));
             return Outcome::Done;
         }
@@ -727,7 +728,7 @@ impl Recordings {
             RecordingStyle::Editing => {
                 let folder = unique_folder(&settings_folder, now);
                 if let Err(e) = std::fs::create_dir(&folder) {
-                    eprintln!("cornermark: recording refused: cannot create the project folder: {e}");
+                    crate::log::error(&format!("recording refused: cannot create the project folder: {e}"));
                     (inner.services.notice)(Hud::warning(&tr("Could not save the recording")));
                     return Outcome::Done;
                 }
@@ -754,12 +755,12 @@ impl Recordings {
                     w
                 }
                 _ => {
-                    eprintln!("cornermark: recording refused: nothing to pause");
+                    crate::log::error("recording refused: nothing to pause");
                     return Outcome::Done;
                 }
             }
         };
-        eprintln!("cornermark: recording paused seconds={:.3}", writer.seconds());
+        crate::log::notice(&format!("recording paused seconds={:.3}", writer.seconds()));
         inner.changed();
         Outcome::Done
     }
@@ -780,12 +781,12 @@ impl Recordings {
                     w
                 }
                 _ => {
-                    eprintln!("cornermark: recording refused: nothing to resume");
+                    crate::log::error("recording refused: nothing to resume");
                     return Outcome::Done;
                 }
             }
         };
-        eprintln!("cornermark: recording resumed seconds={:.3}", writer.seconds());
+        crate::log::notice(&format!("recording resumed seconds={:.3}", writer.seconds()));
         inner.changed();
         Outcome::Done
     }
@@ -824,7 +825,7 @@ impl Recordings {
             }
             Some(Phase::Starting) => inner.lock().stop_requested = true,
             Some(Phase::CountingDown(_)) => inner.lock().cancel_requested = true,
-            _ => eprintln!("cornermark: recording refused: nothing is recording"),
+            _ => crate::log::error("recording refused: nothing is recording"),
         }
         Outcome::Done
     }
@@ -930,7 +931,7 @@ impl Inner {
         let services = self.camera.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
         let access = services.access.answer().unwrap_or(sources::PermissionAnswer::Allowed);
         if access != sources::PermissionAnswer::Allowed {
-            eprintln!("cornermark: recording camera unavailable: camera access is {access:?}, recording without the camera");
+            crate::log::error(&format!("recording camera unavailable: camera access is {access:?}, recording without the camera"));
             (self.services.notice)(Hud::warning(&tr("Allow camera access in Settings > Camera to show the camera")));
             return None;
         }
@@ -950,7 +951,7 @@ impl Inner {
             let mut s = self.lock();
             if !s.phase.is_some_and(Phase::is_running) {
                 let what = if again { "restart" } else { "discard" };
-                eprintln!("cornermark: recording refused: nothing to {what}");
+                crate::log::error(&format!("recording refused: nothing to {what}"));
                 return Outcome::Done;
             }
             s.phase = Some(Phase::Stopping);
@@ -965,18 +966,18 @@ impl Inner {
             me.close_journal();
             match request.filter(|_| again) {
                 Some(request) => {
-                    eprintln!("cornermark: recording restarted discarded={seconds:.3}");
+                    crate::log::notice(&format!("recording restarted discarded={seconds:.3}"));
                     match (me.services.frame_source)(request.target, &options(&request.preferences, request.style)) {
                         Ok(source) => me.launch_take(request, source),
                         Err(e) => {
-                            eprintln!("cornermark: recording refused: {e}");
+                            crate::log::error(&format!("recording refused: {e}"));
                             me.reset();
                             (me.services.notice)(Hud::warning(&tr("Recording not allowed")));
                         }
                     }
                 }
                 None => {
-                    eprintln!("cornermark: recording discarded seconds={seconds:.3}");
+                    crate::log::notice(&format!("recording discarded seconds={seconds:.3}"));
                     me.reset();
                 }
             }
@@ -1012,7 +1013,7 @@ impl Inner {
             std::thread::sleep(self.services.countdown_tick);
         }
         if self.lock().cancel_requested {
-            eprintln!("cornermark: recording cancelled before it started project={name}");
+            crate::log::notice(&format!("recording cancelled before it started project={name}"));
             return self.reset();
         }
         let weak = Arc::downgrade(&self);
@@ -1034,14 +1035,14 @@ impl Inner {
         let (writer, camera_failed) = {
             let r = recorder.lock().unwrap_or_else(|e| e.into_inner());
             let wanted = self.lock().request.as_ref().is_some_and(|q| q.preferences.camera.is_visible);
-            eprintln!(
-                "cornermark: recording camera wanted={wanted} source={} inPicture={} failure={} requests={} sessions={}",
+            crate::log::notice(&format!(
+                "recording camera wanted={wanted} source={} inPicture={} failure={} requests={} sessions={}",
                 r.camera_kind(),
                 r.camera_in_picture(),
                 r.camera_failure().map_or("none".to_string(), ToString::to_string),
                 cornermark_platform::camera::requests(),
                 cornermark_platform::camera::CameraStream::sessions_opened()
-            );
+            ));
             (r.writer(), r.camera_failure().is_some())
         };
         if camera_failed {
@@ -1056,15 +1057,15 @@ impl Inner {
             s.phase = Some(Phase::Recording);
             s.stop_requested
         };
-        eprintln!(
-            "cornermark: recording started project={name} style={style} size={}x{} fps={fps} area={},{},{},{}",
+        crate::log::notice(&format!(
+            "recording started project={name} style={style} size={}x{} fps={fps} area={},{},{},{}",
             format.width,
             format.height,
             area.min_x(),
             area.min_y(),
             area.width(),
             area.height()
-        );
+        ));
         self.changed();
         if stop {
             self.finish();
@@ -1072,7 +1073,7 @@ impl Inner {
     }
 
     fn failed_to_start(&self, e: RecordingError) {
-        eprintln!("cornermark: recording failed to start: {e}");
+        crate::log::error(&format!("recording failed to start: {e}"));
         self.reset();
         let message =
             if e == RecordingError::PermissionDenied { tr("Screen recording is not allowed") } else { tr("Could not start recording") };
@@ -1086,7 +1087,7 @@ impl Inner {
                 return;
             }
         }
-        eprintln!("cornermark: recording source ended: {e}");
+        crate::log::notice(&format!("recording source ended: {e}"));
         let me = self.me();
         std::thread::spawn(move || me.finish());
     }
@@ -1128,7 +1129,7 @@ impl Inner {
                     project.edits.clicks = input::highlight(&request.preferences);
                     project.edits.keystrokes = input::keystrokes(&request.preferences);
                     if let Err(e) = cornermark_core::project::ProjectFile::write(&project, folder) {
-                        eprintln!("cornermark: recording failed to finish: {e}");
+                        crate::log::error(&format!("recording failed to finish: {e}"));
                         self.reset();
                         (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
                         return;
@@ -1148,8 +1149,8 @@ impl Inner {
                 {
                     j.close(e);
                 }
-                eprintln!(
-                    "cornermark: recording finished file={} style={} frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{} pointerSamples={}",
+                crate::log::notice(&format!(
+                    "recording finished file={} style={} frames={} dropped={} dropPercent={:.3} seconds={:.3} pauses={} bytes={} bitRate={} size={}x{} pointerSamples={}",
                     saved.name(),
                     style_name(request.style),
                     v.frames_written,
@@ -1162,11 +1163,11 @@ impl Inner {
                     v.format.width,
                     v.format.height,
                     report.pointer.len()
-                );
+                ));
                 if let Some(c) = &report.camera {
                     let b = &c.bubble;
-                    eprintln!(
-                        "cornermark: recording camera finished pictures={} filled={} file={} fullScreenSpans={} shape={} size={} corner={} mirrored={}",
+                    crate::log::notice(&format!(
+                        "recording camera finished pictures={} filled={} file={} fullScreenSpans={} shape={} size={} corner={} mirrored={}",
                         c.pictures,
                         c.filled,
                         c.file.as_deref().and_then(Path::file_name).map_or_else(|| "none".into(), |n| n.to_string_lossy().into_owned()),
@@ -1175,7 +1176,7 @@ impl Inner {
                         b.size.raw(),
                         b.position.raw(),
                         b.is_mirrored
-                    );
+                    ));
                 }
                 if request.gif.is_none() {
                     self.lock().last_saved = Some(saved.path.clone());
@@ -1207,7 +1208,7 @@ impl Inner {
                 self.deliver(&saved);
             }
             (Err(e), _) => {
-                eprintln!("cornermark: recording failed to finish: {e}");
+                crate::log::error(&format!("recording failed to finish: {e}"));
                 self.reset();
                 (self.services.notice)(Hud::warning(&tr("Could not save the recording")));
             }
@@ -1252,7 +1253,7 @@ impl Inner {
         let capture = input::capture(&request.preferences, request.style);
         let allowed = (services.has_permission)();
         if request.preferences.shows_input() && !allowed {
-            eprintln!("cornermark: recording input unavailable: Input Monitoring is not allowed, recording without clicks and keystrokes");
+            crate::log::error("recording input unavailable: Input Monitoring is not allowed, recording without clicks and keystrokes");
             (self.services.notice)(Hud::warning(&tr("Turn on Input Monitoring to show clicks and keys")));
         }
         if !capture.is_empty()
@@ -1269,15 +1270,15 @@ impl Inner {
 
     fn log_input(&self, recorder: &Recorder) {
         let capture = self.lock().input;
-        eprintln!(
-            "cornermark: recording input source={} clicks={} keys={} marksInPicture={} failure={} taps={}",
+        crate::log::notice(&format!(
+            "recording input source={} clicks={} keys={} marksInPicture={} failure={} taps={}",
             recorder.input_kind(),
             capture.clicks,
             capture.keys.map_or("off", |k| k.raw()),
             recorder.marks_in_picture(),
             recorder.input_failure().map_or_else(|| "none".to_string(), |f| f.to_string()),
             cornermark_platform::input::watches_started()
-        );
+        ));
     }
 
     /// The sound sources a recording asked for and may have (Swift `audio(for:destination:source:)`).
@@ -1294,7 +1295,7 @@ impl Inner {
         if prefs.microphone {
             let access = (services.microphone_access)();
             if access != cornermark_platform::DeviceAccess::Allowed {
-                eprintln!("cornermark: recording microphone unavailable: access={access:?}, recording without it");
+                crate::log::error(&format!("recording microphone unavailable: access={access:?}, recording without it"));
                 (self.services.notice)(Hud::warning(&if crate::actions::KeyLabels::windows_wording() {
                     tr("Turn on microphone access in Settings to record your voice")
                 } else {
@@ -1333,15 +1334,15 @@ impl Inner {
         let failures = recorder.audio_failures();
         let sound = self.lock().sound.clone();
         let list = failures.iter().map(|(k, v)| format!("{}:{v}", k.name())).collect::<Vec<_>>().join(",");
-        eprintln!(
-            "cornermark: recording audio microphone={} device={} mono={} system={} source={} failure={}",
+        crate::log::notice(&format!(
+            "recording audio microphone={} device={} mono={} system={} source={} failure={}",
             recorder.records(TrackKind::Microphone) && !failures.contains_key(&TrackKind::Microphone),
             sound.microphone,
             sound.mono,
             recorder.records(TrackKind::System) && !failures.contains_key(&TrackKind::System),
             sound.kind,
             if list.is_empty() { "none".into() } else { list }
-        );
+        ));
         if failures.contains_key(&TrackKind::Microphone) {
             self.lock().hearing = None;
             (self.services.notice)(Hud::warning(&tr("Could not record the microphone")));
@@ -1380,7 +1381,7 @@ impl Inner {
                 .join(" ")
         };
         let video = report.video.duration + 1.0 / f64::from(report.video.format.fps);
-        eprintln!("cornermark: recording audio finished {tracks} videoSeconds={video:.3}");
+        crate::log::notice(&format!("recording audio finished {tracks} videoSeconds={video:.3}"));
     }
 
     /// A finished video carries its sound in the file: the tracks are mixed into it and their
@@ -1403,15 +1404,15 @@ impl Inner {
         match done {
             Ok(cleanup) => {
                 let name = film.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                eprintln!("cornermark: recording sound mixed file={name} tracks={} voiceCleanup={cleanup}", files.len());
+                crate::log::notice(&format!("recording sound mixed file={name} tracks={} voiceCleanup={cleanup}", files.len()));
                 if let cornermark_record::mix::Cleanup::Failed { reason } = &cleanup {
-                    eprintln!("cornermark: recording voice not cleaned, the microphone went into the video as recorded: {reason}");
+                    crate::log::error(&format!("recording voice not cleaned, the microphone went into the video as recorded: {reason}"));
                     (self.services.notice)(Hud::warning(&tr("Could not clean up the voice. The video has the microphone as recorded.")));
                 }
             }
             Err(e) => {
                 let _ = std::fs::remove_file(&mixed);
-                eprintln!("cornermark: recording sound not mixed: {e}");
+                crate::log::error(&format!("recording sound not mixed: {e}"));
                 (self.services.notice)(Hud::warning(&tr("Could not add the sound. The video is saved without it.")));
             }
         }
@@ -1508,22 +1509,11 @@ pub fn install(
             }
         }));
     }
-    let shell = app.handle();
     let features = recordings.clone();
-    // Adds to the features other installs put in place (capture, Quick Access) without replacing them.
-    app.handle().update(move |s, _| match s.features.shell_features() {
-        Some(f) => {
-            f.recording = Some(features);
-            if f.capture.is_none() {
-                f.capture = capturer;
-            }
-        }
-        None => {
-            s.features = Box::new(crate::dispatch::ShellFeatures {
-                capture: capturer,
-                recording: Some(features),
-                ..crate::dispatch::ShellFeatures::new(shell)
-            })
+    app.handle().update(move |s, _| {
+        s.features.recording = Some(features);
+        if s.features.capture.is_none() {
+            s.features.capture = capturer;
         }
     });
     recordings

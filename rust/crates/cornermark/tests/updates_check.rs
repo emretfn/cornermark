@@ -373,7 +373,7 @@ fn the_panel_row_and_the_link_run_a_check_through_the_app_s_features() {
     assert_eq!(w.http.requests().len(), 1, "the panel row runs a check");
 
     let mut features = std::mem::take(&mut w.rt.state.features);
-    assert_eq!(dispatch::perform(&AppAction::CheckForUpdates, features.as_mut()), Outcome::Done);
+    assert_eq!(dispatch::perform(&AppAction::CheckForUpdates, &mut features), Outcome::Done);
     w.rt.state.features = features;
     w.rt.frame(1.0 / 60.0);
     w.settle();

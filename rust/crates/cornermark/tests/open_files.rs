@@ -63,5 +63,5 @@ fn an_opened_image_goes_to_the_image_editor() {
     std::fs::write(&file, cornermark_render::Image::filled(4, 4, [10, 20, 30, 255]).encode_png(None)).unwrap();
     let tree = tree_after_opening(&[&file], "image");
     std::fs::remove_file(&file).unwrap();
-    assert!(tree.contains("Not available yet: image editor"), "the file did not reach the open-file action: {tree}");
+    assert!(tree.contains("Unavailable: image editor"), "the file did not reach the open-file action: {tree}");
 }

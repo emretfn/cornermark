@@ -85,7 +85,10 @@ fn run(name: &str, countdown: i64, permission: bool, events: &str) -> Run {
     let script = dir.join("script.json");
     std::fs::write(&script, events).unwrap();
     let tree = dir.join("tree.json");
-    let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400"];
+    // Real time: the synthetic display films on the real clock, so a take the script stops
+    // 0.2 s after the bar shows its time has frames; in script time it could end before the
+    // first frame arrives.
+    let args = ["--script", script.to_str().unwrap(), "--tree", tree.to_str().unwrap(), "--size", "600x400", "--realtime"];
     let result = app.args(args.map(String::from)).try_run().map(|_| ());
     Run { dir, recordings, phases, huds, asked, result }
 }
@@ -141,8 +144,8 @@ fn a_record_link_counts_down_records_the_area_and_the_control_bar_stops_it() {
         r#"[{{"t": 0.1, "open_url": "{url}"}},
             {{"t": 0.3, "window": "recording-controls"}},
             {{"t": 0.3, "key": "recording.time", "wait_s": 10, "type": "move"}},
-            {{"t": 0.4, "key": "recording.stop", "type": "click"}},
-            {{"t": 0.6, "type": "move", "x": 10, "y": 10}}]"#
+            {{"t": 0.5, "key": "recording.stop", "type": "click"}},
+            {{"t": 0.7, "type": "move", "x": 10, "y": 10}}]"#
     );
     let run = run("link", 3, true, &events);
     run.result.as_ref().unwrap();
@@ -221,8 +224,8 @@ fn the_recording_overlay_records_the_area_picked_with_return() {
             {{"t": 1.0, "window": "capture-1", "type": "key", "name": "Enter"}},
             {{"t": 1.2, "window": "recording-controls"}},
             {{"t": 1.2, "key": "recording.time", "wait_s": 10, "type": "move"}},
-            {{"t": 1.3, "key": "recording.stop", "type": "click"}},
-            {{"t": 1.5, "type": "move", "x": 10, "y": 10}}]"#
+            {{"t": 1.4, "key": "recording.stop", "type": "click"}},
+            {{"t": 1.6, "type": "move", "x": 10, "y": 10}}]"#
     );
     let run = run("overlay", 0, true, &events);
     run.result.as_ref().unwrap();

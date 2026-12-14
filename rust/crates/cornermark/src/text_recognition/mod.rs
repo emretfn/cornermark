@@ -3,7 +3,7 @@
 //!
 //! Two ways in: Capture Text (the OCR shortcut, menu tile or `cornermark://ocr`) runs an area
 //! capture whose picture goes here instead of being copied, saved or shown on a card; a Quick
-//! Access card's Copy Text button sends the card's picture here ([`TextSeam`]).
+//! Access card's Copy Text button sends the card's picture here ([`TextRecognition::card_action`]).
 //!
 //! The recognizer sits behind [`Recognizer`]. [`SystemRecognizer`] is Vision on macOS, through
 //! `cornermark_platform::text`; on Windows that answers `Unsupported` until W5 adds Windows' OCR
@@ -21,7 +21,6 @@ use cornermark_platform::text::{self as system, RecognizeError};
 use crate::capture::Capturer;
 use crate::dispatch::{Feature, Outcome};
 use crate::hud::Huds;
-use crate::quick_access::Seams;
 use crate::quick_access::model::Card;
 pub use model::{Line, Recognition, finish, reading_order};
 
@@ -144,7 +143,7 @@ impl TextRecognition {
             }
             Err(Failure::Unsupported) => self.unsupported(),
             Err(failure) => {
-                eprintln!("cornermark: text recognition failed: {failure}");
+                crate::log::error(&format!("text recognition failed: {failure}"));
                 self.huds.show(model::failed());
                 Outcome::Done
             }
@@ -152,15 +151,15 @@ impl TextRecognition {
     }
 
     fn unsupported(&self) -> Outcome {
-        crate::links::log("text recognition: not available yet (no recognizer on this system)");
-        Outcome::NotAvailableYet(Feature::TextRecognition)
+        crate::log::error("text recognition unavailable: no recognizer on this system");
+        Outcome::Unavailable(Feature::TextRecognition)
     }
 
     /// Capture Text: an area capture whose picture is recognized instead of delivered (Swift
     /// `perform(.captureOCR)`). Nothing is copied as a picture, saved, or shown on a card.
     pub fn capture(&self, capturer: &Capturer) -> Outcome {
         if !self.services.recognizer.available() {
-            return Outcome::NotAvailableYet(Feature::TextRecognition);
+            return Outcome::Unavailable(Feature::TextRecognition);
         }
         let me = self.clone();
         capturer.begin_with(crate::url_action::CaptureMode::Area, move |shot| {
@@ -169,33 +168,20 @@ impl TextRecognition {
     }
 }
 
-/// The Quick Access card's Copy Text button (`quick_access::CardSeams::recognize_text`):
-/// recognizes the card's picture; the card stays.
-pub struct TextSeam(pub TextRecognition);
-
-impl Seams for TextSeam {
-    fn recognize_text(&self, card: &Card) -> Outcome {
-        self.0.run(&card.image)
+impl TextRecognition {
+    /// The Quick Access card's Copy Text button: recognizes the card's picture; the card stays.
+    pub fn card_action(&self) -> crate::quick_access::Action<Card> {
+        let text = self.clone();
+        std::sync::Arc::new(move |card: &Card| text.run(&card.image))
     }
 }
 
 /// Adds Capture Text to `app`: the OCR shortcut, menu tile and link run an area capture whose
 /// text is copied. Keeps the features other installs put in place.
 pub fn install(app: &mut rune::App<crate::Shell>, capturer: &Capturer, text: TextRecognition) {
-    let (capture, shell) = (capturer.clone(), app.handle());
-    app.handle().update(move |s, _| match s.features.shell_features() {
-        Some(f) => {
-            f.text = Some(text);
-            if f.capture.is_none() {
-                f.capture = Some(capture);
-            }
-        }
-        None => {
-            s.features = Box::new(crate::dispatch::ShellFeatures {
-                capture: Some(capture),
-                text: Some(text),
-                ..crate::dispatch::ShellFeatures::new(shell)
-            })
-        }
+    let capture = capturer.clone();
+    app.handle().update(move |s, _| {
+        s.features.text = Some(text);
+        s.features.capture.get_or_insert(capture);
     });
 }

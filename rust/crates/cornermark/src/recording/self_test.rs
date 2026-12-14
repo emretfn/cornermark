@@ -105,7 +105,7 @@ fn check(bar_number: Option<u32>, exclusion: OverlaySupport) -> String {
         let source = ScreenFrameSource::new(RecordingTarget::Window(own.id), options);
         let mut recorder = Recorder::new(Box::new(source), Arc::new(SystemEncoders), &path, 0.2);
         let (cpu_before, wall) = (cpu_time(), Instant::now());
-        let result = recorder.start(Arc::new(|e| eprintln!("cornermark: self-test stream ended: {e}"))).and_then(|()| {
+        let result = recorder.start(Arc::new(|e| crate::log::error(&format!("self-test stream ended: {e}")))).and_then(|()| {
             std::thread::sleep(RECORDED);
             recorder.stop()
         });

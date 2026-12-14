@@ -63,8 +63,8 @@ pub fn live_convert() -> Convert {
 pub fn make_gif(convert: &Convert, video: &Path, out: &Path) -> Result<GifReport, GifError> {
     let started = std::time::Instant::now();
     let report = convert(video, out)?;
-    eprintln!(
-        "cornermark: gif written file={} from={} frames={} size={}x{} seconds={:.2} bytes={} took={:.2}",
+    crate::log::notice(&format!(
+        "gif written file={} from={} frames={} size={}x{} seconds={:.2} bytes={} took={:.2}",
         name(out),
         name(video),
         report.frames,
@@ -73,7 +73,7 @@ pub fn make_gif(convert: &Convert, video: &Path, out: &Path) -> Result<GifReport
         report.duration,
         report.bytes,
         started.elapsed().as_secs_f64()
-    );
+    ));
     Ok(report)
 }
 
@@ -105,7 +105,7 @@ pub fn finish_gif(convert: &Convert, out: &Path) -> Finished {
             Finished::Gif(report)
         }
         Err(e) => {
-            eprintln!("cornermark: gif not written file={}: {e}", name(out));
+            crate::log::error(&format!("gif not written file={}: {e}", name(out)));
             let _ = std::fs::remove_file(out);
             let (folder, base) = parts(out);
             let kept = unique(&folder, &base, ".mp4");
@@ -172,7 +172,7 @@ impl Gifs {
         if !self.0.making.lock().unwrap_or_else(|e| e.into_inner()).insert(video.to_path_buf()) {
             return Outcome::Done;
         }
-        eprintln!("cornermark: gif requested from={}", name(video));
+        crate::log::notice(&format!("gif requested from={}", name(video)));
         (self.0.notice)(Hud { message: tr("Converting to GIF"), symbol: crate::history::model::video_symbol(VideoFormat::Gif) });
         let (inner, video) = (self.0.clone(), video.to_path_buf());
         std::thread::spawn(move || {
@@ -191,7 +191,7 @@ impl Gifs {
                     (inner.deliver)(&saved);
                 }
                 Err(e) => {
-                    eprintln!("cornermark: gif not written from={}: {e}", name(&video));
+                    crate::log::error(&format!("gif not written from={}: {e}", name(&video)));
                     (inner.notice)(Hud::warning(&tr("Could not convert to GIF. Check that the video plays, then try again.")));
                 }
             }
@@ -201,60 +201,19 @@ impl Gifs {
     }
 }
 
-/// Quick Access' Convert to GIF and a recording card's Play, Reveal and Copy, in front of the
-/// seams the rest of the card reaches (the editor, pins, text recognition).
-pub struct CardSeams {
-    pub gifs: Gifs,
-    pub others: Arc<dyn crate::quick_access::Seams>,
-}
+impl Gifs {
+    /// A card's Convert to GIF ([`crate::quick_access::CardActions::make_gif`]).
+    pub fn card_action(&self) -> crate::quick_access::Action<crate::capture::output::DeliveredRecording> {
+        let gifs = self.clone();
+        Arc::new(move |recording: &crate::capture::output::DeliveredRecording| gifs.make(&recording.path, recording.kind))
+    }
 
-impl crate::quick_access::Seams for CardSeams {
-    fn annotate(&self, card: &crate::quick_access::model::Card) -> Outcome {
-        self.others.annotate(card)
-    }
-    fn pin(&self, card: &crate::quick_access::model::Card) -> Outcome {
-        self.others.pin(card)
-    }
-    fn recognize_text(&self, card: &crate::quick_access::model::Card) -> Outcome {
-        self.others.recognize_text(card)
-    }
-    fn play(&self, file: &Path) -> Outcome {
-        crate::quick_access::Live.play(file)
-    }
-    fn reveal(&self, file: &Path) -> Outcome {
-        crate::quick_access::Live.reveal(file)
-    }
-    fn copy_file(&self, file: &Path) -> Outcome {
-        crate::quick_access::Live.copy_file(file)
-    }
-    fn make_gif(&self, recording: &crate::capture::output::DeliveredRecording) -> Outcome {
-        self.gifs.make(&recording.path, recording.kind)
-    }
-    fn edit_recording(&self, folder: &Path) -> Outcome {
-        self.others.edit_recording(folder)
-    }
-}
-
-/// History's Convert to GIF, in front of the seams other tickets fill.
-pub struct HistorySeams {
-    pub gifs: Gifs,
-    pub others: Arc<dyn crate::history::Seams>,
-}
-
-impl crate::history::Seams for HistorySeams {
-    fn edit_picture(&self, record: &cornermark_core::capture_store::CaptureRecord, image: &Path) -> Outcome {
-        self.others.edit_picture(record, image)
-    }
-    fn open_project(&self, folder: &Path) -> Outcome {
-        self.others.open_project(folder)
-    }
-    fn make_gif(&self, record: &cornermark_core::capture_store::CaptureRecord) -> Outcome {
-        match &record.video {
-            Some(video) if video.format == VideoFormat::Video => self.gifs.make(&video.file(), record.kind),
+    /// History's Convert to GIF ([`crate::history::HistoryActions::make_gif`]), for a plain video.
+    pub fn history_action(&self) -> crate::quick_access::Action<cornermark_core::capture_store::CaptureRecord> {
+        let gifs = self.clone();
+        Arc::new(move |record: &cornermark_core::capture_store::CaptureRecord| match &record.video {
+            Some(video) if video.format == VideoFormat::Video => gifs.make(&video.file(), record.kind),
             _ => Outcome::Done,
-        }
-    }
-    fn restore_recording(&self, record: &cornermark_core::capture_store::CaptureRecord) -> Outcome {
-        self.others.restore_recording(record)
+        })
     }
 }

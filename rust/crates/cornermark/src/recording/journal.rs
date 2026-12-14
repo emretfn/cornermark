@@ -112,7 +112,7 @@ impl Journal {
         match written {
             Ok(()) => Some(entry),
             Err(e) => {
-                eprintln!("cornermark: recording journal not written: {e}");
+                crate::log::error(&format!("recording journal not written: {e}"));
                 None
             }
         }
@@ -240,7 +240,7 @@ fn mix_hidden_sound(film: &Path, seconds: f64) {
     }
     let keep = |files: &[PathBuf], e: &dyn std::fmt::Display| {
         let kept = files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ");
-        eprintln!("cornermark: recording recovered without its sound file={}, kept {kept}: {e}", name(film));
+        crate::log::notice(&format!("recording recovered without its sound file={}, kept {kept}: {e}", name(film)));
     };
     if let Err(e) = cornermark_record::mix::mux(film, &sound, seconds, &mixed) {
         let _ = std::fs::remove_file(&mixed);
@@ -254,5 +254,5 @@ fn mix_hidden_sound(film: &Path, seconds: f64) {
     for f in &sound {
         let _ = std::fs::remove_file(f);
     }
-    eprintln!("cornermark: recording recovered its sound file={} tracks={}", name(film), sound.len());
+    crate::log::notice(&format!("recording recovered its sound file={} tracks={}", name(film), sound.len()));
 }

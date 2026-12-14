@@ -74,7 +74,7 @@ impl AudioServices {
                 Some(Box::new(ScriptedAudioSource::new(AudioPattern::system_tour(), AudioPacing::Realtime)) as Box<dyn AudioSource>)
             }),
             request_microphone: Arc::new(|done| {
-                eprintln!("cornermark: microphone access request refused: a scripted instance never asks");
+                crate::log::error("microphone access request refused: a scripted instance never asks");
                 done(false)
             }),
             clean_voice: Arc::new(cornermark_record::mix::clean_recording_voice),
@@ -200,15 +200,15 @@ impl MicrophoneLevelLog {
             return;
         }
         let rms = (self.squares / self.samples.max(1) as f64).sqrt() as f32;
-        eprintln!(
-            "cornermark: recording microphone level rate={} channels={} chunks={} rmsDb={:.1} peakDb={:.1} clock={:.3}",
+        crate::log::notice(&format!(
+            "recording microphone level rate={} channels={} chunks={} rmsDb={:.1} peakDb={:.1} clock={:.3}",
             chunk.rate as i64,
             chunk.channels.len(),
             self.chunks,
             AudioLevel::decibels(rms),
             AudioLevel::decibels(self.peak),
             chunk.end()
-        );
+        ));
         *self = MicrophoneLevelLog { window_end: Some(chunk.end() + 1.0), ..MicrophoneLevelLog::default() };
     }
 }

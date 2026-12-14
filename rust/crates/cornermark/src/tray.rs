@@ -8,6 +8,7 @@ use rune::{TrayEvent, TrayIcon, TrayItem, TraySpec};
 use crate::identity::{self, Identity};
 use crate::menu::model::UpdateState;
 use crate::recording::{Phase, Status};
+use cornermark_platform::TRAY;
 
 /// The menu item that quits, as the Swift app's panel calls it.
 pub(crate) const QUIT: &str = "quit";
@@ -15,7 +16,7 @@ pub(crate) const QUIT: &str = "quit";
 /// The right-click menu, in the current language: none on macOS, Quit Cornermark on Windows.
 /// Built again when it opens and when the language changes.
 pub fn menu() -> Vec<TrayItem> {
-    if cfg!(target_os = "macos") { Vec::new() } else { vec![TrayItem::action(QUIT, tr("Quit Cornermark"))] }
+    if TRAY.panel_on_every_click { Vec::new() } else { vec![TrayItem::action(QUIT, tr("Quit Cornermark"))] }
 }
 
 /// What a click on the item does.
@@ -31,7 +32,7 @@ pub enum Click {
 pub fn click(event: &TrayEvent) -> Click {
     match event {
         TrayEvent::Activate { .. } => Click::TogglePanel,
-        TrayEvent::MenuOpened if cfg!(target_os = "macos") => Click::TogglePanel,
+        TrayEvent::MenuOpened if TRAY.panel_on_every_click => Click::TogglePanel,
         TrayEvent::Menu(id) if id == QUIT => Click::Quit,
         _ => Click::Nothing,
     }
@@ -113,7 +114,7 @@ fn refresh() {
         t.set_title(status_title(id, &update, recording.as_ref()));
         let label = accessibility_label(id, &update, recording.as_ref());
         t.set_accessibility_label(label.clone());
-        if !cfg!(target_os = "macos") {
+        if !TRAY.panel_on_every_click {
             t.set_tooltip(label);
         }
         let icon = status_icon(recording.as_ref());
@@ -121,7 +122,7 @@ fn refresh() {
         if *shown != Some(icon) {
             *shown = Some(icon);
             if let Err(e) = t.set_icon(status_tray_icon(icon, cornermark_platform::tray_is_light())) {
-                eprintln!("cornermark: tray icon: {e:?}");
+                crate::log::notice(&format!("tray icon: {e:?}"));
             }
         }
     }
@@ -133,50 +134,30 @@ pub(crate) fn status_tray_icon(icon: StatusIcon, light_tray: bool) -> TrayIcon {
     match icon {
         StatusIcon::Viewfinder => self::icon(light_tray),
         StatusIcon::Recording => {
-            let (n, px) = record_rgba(light_tray);
-            TrayIcon::rgba(n, n, px).point_size(18.0, 18.0).template(false)
+            let (_, px) = record_rgba(light_tray);
+            tray_icon(px, false)
         }
-        StatusIcon::Paused => {
-            let (n, px) = pause_rgba(light_tray);
-            TrayIcon::rgba(n, n, px).point_size(18.0, 18.0).template(cfg!(target_os = "macos"))
-        }
+        StatusIcon::Paused => tray_icon(pause_rgba(light_tray).1, TRAY.tinted),
     }
 }
 
 /// A filled circle in the danger colour inside a ring (`record.circle.fill`), 36 px for 18 pt.
 pub fn record_rgba(light_tray: bool) -> (u32, Vec<u8>) {
-    let n = 36u32;
+    let n = SIDE;
     let appearance = cornermark_design::Appearance { dark: !light_tray, ..Default::default() };
     let c = appearance.srgb(cornermark_design::Role::DangerText);
     let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let red = [byte(c.r), byte(c.g), byte(c.b), 255];
-    let mut px = vec![0u8; (n * n * 4) as usize];
     let c = (n as f32 - 1.0) / 2.0;
-    for y in 0..n {
-        for x in 0..n {
-            let d = ((x as f32 - c).powi(2) + (y as f32 - c).powi(2)).sqrt();
-            let on = d <= 7.5 || (11.5..=14.0).contains(&d);
-            if on {
-                let i = ((y * n + x) * 4) as usize;
-                px[i..i + 4].copy_from_slice(&red);
-            }
-        }
-    }
-    (n, px)
+    paint(red, |x, y| {
+        let d = ((x as f32 - c).powi(2) + (y as f32 - c).powi(2)).sqrt();
+        d <= 7.5 || (11.5..=14.0).contains(&d)
+    })
 }
 
 /// Two bars (`pause.fill`), 36 px for 18 pt, in the tray's ink.
 pub fn pause_rgba(light_tray: bool) -> (u32, Vec<u8>) {
-    let n = 36u32;
-    let ink = if cfg!(target_os = "macos") || light_tray { [0, 0, 0, 255] } else { [255, 255, 255, 255] };
-    let mut px = vec![0u8; (n * n * 4) as usize];
-    for y in 8..28 {
-        for x in (10..16).chain(20..26) {
-            let i = ((y * n + x) * 4) as usize;
-            px[i..i + 4].copy_from_slice(&ink);
-        }
-    }
-    (n, px)
+    paint(cornermark_platform::tray_ink(light_tray), |x, y| (8..28).contains(&y) && ((10..16).contains(&x) || (20..26).contains(&x)))
 }
 
 pub(crate) fn spec(id: Identity) -> TraySpec {
@@ -188,8 +169,29 @@ pub(crate) fn spec(id: Identity) -> TraySpec {
 
 /// The icon for a tray on a light (`true`) or dark taskbar.
 pub(crate) fn icon(light_tray: bool) -> TrayIcon {
-    let (n, px) = icon_rgba(light_tray);
-    TrayIcon::rgba(n, n, px).point_size(18.0, 18.0).template(cfg!(target_os = "macos"))
+    tray_icon(icon_rgba(light_tray).1, TRAY.tinted)
+}
+
+/// A tray icon's side in pixels: 36 for 18 points.
+const SIDE: u32 = 36;
+
+/// A tray icon from [`SIDE`]² RGBA pixels; `template` lets the menu bar tint it.
+fn tray_icon(px: Vec<u8>, template: bool) -> TrayIcon {
+    TrayIcon::rgba(SIDE, SIDE, px).point_size(18.0, 18.0).template(template)
+}
+
+/// [`SIDE`]² transparent pixels with `ink` where `on(x, y)`, and the side.
+fn paint(ink: [u8; 4], on: impl Fn(u32, u32) -> bool) -> (u32, Vec<u8>) {
+    let mut px = vec![0u8; (SIDE * SIDE * 4) as usize];
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            if on(x, y) {
+                let i = ((y * SIDE + x) * 4) as usize;
+                px[i..i + 4].copy_from_slice(&ink);
+            }
+        }
+    }
+    (SIDE, px)
 }
 
 /// A viewfinder: four corner brackets on transparent, 36 px for 18 pt, and its side in pixels.
@@ -197,20 +199,10 @@ pub(crate) fn icon(light_tray: bool) -> TrayIcon {
 /// Windows draws tray icons as they are, so the ink follows the taskbar: white on a dark one,
 /// black on a light one.
 pub fn icon_rgba(light_tray: bool) -> (u32, Vec<u8>) {
-    let (n, arm, w) = (36u32, 11u32, 3u32);
-    let ink = if cfg!(target_os = "macos") || light_tray { [0, 0, 0, 255] } else { [255, 255, 255, 255] };
-    let mut px = vec![0u8; (n * n * 4) as usize];
-    let inset = 4u32;
-    for y in 0..n {
-        for x in 0..n {
-            let (cx, cy) = (x.min(n - 1 - x), y.min(n - 1 - y));
-            let (cx, cy) = (cx.wrapping_sub(inset), cy.wrapping_sub(inset));
-            let on = (cx < w && cy < arm) || (cy < w && cx < arm);
-            if on {
-                let i = ((y * n + x) * 4) as usize;
-                px[i..i + 4].copy_from_slice(&ink);
-            }
-        }
-    }
-    (n, px)
+    let (n, arm, w, inset) = (SIDE, 11u32, 3u32, 4u32);
+    paint(cornermark_platform::tray_ink(light_tray), |x, y| {
+        let (cx, cy) = (x.min(n - 1 - x), y.min(n - 1 - y));
+        let (cx, cy) = (cx.wrapping_sub(inset), cy.wrapping_sub(inset));
+        (cx < w && cy < arm) || (cy < w && cx < arm)
+    })
 }

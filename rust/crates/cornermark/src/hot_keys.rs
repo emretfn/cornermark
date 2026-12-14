@@ -341,8 +341,10 @@ impl RuneRegistrar {
 impl Registrar for RuneRegistrar {
     fn register(&mut self, key: HotKey, action: ActionId) -> Result<(), RegisterError> {
         let shortcut = shortcut(key).ok_or(RegisterError::Code(UNKNOWN))?;
-        let id =
-            self.handle.register_shortcut(shortcut, move |s: &mut Shell, tx: &mut Tx| s.run_action(action, tx)).map_err(register_error)?;
+        let id = self
+            .handle
+            .register_shortcut(shortcut, move |s: &mut Shell, tx: &mut Tx| s.perform(crate::menu::model::PanelItem::Action(action), tx))
+            .map_err(register_error)?;
         self.ids.push(id);
         Ok(())
     }

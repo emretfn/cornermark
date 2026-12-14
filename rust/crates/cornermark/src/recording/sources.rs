@@ -188,12 +188,12 @@ impl SourceToggles {
                     }
                     s.asking.push(source);
                 }
-                eprintln!("cornermark: recording panel asks for access source={}", source.raw());
+                crate::log::notice(&format!("recording panel asks for access source={}", source.raw()));
                 self.changed();
                 let me = self.clone();
                 access.request(Box::new(move |granted| {
                     me.lock().asking.retain(|s| *s != source);
-                    eprintln!("cornermark: recording panel access answer source={} granted={granted}", source.raw());
+                    crate::log::notice(&format!("recording panel access answer source={} granted={granted}", source.raw()));
                     me.write(source, granted, (!granted).then_some(source));
                     me.changed();
                 }));

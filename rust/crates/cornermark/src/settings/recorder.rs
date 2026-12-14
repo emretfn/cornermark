@@ -130,8 +130,7 @@ pub fn modifier_symbols(bits: u32, labels: KeyLabels) -> String {
 /// Windows key is `logo`.
 pub fn carbon_modifiers(m: Mods) -> u32 {
     let mut bits = 0;
-    let command = if cfg!(target_os = "macos") { m.cmd || m.logo } else { m.logo };
-    if command {
+    if cornermark_platform::command_bit_held(m) {
         bits |= modifiers::COMMAND;
     }
     if m.ctrl {

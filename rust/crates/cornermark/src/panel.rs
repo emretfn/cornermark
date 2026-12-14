@@ -159,7 +159,7 @@ fn frame(size: (f32, f32)) -> (Option<DisplayTarget>, [f32; 4]) {
     let ((wx, wy), (ww, wh)) = d.work_area();
     let work = local(wx, wy, ww, wh);
     let icon = icon.map(|[x, y, w, h]| local(x, y, w as u32, h as u32));
-    let [x, y, _, _] = if cfg!(target_os = "macos") {
+    let [x, y, _, _] = if cornermark_platform::TRAY.in_menu_bar {
         // Without an icon rect, under the far end of the menu bar.
         let button = icon.unwrap_or([work[0] + work[2] - placement::MARGIN, work[1] - placement::GAP, 0.0, 0.0]);
         placement::menu_bar_frame(panel, button, work)

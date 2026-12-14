@@ -10,7 +10,7 @@ use cornermark::capture::output::Outputs;
 use cornermark::dispatch::{self, Feature, Outcome};
 use cornermark::quick_access::card::{CardEvent, SHADOW_MARGIN};
 use cornermark::quick_access::model::{CardAction, CardState};
-use cornermark::quick_access::{NotYet, QuickAccess, Screen, Services};
+use cornermark::quick_access::{CardActions, QuickAccess, Screen, Services};
 use cornermark::settings::{SaveFormat, ScreenCorner, SettingsStore, SharedStore, Size3, lock, shared};
 use cornermark::url_action::AppAction;
 use cornermark_capture::Bitmap;
@@ -60,7 +60,7 @@ impl World {
             clock: Arc::new(move || *c.lock().unwrap()),
             screen: Arc::new(move || s.lock().unwrap().clone()),
             drag_folder: dir.join("drag"),
-            seams: Arc::new(NotYet),
+            actions: CardActions::unconnected(),
             timer: false,
         };
         let app = cornermark::app();
@@ -160,7 +160,7 @@ fn copy_and_save_work_and_the_other_tickets_actions_report_not_available() {
     for (action, feature) in
         [(CardAction::Annotate, Feature::ImageEditor), (CardAction::Pin, Feature::Pins), (CardAction::Ocr, Feature::TextRecognition)]
     {
-        assert_eq!(w.cards.perform(id, action), Outcome::NotAvailableYet(feature), "{}", action.name());
+        assert_eq!(w.cards.perform(id, action), Outcome::Unavailable(feature), "{}", action.name());
         assert_eq!(w.state(id), Some(CardState::Visible), "the card stays open after {}", action.name());
     }
     assert_eq!(w.cards.perform(id, CardAction::Close), Outcome::Done);
@@ -169,31 +169,24 @@ fn copy_and_save_work_and_the_other_tickets_actions_report_not_available() {
 }
 
 #[test]
-fn the_seams_let_later_tickets_take_edit_pin_and_ocr() {
-    struct Taken(Mutex<Vec<&'static str>>);
-    impl cornermark::quick_access::Seams for Taken {
-        fn annotate(&self, _: &cornermark::quick_access::model::Card) -> Outcome {
-            self.0.lock().unwrap().push("annotate");
-            Outcome::Done
-        }
-        fn pin(&self, card: &cornermark::quick_access::model::Card) -> Outcome {
+fn the_card_actions_reach_the_editor_pins_and_text_recognition() {
+    let taken: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+    let took = |name: &'static str| {
+        let taken = taken.clone();
+        Arc::new(move |card: &cornermark::quick_access::model::Card| {
             assert_eq!(card.point_scale, 2.0);
-            self.0.lock().unwrap().push("pin");
+            taken.lock().unwrap().push(name);
             Outcome::Done
-        }
-        fn recognize_text(&self, _: &cornermark::quick_access::model::Card) -> Outcome {
-            self.0.lock().unwrap().push("ocr");
-            Outcome::Done
-        }
-    }
-    let taken = Arc::new(Taken(Mutex::default()));
+        })
+    };
+    let actions = CardActions { annotate: took("annotate"), pin: took("pin"), recognize_text: took("ocr"), ..CardActions::unconnected() };
     let store = shared(SettingsStore::memory());
     let services = Services {
         outputs: Arc::new(Recorded::default()),
         clock: Arc::new(|| 0.0),
         screen: Arc::new(|| Some(laptop())),
         drag_folder: std::env::temp_dir(),
-        seams: taken.clone(),
+        actions,
         timer: false,
     };
     let app = cornermark::app();
@@ -206,7 +199,7 @@ fn the_seams_let_later_tickets_take_edit_pin_and_ocr() {
     let b = cards.restore_last().unwrap();
     assert_eq!(cards.perform(b, CardAction::Annotate), Outcome::Done);
     assert!(cards.cards().is_empty(), "a card opened in the editor closes");
-    assert_eq!(*taken.0.lock().unwrap(), vec!["ocr", "pin", "annotate"]);
+    assert_eq!(*taken.lock().unwrap(), vec!["ocr", "pin", "annotate"]);
 }
 
 #[test]
@@ -242,6 +235,21 @@ fn a_two_finger_swipe_toward_the_edge_dismisses_the_card() {
     w.cards.heard(id, CardEvent::Swipe { dx: 120.0, dy: 0.0, ended: true });
     assert_eq!(w.state(id), None, "a long swipe toward the right-hand edge dismisses it");
     assert_eq!(w.cards.recently_closed().last().map(|c| c.id), Some(id), "and it can be restored");
+}
+
+/// With natural scrolling off the content travels against the fingers: a swipe toward the edge
+/// arrives as negative content travel and still dismisses the card.
+#[test]
+fn with_natural_scrolling_off_a_swipe_toward_the_edge_still_dismisses() {
+    let w = World::new("swipe-unnatural");
+    w.cards.read_natural_scrolling(|| false);
+    let id = w.add();
+    w.cards.heard(id, CardEvent::Swipe { dx: 40.0, dy: 1.0, ended: false });
+    w.cards.heard(id, CardEvent::Swipe { dx: 120.0, dy: 0.0, ended: true });
+    assert_eq!(w.state(id), Some(CardState::Visible), "content travel toward the edge is the fingers moving away");
+    w.cards.heard(id, CardEvent::Swipe { dx: -40.0, dy: 1.0, ended: false });
+    w.cards.heard(id, CardEvent::Swipe { dx: -120.0, dy: 0.0, ended: true });
+    assert_eq!(w.state(id), None);
 }
 
 #[test]
@@ -280,10 +288,42 @@ fn the_countdown_pauses_on_hover_and_restore_and_hide_run_from_their_actions() {
     assert_eq!(w.cards.cards().len(), 2, "auto-close Never keeps cards");
 
     let mut bare = dispatch::ShellFeatures::default();
-    assert_eq!(dispatch::perform(&AppAction::HideOverlays, &mut bare), Outcome::NotAvailableYet(Feature::QuickAccess));
+    assert_eq!(dispatch::perform(&AppAction::HideOverlays, &mut bare), Outcome::Unavailable(Feature::QuickAccess));
 }
 
 #[test]
 fn the_overlay_keeps_a_shadow_margin_around_the_card() {
     assert_eq!(SHADOW_MARGIN, 40.0);
+}
+
+/// History's Show Overlay on a recording brings back the recording's card, with its own buttons
+/// (Swift `HistoryActions.restore`: `overlay.add(record:image:)` with a recording's record).
+#[test]
+fn show_overlay_on_a_listed_recording_shows_a_recording_card() {
+    use cornermark::capture::output::DeliveredRecording;
+    use cornermark::quick_access::model::RecordingFormat;
+    let w = World::new("restore-recording");
+    let history_services = cornermark::history::Services {
+        clock: Arc::new(|| 1_797_000_000.0),
+        local: Arc::new(|_| [2026, 12, 12, 10, 0, 0]),
+        copy_png: Arc::new(|_| true),
+        copy_file: Arc::new(|_| true),
+        actions: cornermark::history::HistoryActions::unconnected(),
+    };
+    let store = cornermark_core::capture_store::CaptureStore::open(w.dir.join("History")).unwrap();
+    let history = cornermark::history::History::new(store, w.store.clone(), history_services, None, Some(w.cards.clone()));
+    let video = w.dir.join("Clip.mp4");
+    std::fs::write(&video, b"x").unwrap();
+    let delivered = DeliveredRecording {
+        path: video.clone(),
+        format: RecordingFormat::Video,
+        duration: std::time::Duration::from_secs(3),
+        kind: cornermark_core::document::CaptureKind::Window,
+    };
+    let record = history.add_recording(&Bitmap::filled(64, 40, [9, 9, 9, 255]), &delivered, delivered.kind, None).unwrap();
+    assert_eq!(history.restore(&record), Outcome::Done);
+    let cards = w.cards.cards();
+    assert_eq!(cards.len(), 1);
+    let shown = cards[0].recording.as_ref().expect("a recording's card");
+    assert_eq!((shown.path.clone(), shown.format, shown.kind), (video, RecordingFormat::Video, delivered.kind));
 }

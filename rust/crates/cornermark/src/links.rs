@@ -28,7 +28,7 @@ pub(crate) fn on_open_url(s: &mut Shell, link: &str, _: &mut rune::Tx) {
         return;
     }
     let report = match url_action::parse(link, scheme, s.timer_seconds()) {
-        Ok(action) => match dispatch::perform(&action, s.features.as_mut()) {
+        Ok(action) => match dispatch::perform(&action, &mut s.features) {
             Outcome::Done => {
                 // Swift logs this line in debug builds only; the dev build is ours.
                 if identity::current() == identity::DEV {
@@ -36,13 +36,13 @@ pub(crate) fn on_open_url(s: &mut Shell, link: &str, _: &mut rune::Tx) {
                 }
                 None
             }
-            Outcome::NotAvailableYet(feature) => {
-                log(&format!("handled URL {link}: not available yet ({})", feature.name()));
-                Some(format!("Not available yet: {}", feature.name()))
+            Outcome::Unavailable(feature) => {
+                log_error(&format!("handled URL {link}: {} unavailable", feature.name()));
+                Some(format!("Unavailable: {}", feature.name()))
             }
         },
         Err(error) => {
-            log(&format!("ignored URL {link}: {error}"));
+            log_error(&format!("ignored URL {link}: {error}"));
             // A foreign link leaves no trace in the state: only the log knows of it.
             is_ours(link, scheme).then(|| format!("Ignored: {error}"))
         }
@@ -52,9 +52,15 @@ pub(crate) fn on_open_url(s: &mut Shell, link: &str, _: &mut rune::Tx) {
     }
 }
 
-/// The app's log line (Swift `Log.shell`): standard error, and the dev build's link log.
+/// A log line about a link or an opened file ([`crate::log`]), also in the dev build's link log.
 pub(crate) fn log(line: &str) {
-    eprintln!("cornermark: {line}");
+    crate::log::notice(line);
+    log_to_file(line);
+}
+
+/// [`log`] at Swift's error level (`ignored URL …`).
+pub(crate) fn log_error(line: &str) {
+    crate::log::error(line);
     log_to_file(line);
 }
 

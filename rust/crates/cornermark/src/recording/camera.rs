@@ -318,11 +318,11 @@ impl BubbleWindow {
         let full = self.recordings.camera_look().is_some_and(|l| l.is_full_screen());
         let mut dragging = self.dragging.lock().unwrap_or_else(|e| e.into_inner());
         if phase == rune::Phase::Down {
-            *dragging = Some(Dragging { start: rect, pointer: self.recordings.camera_pointer(), moved: (0.0, 0.0), dragged: false });
+            *dragging = Some(Dragging { start: rect, pointer: self.recordings.screen_pointer(), moved: (0.0, 0.0), dragged: false });
             return;
         }
         let Some(mut d) = *dragging else { return };
-        let travel = match (d.pointer, self.recordings.camera_pointer()) {
+        let travel = match (d.pointer, self.recordings.screen_pointer()) {
             (Some(a), Some(b)) => (b.0 - a.0, b.1 - a.1),
             _ => (f64::from(dx + d.moved.0), -f64::from(dy + d.moved.1)),
         };

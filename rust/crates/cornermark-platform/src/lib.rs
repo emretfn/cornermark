@@ -81,6 +81,23 @@ pub fn beep() {
     os::beep();
 }
 
+/// How much a log line matters (Swift `Logger`'s levels).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogLevel {
+    Info,
+    Notice,
+    Error,
+    Fault,
+}
+
+/// Writes `line` to the system log as Swift's `Log.shell` does: on macOS the unified log under
+/// `subsystem` and `category`, the whole line public (Swift's `privacy: .public`), so `log show
+/// --predicate 'subsystem == "local.emretufan.cornermark"'` reads it; elsewhere nothing (the
+/// caller writes standard error itself).
+pub fn system_log(subsystem: &str, category: &str, level: LogLevel, line: &str) {
+    os::system_log(subsystem, category, level, line);
+}
+
 /// The user's home folder: `HOME`, or the profile folder (`USERPROFILE`) on Windows. `None`
 /// when the system does not say.
 pub fn home_folder() -> Option<std::path::PathBuf> {
@@ -502,4 +519,86 @@ fn civil(secs: i64) -> [i32; 6] {
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
     [year as i32, month as i32, day as i32, (rem / 3600) as i32, (rem % 3600 / 60) as i32, (rem % 60) as i32]
+}
+
+/// Whether the system hands a file opened with the app over as a launch argument (Windows),
+/// rather than as an open-files event (macOS).
+pub const OPENS_FILES_AS_ARGUMENTS: bool = cfg!(windows);
+
+/// How this system's menu bar or tray shows the app's item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrayStyle {
+    /// The system tints the icon to suit the bar (a macOS template image), so the app draws it in
+    /// black; otherwise the app picks the ink for the taskbar ([`tray_is_light`]).
+    pub tinted: bool,
+    /// Every click on the item, a secondary one included, opens the app's panel, and the item
+    /// has no menu (macOS); otherwise a right click shows a menu with Quit and a tooltip names
+    /// the item (Windows).
+    pub panel_on_every_click: bool,
+    /// The item sits in a menu bar along the top, its panel hanging below it (macOS); otherwise
+    /// in a taskbar's notification area, the panel beside it.
+    pub in_menu_bar: bool,
+}
+
+/// This system's [`TrayStyle`].
+pub const TRAY: TrayStyle = {
+    let mac = cfg!(target_os = "macos");
+    TrayStyle { tinted: mac, panel_on_every_click: mac, in_menu_bar: mac }
+};
+
+/// The ink of a tray icon on a light (`true`) or dark taskbar: black where the system tints it.
+pub fn tray_ink(light_tray: bool) -> [u8; 4] {
+    if TRAY.tinted || light_tray { [0, 0, 0, 255] } else { [255, 255, 255, 255] }
+}
+
+/// Whether the command key is Ctrl (Windows) rather than ⌘ (Rune's `cmd`, macOS).
+pub const COMMAND_IS_CONTROL: bool = !cfg!(target_os = "macos");
+
+/// Whether the command key is held: ⌘ on macOS, Ctrl elsewhere.
+pub fn command_held(mods: rune::Mods) -> bool {
+    if COMMAND_IS_CONTROL { mods.ctrl } else { mods.cmd }
+}
+
+/// Whether the key Carbon's command bit stands for is held: ⌘ on macOS (Rune may report it as
+/// `logo`), the Windows key elsewhere.
+pub fn command_bit_held(mods: rune::Mods) -> bool {
+    if COMMAND_IS_CONTROL { mods.logo } else { mods.cmd || mods.logo }
+}
+
+/// Whether a window's own buttons sit at the leading end of its title bar (macOS), so a
+/// transparent title bar's content starts after them; Windows puts them at the trailing end.
+pub const WINDOW_BUTTONS_LEADING: bool = cfg!(target_os = "macos");
+
+/// Whether F11 enters full screen (Windows); macOS uses ⌃⌘F.
+pub const FULL_SCREEN_IS_F11: bool = cfg!(windows);
+
+/// Whether `raw` is an absolute path: a leading `/`, and on Windows also a drive or UNC path.
+pub fn is_absolute_path(raw: &str) -> bool {
+    raw.starts_with('/') || (cfg!(windows) && std::path::Path::new(raw).is_absolute())
+}
+
+/// The canonical form of an existing path, as people write it: Windows' verbatim `\\?\C:\…`
+/// answer loses its prefix (a verbatim UNC path keeps it). `None` when it does not exist.
+pub fn canonical_path(raw: &str) -> Option<std::path::PathBuf> {
+    let p = std::fs::canonicalize(raw).ok()?;
+    if cfg!(windows)
+        && let Some(rest) = p.to_str().and_then(|s| s.strip_prefix(r"\\?\"))
+        && !rest.starts_with("UNC\\")
+    {
+        return Some(std::path::PathBuf::from(rest));
+    }
+    Some(p)
+}
+
+/// The path of a `file://` URL's decoded path part: on Windows `/C:/x` becomes `C:/x`.
+pub fn file_url_path(path: String) -> String {
+    if cfg!(windows) && path.len() > 2 && path.as_bytes()[2] == b':' { path[1..].to_owned() } else { path }
+}
+
+/// Whether scrolling is "natural": content follows the fingers on a trackpad. macOS reads the
+/// system setting (`com.apple.swipescrolldirection`, on unless turned off), as Swift's
+/// `isDirectionInvertedFromDevice` reports it per event. Windows and elsewhere answer true:
+/// the precision touchpad's direction setting is not read (docs/windows-deviations.md).
+pub fn natural_scrolling() -> bool {
+    os::natural_scrolling()
 }

@@ -502,18 +502,19 @@ fn new_uuid(id: u64) -> Uuid {
     Uuid((nanos << 32) ^ u128::from(id))
 }
 
-/// The Quick Access card's Pin button: the card's picture becomes a pin, and the card closes.
-pub struct PinSeam(pub Pins);
-
-impl crate::quick_access::Seams for PinSeam {
-    fn pin(&self, card: &Card) -> Outcome {
-        self.0.pin(card.image.clone(), card.point_scale);
-        Outcome::Done
+impl Pins {
+    /// The Quick Access card's Pin button: the card's picture becomes a pin, and the card closes.
+    pub fn card_action(&self) -> crate::quick_access::Action<Card> {
+        let pins = self.clone();
+        std::sync::Arc::new(move |card: &Card| {
+            pins.pin(card.image.clone(), card.point_scale);
+            Outcome::Done
+        })
     }
 }
 
-/// Adds pins to `app`: the menu bar panel lists them and runs their rows. Plug
-/// [`PinSeam`] into Quick Access's seams so the card's Pin button reaches them.
+/// Adds pins to `app`: the menu bar panel lists them and runs their rows. [`Pins::card_action`]
+/// is the card's Pin button.
 pub fn install(app: &mut rune::App<Shell>, huds: Huds, services: Services) -> Pins {
     let pins = Pins::new(app.handle(), huds, services);
     let shell = pins.clone();

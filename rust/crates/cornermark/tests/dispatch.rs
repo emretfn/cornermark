@@ -150,9 +150,9 @@ fn file_actions_carry_their_paths() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Nothing is ported behind the live app's features yet: each action says which feature it waits for.
+/// An app with no parts installed says which part each action needed.
 #[test]
-fn the_live_app_reports_features_that_are_not_ported_yet() {
+fn an_app_without_its_parts_says_which_part_an_action_needed() {
     let cases: &[(&str, Feature)] = &[
         ("capture-area", Feature::Capture),
         ("record-screen", Feature::Capture),
@@ -171,6 +171,6 @@ fn the_live_app_reports_features_that_are_not_ported_yet() {
     ];
     for (path, feature) in cases {
         let action = parse(&format!("cornermark-dev://{path}"), "cornermark-dev", 5).unwrap();
-        assert_eq!(perform(&action, &mut ShellFeatures::default()), Outcome::NotAvailableYet(*feature), "{path}");
+        assert_eq!(perform(&action, &mut ShellFeatures::default()), Outcome::Unavailable(*feature), "{path}");
     }
 }

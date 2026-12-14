@@ -92,7 +92,7 @@ impl ColorSampler for ScreenSampler {
         // Captures block: freeze the displays off the UI thread.
         std::thread::spawn(move || match source.displays() {
             Err(failure) => {
-                eprintln!("cornermark: eyedropper: the screen could not be read: {failure}");
+                crate::log::error(&format!("eyedropper: the screen could not be read: {failure}"));
                 if failure == CaptureFailure::PermissionDenied {
                     ask();
                 }

@@ -75,6 +75,11 @@ impl Huds {
     /// Shows `hud`, replacing one still up. Any thread.
     pub fn show(&self, hud: Hud) {
         *self.last.lock().unwrap_or_else(|e| e.into_inner()) = Some(hud.clone());
+        // A scripted instance shows nothing on the developer's screen: the log says it instead.
+        if crate::places::is_isolated() {
+            crate::log::notice(&format!("hud {}", hud.message));
+            return;
+        }
         let overlay = self.overlay();
         let turn = self.shown.fetch_add(1, Ordering::SeqCst) + 1;
         let placed = overlay.clone();

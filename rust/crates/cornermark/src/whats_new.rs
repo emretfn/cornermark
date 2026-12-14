@@ -70,7 +70,7 @@ impl WhatsNewWindow {
         let (generation, service) = (self.generation, Arc::clone(&self.service));
         let load = move || {
             let history = service.release_history().unwrap_or_else(|e| {
-                eprintln!("cornermark: release notes failed: {e:?}");
+                crate::log::error(&format!("release notes failed: {e:?}"));
                 Vec::new()
             });
             WhatsNewContent::new(history, service.current_version())
@@ -161,7 +161,7 @@ fn view(s: &WhatsNewWindow, cx: &mut Cx<WhatsNewWindow>) -> El {
                         Button::new(tr("Open Releases Page")).variant(ButtonVariant::Secondary).build(t).key(OPEN_RELEASES_KEY).on_press(
                             |_: &mut WhatsNewWindow, tx: &mut Tx| {
                                 if let Err(e) = tx.open_url(RELEASES_PAGE) {
-                                    eprintln!("cornermark: could not open the releases page: {e:?}");
+                                    crate::log::error(&format!("could not open the releases page: {e:?}"));
                                 }
                             },
                         ),

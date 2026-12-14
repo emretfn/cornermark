@@ -83,7 +83,7 @@ fn run_after(name: &str, source: FakeScreenSource, permission: bool, events: &st
         local: Arc::new(|t| cornermark_platform::local_time(t).0),
         copy_png: Arc::new(|_| true),
         copy_file: Arc::new(|_| true),
-        seams: Arc::new(history::NotYet),
+        actions: history::HistoryActions::unconnected(),
     };
     let history = history::install(&mut app, store, &capturer, None, dir.join("History"), history_services);
     let editors = cornermark::editor::Editors::new(app.handle(), cornermark::editor::window::Services::inert());

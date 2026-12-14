@@ -261,7 +261,7 @@ impl RecordingHelp {
     /// Opens it in the middle of the visible part of the pointer's display, in front, with the keys.
     pub fn show(self: &Arc<RecordingHelp>) {
         OPENED.fetch_add(1, Ordering::SeqCst);
-        eprintln!("cornermark: recording help shown");
+        crate::log::notice("recording help shown");
         let overlay = self.overlay();
         let (x, y) = match cornermark_platform::pointer_screen() {
             // Global points, y up: the visible frame's centre in the display's own top-left points.

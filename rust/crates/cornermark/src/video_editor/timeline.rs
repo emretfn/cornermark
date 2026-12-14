@@ -366,7 +366,7 @@ impl VideoEditorWindow {
             }
             _ => return false,
         };
-        if m.ctrl && !cfg!(target_os = "windows") {
+        if m.ctrl && !cornermark_platform::COMMAND_IS_CONTROL {
             return false;
         }
         let size = if m.shift { 1.0 } else { self.frame_step() } * if forward { 1.0 } else { -1.0 };

@@ -599,3 +599,12 @@ pub fn beep() {
     // SAFETY: plays the default sound; nothing is read back.
     let _ = unsafe { MessageBeep(MB_OK) };
 }
+
+/// Windows has no unified log the verify scripts read; standard error carries the line.
+pub fn system_log(subsystem: &str, category: &str, level: super::LogLevel, line: &str) {
+    let _ = (subsystem, category, level, line);
+}
+
+pub fn natural_scrolling() -> bool {
+    true
+}

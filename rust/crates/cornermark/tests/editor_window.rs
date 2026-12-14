@@ -384,3 +384,42 @@ fn a_style_preset_is_saved_for_its_tool() {
     w.find("prop.presets");
     assert!(w.rt.state.services.prefs.style_presets().iter().all(|p| p.tool == "pencil"));
 }
+
+/// The toolbar's geometry control turns and flips the picture, each step undoable (Swift
+/// `geometryControl`: Rotate 90° clockwise, Flip horizontally, Flip vertically).
+#[test]
+fn the_geometry_control_rotates_and_flips_the_picture() {
+    let mut w = world();
+    let [x, y, gw, gh] = w.find("toolbar.geometry").rect;
+    let segment = |i: f32| (x + gw * (i + 0.5) / 4.0, y + gh / 2.0);
+    let press = |w: &mut World, (px, py): (f32, f32)| {
+        w.rt.pointer_down(px, py);
+        w.rt.pointer_up(px, py);
+        w.frame();
+    };
+    press(&mut w, segment(0.0));
+    assert_eq!(w.rt.state.model.document().geometry.quarter_turns, 1);
+    let [_, _, cw, ch] = w.find("editor.canvas").rect;
+    assert_eq!((cw, ch), (300.0, 400.0), "the canvas turns with the picture");
+    press(&mut w, segment(1.0));
+    assert!(w.rt.state.model.document().geometry.flip_h);
+    press(&mut w, segment(2.0));
+    assert!(w.rt.state.model.document().geometry.flip_v);
+    w.click("toolbar.undo");
+    assert!(!w.rt.state.model.document().geometry.flip_v, "undo takes the last flip back");
+}
+
+/// Resize, the geometry control's last segment, opens the output-scale panel: a preset sets the
+/// scale and the panel says the size the export will have (Swift `ResizePanel`).
+#[test]
+fn resize_opens_the_output_scale_panel_and_a_preset_sets_it() {
+    let mut w = world();
+    let [x, y, gw, gh] = w.find("toolbar.geometry").rect;
+    w.rt.pointer_down(x + gw * 3.5 / 4.0, y + gh / 2.0);
+    w.rt.pointer_up(x + gw * 3.5 / 4.0, y + gh / 2.0);
+    w.frame();
+    w.click("resize.preset.50");
+    assert_eq!(w.rt.state.model.document().output_scale, 0.5);
+    assert_eq!(w.find("resize.size").text.as_deref(), Some("Exports at 200 × 150 px"));
+    assert_eq!(w.rt.state.rendered().width(), 200, "the export follows the scale");
+}

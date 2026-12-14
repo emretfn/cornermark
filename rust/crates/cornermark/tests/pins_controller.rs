@@ -9,7 +9,7 @@ use cornermark::capture::output::Outputs;
 use cornermark::menu::model::{MenuPanelModel, PanelItem, Section};
 use cornermark::pins::model::{Arrow, MenuChoice};
 use cornermark::pins::view::{PinEvent, SHADOW_MARGIN};
-use cornermark::pins::{PinSeam, Pins, Services};
+use cornermark::pins::{Pins, Services};
 use cornermark::quick_access::model::CardAction;
 use cornermark::quick_access::{QuickAccess, Screen};
 use cornermark::settings::{SettingsStore, shared};
@@ -182,7 +182,10 @@ fn the_quick_access_pin_button_pins_the_card_and_closes_it() {
         clock: Arc::new(|| 0.0),
         screen: Arc::new(|| Some(laptop())),
         drag_folder: std::env::temp_dir(),
-        seams: Arc::new(PinSeam(w.pins.clone())),
+        actions: cornermark::quick_access::CardActions {
+            pin: w.pins.card_action(),
+            ..cornermark::quick_access::CardActions::unconnected()
+        },
         timer: false,
     };
     let cards = QuickAccess::new(w.app.handle(), shared(SettingsStore::memory()), huds, services);

@@ -31,7 +31,7 @@ pub mod metrics {
     /// The row under the transparent title bar, on the window buttons' centre line.
     pub const TITLE_ROW_HEIGHT: f32 = 52.0;
     /// Where the filters start, clear of the window buttons (the zoom button's edge + 16).
-    pub const TITLE_LEADING: f32 = if cfg!(target_os = "macos") { 84.0 } else { space::S16 };
+    pub const TITLE_LEADING: f32 = if cornermark_platform::WINDOW_BUTTONS_LEADING { 84.0 } else { space::S16 };
     pub const BAR_HEIGHT: f32 = 48.0;
     pub const ITEM: (f32, f32) = (204.0, 172.0);
     /// Room around the well for the selection ring.
@@ -174,8 +174,7 @@ impl HistoryWindow {
 
     /// A click on a tile: ⌘ toggles it, ⇧ selects from the anchor to it, else it alone.
     pub fn click(&mut self, id: Uuid, mods: rune::Mods) {
-        let toggle = if cfg!(target_os = "macos") { mods.cmd } else { mods.ctrl };
-        if toggle {
+        if cornermark_platform::command_held(mods) {
             if !self.selected.remove(&id) {
                 self.selected.insert(id);
             }
@@ -248,7 +247,7 @@ impl HistoryWindow {
                 Opened::Done(outcome) => outcome,
                 Opened::Play(file) => {
                     if let Err(e) = tx.open_path(&file) {
-                        eprintln!("cornermark: could not play {}: {e:?}", file.display());
+                        crate::log::error(&format!("could not play {}: {e:?}", file.display()));
                     }
                     Outcome::Done
                 }
@@ -258,7 +257,7 @@ impl HistoryWindow {
                 if let Some(path) = h.reveal_target(record)
                     && let Err(e) = tx.reveal_path(&path)
                 {
-                    eprintln!("cornermark: could not reveal {}: {e:?}", path.display());
+                    crate::log::error(&format!("could not reveal {}: {e:?}", path.display()));
                 }
                 Outcome::Done
             }
@@ -268,8 +267,8 @@ impl HistoryWindow {
                 Outcome::Done
             }
         };
-        if let Outcome::NotAvailableYet(feature) = outcome {
-            eprintln!("cornermark: history {}: not available yet ({})", action.id(), feature.name());
+        if let Outcome::Unavailable(feature) = outcome {
+            crate::log::error(&format!("history {}: {} unavailable", action.id(), feature.name()));
         }
         self.performed.push((action, record.id, outcome));
     }

@@ -72,7 +72,7 @@ impl InputServices {
         InputServices {
             has_permission: Arc::new(|| true),
             request_permission: Arc::new(|| {
-                eprintln!("cornermark: input monitoring request refused: a scripted instance never asks");
+                crate::log::error("input monitoring request refused: a scripted instance never asks");
                 false
             }),
             source: Arc::new(|capture| {

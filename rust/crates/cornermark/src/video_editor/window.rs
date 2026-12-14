@@ -315,7 +315,7 @@ impl VideoEditorWindow {
         let gpu = match (self.services.gpu)() {
             Ok(gpu) => gpu,
             Err(e) => {
-                eprintln!("cornermark: video preview unavailable: {e}");
+                crate::log::error(&format!("video preview unavailable: {e}"));
                 return;
             }
         };
@@ -581,7 +581,7 @@ impl VideoEditorWindow {
                 true
             }
             Err(e) => {
-                eprintln!("cornermark: video project save failed: {e}");
+                crate::log::error(&format!("video project save failed: {e}"));
                 (self.services.notify)(Hud::warning(&tr("Could not save the edits. Choose File > Save As to keep them somewhere else.")));
                 false
             }
@@ -593,7 +593,7 @@ impl VideoEditorWindow {
     pub fn choose_and_save_as(&mut self) {
         let Some(target) = (self.services.choose_save_location)(&ProjectFile::display_name(&self.folder)) else { return };
         if let Err(e) = self.save_as(&target) {
-            eprintln!("cornermark: video project save as failed: {e}");
+            crate::log::error(&format!("video project save as failed: {e}"));
             (self.services.notify)(Hud::warning(&tr("Could not save the edits. Choose File > Save As to keep them somewhere else.")));
         }
     }
@@ -739,7 +739,7 @@ impl VideoEditorWindow {
             }
             Err(e) => {
                 self.export = ExportPhase::Choosing;
-                eprintln!("cornermark: video export failed project={}: {e}", self.name());
+                crate::log::error(&format!("video export failed project={}: {e}", self.name()));
                 (self.services.notify)(Hud::warning(&tr(
                     "Could not export the video. Check that the disk has free space, then export again.",
                 )));
@@ -791,7 +791,7 @@ impl VideoEditorWindow {
             return true;
         }
         // ⌃⌘F on macOS; F11 on Windows, its full-screen key.
-        let full_screen = if cfg!(target_os = "windows") { e.key == Key::Function(11) } else { e.is_command('f') && m.ctrl };
+        let full_screen = if cornermark_platform::FULL_SCREEN_IS_F11 { e.key == Key::Function(11) } else { e.is_command('f') && m.ctrl };
         if full_screen {
             let on = !self.playback.preview_only;
             self.set_preview_only(on);

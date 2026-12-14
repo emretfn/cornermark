@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use cornermark_core::document::{Annotation, AnnotationKind, Document, EditCommand, Rgba, TextStylePreset};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, space};
+use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, Tracking, space};
 use cornermark_l10n::{Subscription, tr, tr_args};
 use cornermark_render::{Assets, FontText, Image, dpi, render};
 use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, TextEdit, TextStyle, Tx, col, el, row, text_input};
@@ -150,6 +150,10 @@ pub struct EditorWindow {
     /// The canvas and its scroll area in window points, as last laid out.
     canvas_rect: [f32; 4],
     area_rect: [f32; 4],
+    /// The toolbar's geometry control, as last laid out: the Resize panel hangs below it.
+    geometry_rect: [f32; 4],
+    /// Whether the Resize panel is open (Swift's resize popover).
+    pub resize_open: bool,
     /// Posts back to this window (the eyedropper answers later).
     handle: Option<rune::AppHandle<EditorWindow>>,
     /// The name being typed for a new style preset (Save Current Style…).
@@ -205,6 +209,8 @@ impl EditorWindow {
             zoom_mode: ZoomMode::Fit,
             canvas_rect: [0.0; 4],
             area_rect: [0.0; 4],
+            geometry_rect: [0.0; 4],
+            resize_open: false,
             handle: None,
             style_preset_name: None,
             language: None,
@@ -338,6 +344,17 @@ impl EditorWindow {
         self.refresh();
     }
 
+    /// Turns or flips the picture (Swift `perform(.rotateClockwise)` and the flips).
+    pub fn change_geometry(&mut self, command: EditCommand) {
+        self.model.perform(&command, None);
+        self.refresh();
+    }
+
+    /// Shows or hides the Resize panel beside the toolbar (Swift `showResizePanel`).
+    pub fn toggle_resize(&mut self) {
+        self.resize_open = !self.resize_open;
+    }
+
     /// The finished picture: what Copy and Save write (Swift `renderedImage`).
     pub fn rendered(&self) -> Image {
         render(self.model.document(), &self.assets)
@@ -368,7 +385,7 @@ impl EditorWindow {
                 Some(path)
             }
             Err(e) => {
-                eprintln!("cornermark: editor save failed: {e}");
+                crate::log::error(&format!("editor save failed: {e}"));
                 (self.services.alert)(&tr("Could not save"), &e.to_string());
                 None
             }
@@ -389,7 +406,7 @@ impl EditorWindow {
                 Some(path)
             }
             Err(e) => {
-                eprintln!("cornermark: project save failed: {e}");
+                crate::log::error(&format!("project save failed: {e}"));
                 (self.services.alert)(&tr("Could not save"), &e.to_string());
                 None
             }
@@ -592,7 +609,55 @@ fn view(s: &EditorWindow, cx: &mut Cx<EditorWindow>) -> El {
         .child(bars::property_bar(s, cx, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
         .child(body)
+        .child(if s.resize_open { resize_panel(s, t) } else { el() })
         .child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(MENU_LAYER))
+}
+
+/// The output scale's presets, in percent (Swift `ResizePanel.presets`).
+const RESIZE_PRESETS: [u32; 4] = [25, 50, 100, 200];
+
+/// Output scale (Swift `ResizePanel`): the exported size is the canvas size times it. A slider
+/// from 5% to 400%, its readout, the size the export will have, and four presets.
+fn resize_panel(s: &EditorWindow, t: Theme) -> El {
+    use cornermark_design::look::SurfaceStyle;
+    use cornermark_design::{Slider, Surface, text as type_};
+    use rune::text;
+    let doc = s.model.document();
+    let scale = doc.output_scale;
+    let size = cornermark_render::plan(doc, Some(&s.assets)).canvas_size;
+    let slider = Slider::new(tr("Resize"), scale * 100.0, 5.0, 400.0)
+        .width(4.0 * 60.0 + 3.0 * space::S8)
+        .value_text(crate::video_editor::audio::percent(scale))
+        .build(t, |s: &mut EditorWindow, v, _: &mut Tx| {
+            s.model.perform(&EditCommand::SetOutputScale(v / 100.0), Some(cornermark_core::edit::CoalescingKey("outputScale".into())));
+            s.refresh();
+        })
+        .key("resize.scale");
+    let mut presets = row().gap(space::S8);
+    for pct in RESIZE_PRESETS {
+        presets = presets.child(
+            Button::new(crate::video_editor::audio::percent(f64::from(pct) / 100.0))
+                .variant(ButtonVariant::Secondary)
+                .size(ComponentSize::Small)
+                .build(t)
+                .key(format!("resize.preset.{pct}"))
+                .w(60.0)
+                .on_press(move |s: &mut EditorWindow, _: &mut Tx| {
+                    s.model.perform(&EditCommand::SetOutputScale(f64::from(pct) / 100.0), None);
+                    s.refresh();
+                }),
+        );
+    }
+    let exports = tr_args("Exports at {size} px", &[("size", crate::capture::overlay::readout_size(size.width, size.height).into())]);
+    let [gx, gy, _, gh] = s.geometry_rect;
+    Surface::new(SurfaceStyle::Raised).build(t).key("editor.resize").absolute(gx, gy + gh + space::S4).px(space::S16).py(space::S16).child(
+        col()
+            .gap(space::S12)
+            .child(text(tr("Resize")).font(type_::HEADING).color(t.c(Role::TextPrimary)))
+            .child(slider)
+            .child(text(exports).font(type_::CAPTION).color(t.c(Role::TextSecondary)).key("resize.size"))
+            .child(presets),
+    )
 }
 
 fn toolbar(s: &EditorWindow, t: Theme) -> El {
@@ -621,6 +686,28 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
             tx.instant();
         },
     );
+    let turns = [tr("Rotate 90° clockwise"), tr("Flip horizontally"), tr("Flip vertically"), tr("Resize")];
+    let turns: Vec<&str> = turns.iter().map(String::as_str).collect();
+    let geometry = Segments::symbols(
+        &[
+            "rotate.right",
+            "arrow.left.and.right.righttriangle.left.righttriangle.right",
+            "arrow.up.and.down.righttriangle.up.righttriangle.down",
+            "arrow.up.left.and.down.right.magnifyingglass",
+        ],
+        &turns,
+    )
+    .tracking(Tracking::Momentary)
+    .quiet(true)
+    .build(t, |s: &mut EditorWindow, i, tx: &mut Tx| {
+        match i {
+            0 => s.change_geometry(EditCommand::RotateClockwise),
+            1 => s.change_geometry(EditCommand::FlipHorizontal),
+            2 => s.change_geometry(EditCommand::FlipVertical),
+            _ => s.toggle_resize(),
+        }
+        tx.instant();
+    });
     let pin = IconButton::new("pin", tr("Pin to screen")).build(t).key("toolbar.pin").on_press(|s: &mut EditorWindow, _: &mut Tx| {
         s.pin();
     });
@@ -652,6 +739,8 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         .child(picker.key("toolbar.tools"))
         .child(el().w(1.0).h(20.0).fill(t.c(Role::Separator)))
         .child(row().key("toolbar.history").gap(space::S4).child(undo).child(redo))
+        .child(el().w(1.0).h(20.0).fill(t.c(Role::Separator)))
+        .child(geometry.key("toolbar.geometry").on_layout(|s: &mut EditorWindow, r| s.geometry_rect = r))
         .child(el().grow(1.0))
         .child(pin)
         .child(save)

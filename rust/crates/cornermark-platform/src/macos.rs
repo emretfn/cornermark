@@ -429,3 +429,86 @@ pub fn desktop_folder() -> Option<std::path::PathBuf> {
 pub fn beep() {
     objc2_app_kit::NSBeep();
 }
+
+mod system_log {
+    use std::collections::HashMap;
+    use std::ffi::{CString, c_void};
+    use std::sync::{Mutex, OnceLock};
+
+    unsafe extern "C" {
+        fn os_log_create(subsystem: *const std::ffi::c_char, category: *const std::ffi::c_char) -> *mut c_void;
+        fn _os_log_impl(dso: *const c_void, log: *mut c_void, kind: u8, format: *const u8, buf: *const u8, size: u32);
+        static __dso_handle: u8;
+    }
+
+    // The format the `os_log` macro would place: one public C string.
+    #[unsafe(link_section = "__TEXT,__oslogstring,cstring_literals")]
+    static FORMAT: [u8; 11] = *b"%{public}s\0";
+
+    /// One `os_log_t` per subsystem and category, made once (Swift's `Logger` is a static too).
+    fn handle(subsystem: &str, category: &str) -> Option<usize> {
+        static HANDLES: OnceLock<Mutex<HashMap<(String, String), usize>>> = OnceLock::new();
+        let mut handles = HANDLES.get_or_init(Mutex::default).lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(h) = handles.get(&(subsystem.to_owned(), category.to_owned())) {
+            return Some(*h);
+        }
+        let (s, c) = (CString::new(subsystem).ok()?, CString::new(category).ok()?);
+        // SAFETY: two valid C strings; the handle lives for the process, as the system intends.
+        let log = unsafe { os_log_create(s.as_ptr(), c.as_ptr()) } as usize;
+        (log != 0).then(|| *handles.entry((subsystem.to_owned(), category.to_owned())).or_insert(log))
+    }
+
+    pub fn system_log(subsystem: &str, category: &str, level: super::super::LogLevel, line: &str) {
+        use super::super::LogLevel;
+        let Some(log) = handle(subsystem, category) else { return };
+        let Ok(text) = CString::new(line.replace('\0', " ")) else { return };
+        // OS_LOG_TYPE_INFO, DEFAULT (Swift's `notice`), ERROR, FAULT.
+        let kind = match level {
+            LogLevel::Info => 0x01,
+            LogLevel::Notice => 0x00,
+            LogLevel::Error => 0x10,
+            LogLevel::Fault => 0x11,
+        };
+        // The argument buffer `os_log` builds: summary (has a non-scalar), one argument, then the
+        // argument's descriptor (a string, public), its size and the pointer.
+        let mut buf = [0u8; 12];
+        buf[0] = 0x02;
+        buf[1] = 1;
+        buf[2] = 0x22;
+        buf[3] = 8;
+        buf[4..12].copy_from_slice(&(text.as_ptr() as usize).to_ne_bytes());
+        // SAFETY: `FORMAT` sits in this image's os_log string section and `__dso_handle` is this
+        // image's header, as the macro passes them; `buf` points at `text`, alive for the call.
+        unsafe {
+            _os_log_impl(
+                &raw const __dso_handle as *const c_void,
+                log as *mut c_void,
+                kind,
+                FORMAT.as_ptr(),
+                buf.as_ptr(),
+                buf.len() as u32,
+            )
+        };
+    }
+}
+
+pub use system_log::system_log;
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFPreferencesGetAppBooleanValue(
+        key: *const objc2_core_foundation::CFString,
+        application: *const objc2_core_foundation::CFString,
+        valid: *mut u8,
+    ) -> u8;
+    static kCFPreferencesAnyApplication: *const objc2_core_foundation::CFString;
+}
+
+pub fn natural_scrolling() -> bool {
+    let key = objc2_core_foundation::CFString::from_static_str("com.apple.swipescrolldirection");
+    let mut valid = 0u8;
+    // SAFETY: a preference read in the global domain with a valid key; `valid` outlives the call.
+    let on = unsafe { CFPreferencesGetAppBooleanValue(&*key, kCFPreferencesAnyApplication, &mut valid) };
+    // Unset means the default: natural.
+    valid == 0 || on != 0
+}

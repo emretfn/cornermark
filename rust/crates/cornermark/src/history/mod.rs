@@ -48,30 +48,47 @@ pub fn location(id: crate::identity::Identity) -> Option<PathBuf> {
     crate::settings::location(id).and_then(|settings| settings.parent().map(|dir| dir.join("History")))
 }
 
-/// What reopening a capture reaches in later tickets. Each default reports not available yet.
-pub trait Seams: Send + Sync {
-    /// Opens a picture in the editor, its saved edit if it has one (Swift `openEditor`). E1.
-    fn edit_picture(&self, _record: &CaptureRecord, _image: &Path) -> Outcome {
-        Outcome::NotAvailableYet(Feature::ImageEditor)
-    }
-    /// Opens a Record Project in the video editor (Swift `openVideoEditor`). V1.
-    fn open_project(&self, _folder: &Path) -> Outcome {
-        Outcome::NotAvailableYet(Feature::VideoEditor)
-    }
-    /// Makes a GIF beside a plain video and lists it (Swift `makeGif`). R6.
-    fn make_gif(&self, _record: &CaptureRecord) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Recording)
-    }
-    /// Shows a recording's card (a recording card is R2's).
-    fn restore_recording(&self, _record: &CaptureRecord) -> Outcome {
-        Outcome::NotAvailableYet(Feature::Recording)
+/// What History's buttons reach outside History, one handler per action (Swift
+/// `HistoryActions`). The app connects them at launch; [`HistoryActions::unconnected`] answers
+/// [`Outcome::Unavailable`] for each.
+/// History's Edit on a picture: the entry and its picture file.
+pub type EditPicture = Arc<dyn Fn(&CaptureRecord, &Path) -> Outcome + Send + Sync>;
+
+#[derive(Clone)]
+pub struct HistoryActions {
+    /// Opens a picture in the editor, its saved edit if it has one (Swift `openEditor`).
+    pub edit_picture: EditPicture,
+    /// Opens a Record Project in the video editor (Swift `openVideoEditor`).
+    pub open_project: crate::quick_access::Action<Path>,
+    /// Makes a GIF beside a plain video and lists it (Swift `makeGif`).
+    pub make_gif: crate::quick_access::Action<CaptureRecord>,
+}
+
+impl HistoryActions {
+    /// No part connected (a test connects what it checks).
+    pub fn unconnected() -> HistoryActions {
+        HistoryActions {
+            edit_picture: Arc::new(|_: &CaptureRecord, _: &Path| Outcome::Unavailable(Feature::ImageEditor)),
+            open_project: Arc::new(|_: &Path| Outcome::Unavailable(Feature::VideoEditor)),
+            make_gif: Arc::new(|_: &CaptureRecord| Outcome::Unavailable(Feature::Recording)),
+        }
     }
 }
 
-/// Every seam not available yet.
-pub struct NotYet;
-
-impl Seams for NotYet {}
+/// A listed recording as a card shows it.
+fn delivered(video: &RecordedVideo, kind: cornermark_core::document::CaptureKind) -> output::DeliveredRecording {
+    use crate::quick_access::model::RecordingFormat;
+    output::DeliveredRecording {
+        path: video.path(),
+        format: match video.format {
+            VideoFormat::Video => RecordingFormat::Video,
+            VideoFormat::Project => RecordingFormat::Project,
+            VideoFormat::Gif => RecordingFormat::Gif,
+        },
+        duration: std::time::Duration::from_secs_f64(video.duration.max(0.0)),
+        kind,
+    }
+}
 
 /// Puts PNG bytes on the clipboard.
 pub type CopyPng = Arc<dyn Fn(&[u8]) -> bool + Send + Sync>;
@@ -87,7 +104,7 @@ pub struct Services {
     pub copy_png: CopyPng,
     /// Puts a file on the clipboard (a recording copies as its file).
     pub copy_file: Arc<dyn Fn(&Path) -> bool + Send + Sync>,
-    pub seams: Arc<dyn Seams>,
+    pub actions: HistoryActions,
 }
 
 impl Services {
@@ -101,7 +118,7 @@ impl Services {
             copy_file: Arc::new(move |path| {
                 isolated || rune::clipboard::clipboard_write_formats(rune::ClipboardOffer::new().files([path.to_path_buf()])).is_ok()
             }),
-            seams: Arc::new(NotYet),
+            actions: HistoryActions::unconnected(),
         }
     }
 }
@@ -301,7 +318,7 @@ impl History {
                 Some(record)
             }
             Err(e) => {
-                eprintln!("cornermark: history write failed: {e}");
+                crate::log::error(&format!("history write failed: {e}"));
                 self.hud(Hud::warning(&tr("Could not store the capture")));
                 None
             }
@@ -333,17 +350,17 @@ impl History {
                 if let Some(card) = card {
                     self.0.card_of.lock().unwrap_or_else(|e| e.into_inner()).insert(record.id, card);
                 }
-                eprintln!(
-                    "cornermark: recording listed record={} format={} seconds={:.3}",
+                crate::log::notice(&format!(
+                    "recording listed record={} format={} seconds={:.3}",
                     record.id,
                     format.raw(),
                     recording.duration.as_secs_f64()
-                );
+                ));
                 self.changed();
                 Some(record)
             }
             Err(e) => {
-                eprintln!("cornermark: history write failed for a recording: {e}");
+                crate::log::error(&format!("history write failed for a recording: {e}"));
                 let name = recording.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 self.hud(Hud::done(&cornermark_l10n::tr_args("Saved {name}", &[("name", name.into())])));
                 None
@@ -370,7 +387,7 @@ impl History {
                 Some(record)
             }
             Err(e) => {
-                eprintln!("cornermark: video export not listed: {e}");
+                crate::log::error(&format!("video export not listed: {e}"));
                 None
             }
         }
@@ -435,7 +452,7 @@ impl History {
         if self.0.store.has_project(record) {
             match crate::editor::project::render_saved(&paths.directory) {
                 Ok(image) => return Some(image.encode_png(None)),
-                Err(e) => eprintln!("cornermark: history: saved edit unreadable, using the original: {e}"),
+                Err(e) => crate::log::error(&format!("history: saved edit unreadable, using the original: {e}")),
             }
         }
         std::fs::read(paths.image).ok()
@@ -445,11 +462,11 @@ impl History {
     /// video or GIF plays (Swift `openEditor`).
     pub fn edit(&self, record: &CaptureRecord) -> Opened {
         let Some(video) = &record.video else {
-            return Opened::Done(self.0.services.seams.edit_picture(record, &self.0.store.paths(record).image));
+            return Opened::Done((self.0.services.actions.edit_picture)(record, &self.0.store.paths(record).image));
         };
         if video.format == VideoFormat::Project {
             return match self.video_file(record) {
-                Some(_) => Opened::Done(self.0.services.seams.open_project(&video.path())),
+                Some(_) => Opened::Done((self.0.services.actions.open_project)(&video.path())),
                 None => Opened::Done(Outcome::Done),
             };
         }
@@ -474,10 +491,7 @@ impl History {
 
     /// Show Overlay: the capture's Quick Access card again, replacing one still open for it.
     pub fn restore(&self, record: &CaptureRecord) -> Outcome {
-        if record.is_recording() {
-            return self.0.services.seams.restore_recording(record);
-        }
-        let Some(cards) = &self.0.cards else { return Outcome::NotAvailableYet(Feature::QuickAccess) };
+        let Some(cards) = &self.0.cards else { return Outcome::Unavailable(Feature::QuickAccess) };
         let Some(image) = self.image_png(record).and_then(|png| Bitmap::decode_png(&png)) else {
             self.hud(Hud::warning(&tr("Could not open the capture")));
             return Outcome::Done;
@@ -486,7 +500,12 @@ impl History {
         if let Some(open) = card_of.remove(&record.id) {
             cards.close(open);
         }
-        card_of.insert(record.id, cards.add(image, record.point_scale));
+        // A recording's entry shows a recording's card (Swift `overlay.add(record:image:)`).
+        let card = match &record.video {
+            Some(video) => cards.add_recording(image, record.point_scale, delivered(video, record.kind)),
+            None => cards.add(image, record.point_scale),
+        };
+        card_of.insert(record.id, card);
         Outcome::Done
     }
 
@@ -495,7 +514,7 @@ impl History {
         if !record.makes_gif() {
             return Outcome::Done;
         }
-        self.0.services.seams.make_gif(record)
+        (self.0.services.actions.make_gif)(record)
     }
 
     /// What Reveal in Finder selects: a recording's video (or project folder), else the picture.
@@ -510,7 +529,7 @@ impl History {
     pub fn delete(&self, record: &CaptureRecord) {
         self.forget(record.id);
         if let Err(e) = self.0.store.delete(record.id) {
-            eprintln!("cornermark: history delete failed: {e}");
+            crate::log::error(&format!("history delete failed: {e}"));
         }
         self.changed();
     }
@@ -532,7 +551,7 @@ impl History {
         let removed = match self.0.store.prune(age, model::since_reference(self.now())) {
             Ok(removed) => removed,
             Err(e) => {
-                eprintln!("cornermark: history prune failed: {e}");
+                crate::log::error(&format!("history prune failed: {e}"));
                 return 0;
             }
         };
@@ -561,10 +580,22 @@ pub fn install(
     let store = match CaptureStore::open(&root) {
         Ok(store) => store,
         Err(e) => {
-            eprintln!("cornermark: history unavailable at {}: {e}", root.display());
+            crate::log::error(&format!("history unavailable at {}: {e}", root.display()));
             return None;
         }
     };
+    Some(install_store(app, settings, capturer, cards, store, services))
+}
+
+/// [`install`] with the store already open (the app opens it first, and quits when it cannot).
+pub fn install_store(
+    app: &mut rune::App<Shell>,
+    settings: SharedStore,
+    capturer: &Capturer,
+    cards: Option<QuickAccess>,
+    store: CaptureStore,
+    services: Services,
+) -> History {
     let history = History::new(store, settings, services, Some(capturer.huds()), cards.clone());
     // The entry is written before the capture is copied, saved or shown (Swift `handleCaptured`).
     let writer = history.clone();
@@ -591,15 +622,13 @@ pub fn install(
     let shell = app.handle();
     let for_shell = history.clone();
     app.handle().update(move |s, _| {
-        if let Some(features) = s.features.shell_features() {
-            features.history = Some(for_shell.clone());
-        }
+        s.features.history = Some(for_shell.clone());
         s.history = Some(for_shell);
     });
     // An open menu panel shows a new capture among its recents at once.
     history.on_change(move || shell.update(|s, _| crate::panel::refresh(s.panel_inputs())));
     live::install(app, history.clone());
-    Some(history)
+    history
 }
 
 /// Deletes expired captures now and then once a day (Swift `startMaintenance`), off the UI thread.

@@ -52,15 +52,15 @@ pub(crate) fn on_open_args(s: &mut Shell, launch: rune::LaunchArgs, _: &mut rune
 pub(crate) fn open(s: &mut Shell, files: &[PathBuf]) {
     for file in files {
         let shown = file.display();
-        let report = match dispatch::perform(&AppAction::OpenFile(file.clone()), s.features.as_mut()) {
+        let report = match dispatch::perform(&AppAction::OpenFile(file.clone()), &mut s.features) {
             Outcome::Done => {
                 // The dev build's link log says each file arrived (the installer check reads it).
                 links::log(&format!("opened file {shown}"));
                 None
             }
-            Outcome::NotAvailableYet(feature) => {
-                links::log(&format!("opened file {shown}: not available yet ({})", feature.name()));
-                Some(format!("Not available yet: {}", feature.name()))
+            Outcome::Unavailable(feature) => {
+                links::log(&format!("opened file {shown}: {} unavailable", feature.name()));
+                Some(format!("Unavailable: {}", feature.name()))
             }
         };
         s.last_link_report = report;

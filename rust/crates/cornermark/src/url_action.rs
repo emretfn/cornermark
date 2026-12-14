@@ -362,19 +362,12 @@ pub const PROJECT_FILE: &str = "project.json";
 /// Whether a link's path counts as absolute: a leading `/`, as in Swift; on Windows also a drive
 /// or UNC path (`C:\…`), which Swift never sees (docs/windows-deviations.md).
 fn is_absolute(raw: &str) -> bool {
-    raw.starts_with('/') || (cfg!(windows) && Path::new(raw).is_absolute())
+    cornermark_platform::is_absolute_path(raw)
 }
 
 /// Swift's `standardizedFileURL.resolvingSymlinksInPath()` for a path that must exist.
 fn resolve(raw: &str) -> Option<PathBuf> {
-    let p = std::fs::canonicalize(raw).ok()?;
-    // Windows answers with a verbatim `\\?\C:\…` path; keep the form people write.
-    #[cfg(windows)]
-    let p = match p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
-        Some(rest) if !rest.starts_with("UNC\\") => PathBuf::from(rest),
-        _ => p,
-    };
-    Some(p)
+    cornermark_platform::canonical_path(raw)
 }
 
 /// A recording's project folder: an absolute path to a folder that holds `project.json`.
@@ -402,9 +395,7 @@ pub fn validated_image(raw: &str) -> Result<PathBuf, UrlCommandError> {
     let path = if let Some(rest) = raw.strip_prefix("file://") {
         // URL.path: whatever follows the authority, percent-decoded.
         let path = percent_decode(rest.find('/').map_or("", |i| &rest[i..]));
-        let path = path.split(['?', '#']).next().unwrap_or_default().to_owned();
-        #[cfg(windows)]
-        let path = if path.len() > 2 && path.as_bytes()[2] == b':' { path[1..].to_owned() } else { path };
+        let path = cornermark_platform::file_url_path(path.split(['?', '#']).next().unwrap_or_default().to_owned());
         if path.is_empty() {
             return Err(UrlCommandError::InvalidFile(raw.to_owned()));
         }

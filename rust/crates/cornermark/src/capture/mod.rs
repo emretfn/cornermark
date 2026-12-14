@@ -260,7 +260,7 @@ impl Capturer {
     fn start(&self, mode: CaptureMode, completion: Option<Completion>) -> Dispatched {
         // The recording overlay needs a recording controller to hand its choice to (R1).
         if mode == CaptureMode::Recording && self.0.on_record.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
-            return Dispatched::NotAvailableYet(Feature::Capture);
+            return Dispatched::Unavailable(Feature::Capture);
         }
         let inner = &self.0;
         if !(inner.services.screen_permission)() {
@@ -441,7 +441,7 @@ impl Capturer {
             }),
             ..output::Delivery::default()
         };
-        eprintln!("cornermark: recording listed file={} card={show_card}", saved.name());
+        crate::log::notice(&format!("recording listed file={} card={show_card}", saved.name()));
         let listeners = self.0.delivered.lock().unwrap_or_else(|e| e.into_inner()).clone();
         for listener in listeners {
             listener(&shot, &done);
@@ -521,7 +521,7 @@ impl Inner {
         if failure == CaptureFailure::PermissionDenied {
             (self.services.ask_permission)();
         } else {
-            eprintln!("cornermark: capture failed: {failure}");
+            crate::log::error(&format!("capture failed: {failure}"));
             self.huds.show(Hud::warning(&cornermark_l10n::tr("Capture failed")));
         }
     }
@@ -868,10 +868,9 @@ fn recording_style(style: cornermark_core::selection::RecordingStyle) -> Recordi
 pub fn install(app: &mut rune::App<Shell>, settings: SharedStore, services: Services) -> Capturer {
     let capturer = Capturer::new(app.handle(), settings, services);
     let features = capturer.clone();
-    let shell = app.handle();
     let prewarm = capturer.clone();
     app.handle().update(move |s, _| {
-        s.features = Box::new(crate::dispatch::ShellFeatures { capture: Some(features), ..crate::dispatch::ShellFeatures::new(shell) });
+        s.features.capture = Some(features);
         prewarm.prewarm();
     });
     capturer

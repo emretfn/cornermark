@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use cornermark::dispatch::{Feature, Outcome};
 use cornermark::history::window::{self, Action, HistoryWindow, metrics};
-use cornermark::history::{History, NotYet, Services, Thumbnails};
+use cornermark::history::{History, HistoryActions, Services, Thumbnails};
 use cornermark::settings::{self, SettingsStore};
 use cornermark_capture::Bitmap;
 use cornermark_core::capture_store::{CaptureFilter, CaptureStore, REFERENCE_DATE, RecordedVideo, VideoFormat};
@@ -59,7 +59,7 @@ fn history_at(name: &str, clock: Arc<Mutex<f64>>, copied: Arc<Mutex<Vec<Vec<u8>>
             true
         }),
         copy_file: Arc::new(|_| true),
-        seams: Arc::new(NotYet),
+        actions: HistoryActions::unconnected(),
     };
     (History::new(store, settings::shared(SettingsStore::memory()), services, None, None), root)
 }
@@ -220,7 +220,7 @@ fn edit_copy_reveal_and_show_overlay_reach_their_places() {
     let first = w.rt.state.records()[0].clone();
     w.click_item(first.id);
     w.click("history.edit");
-    assert_eq!(w.rt.state.performed.last(), Some(&(Action::Edit, first.id, Outcome::NotAvailableYet(Feature::ImageEditor))));
+    assert_eq!(w.rt.state.performed.last(), Some(&(Action::Edit, first.id, Outcome::Unavailable(Feature::ImageEditor))));
     w.click("history.copy");
     let copied = w.copied.lock().unwrap().clone();
     assert_eq!(copied.len(), 1);
@@ -231,11 +231,11 @@ fn edit_copy_reveal_and_show_overlay_reach_their_places() {
     assert_eq!(requests.len(), 1, "{requests:?}");
     assert_eq!(requests[0].path, w.history.store().paths(&first).image);
     w.click("history.restore");
-    assert_eq!(w.rt.state.performed.last(), Some(&(Action::Restore, first.id, Outcome::NotAvailableYet(Feature::QuickAccess))));
+    assert_eq!(w.rt.state.performed.last(), Some(&(Action::Restore, first.id, Outcome::Unavailable(Feature::QuickAccess))));
     // A double click opens it as Edit does.
     w.rt.state.performed.clear();
     w.rt.state.open(first.id, &mut rune::Tx::default());
-    assert_eq!(w.rt.state.performed, [(Action::Edit, first.id, Outcome::NotAvailableYet(Feature::ImageEditor))]);
+    assert_eq!(w.rt.state.performed, [(Action::Edit, first.id, Outcome::Unavailable(Feature::ImageEditor))]);
 }
 
 #[test]
