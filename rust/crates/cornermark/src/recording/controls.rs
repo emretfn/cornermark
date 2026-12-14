@@ -267,12 +267,12 @@ impl Bar {
                 tr("The microphone has sound again.")
             };
             tx.announce(words, rune::LiveRegion::Polite);
-            eprintln!(
-                "cornermark: recording microphone {} seconds={:.3} quietFor={:.1}",
+            crate::log::notice(&format!(
+                "recording microphone {} seconds={:.3} quietFor={:.1}",
                 if m.is_silent { "silent" } else { "sound again" },
                 status.seconds,
                 m.quiet_for
-            );
+            ));
         }
         self.show(status);
     }
@@ -693,17 +693,18 @@ impl Controls {
     }
 
     /// The background is dragged: the bar follows the pointer, and where it ends is remembered.
-    /// The pointer is read on the screen where it can be (macOS); elsewhere the drag's travel is
-    /// corrected by the window's own travel. UI thread.
+    /// The pointer is read on the screen where it can be (macOS, never in a scripted run, where a
+    /// moving mouse must not turn a click into a drag); elsewhere the drag's travel is corrected
+    /// by the window's own travel. UI thread.
     fn dragged(self: &Arc<Controls>, phase: rune::Phase, dx: f32, dy: f32) {
         let Some(placed) = *self.placed.lock().unwrap_or_else(|e| e.into_inner()) else { return };
         let mut dragging = self.dragging.lock().unwrap_or_else(|e| e.into_inner());
         if phase == rune::Phase::Down {
-            *dragging = Some(Dragging { origin: placed.origin, pointer: cornermark_platform::pointer_location(), moved: (0.0, 0.0) });
+            *dragging = Some(Dragging { origin: placed.origin, pointer: self.recordings.screen_pointer(), moved: (0.0, 0.0) });
             return;
         }
         let Some(mut d) = *dragging else { return };
-        let travel = match (d.pointer, cornermark_platform::pointer_location()) {
+        let travel = match (d.pointer, self.recordings.screen_pointer()) {
             (Some(start), Some(now)) => (now.0 - start.0, now.1 - start.1),
             _ => (f64::from(dx + d.moved.0), -f64::from(dy + d.moved.1)),
         };
