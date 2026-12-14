@@ -882,5 +882,9 @@
   "Copy ({shortcut})": "Kopieer ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Splits clip bij afspeelkop ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Je wijzigingen worden opgeslagen wanneer je het venster sluit. Druk op {shortcut} om nu op te slaan.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Links en Rechts verplaatsen de afspeelkop één frame. {alt} met Links of Rechts verplaatst het begin van de clip, {both} het einde. Met {shift} is elke stap een seconde."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Links en Rechts verplaatsen de afspeelkop één frame. {alt} met Links of Rechts verplaatst het begin van de clip, {both} het einde. Met {shift} is elke stap een seconde.",
+  "Zoom out ({shortcut})": "Zoom uit ({shortcut})",
+  "Zoom in ({shortcut})": "Zoom in ({shortcut})",
+  "Fit to window ({shortcut})": "Pas aan venster aan ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Sleep de gegenereerde afbeelding naar Verkenner of een andere app"
 }

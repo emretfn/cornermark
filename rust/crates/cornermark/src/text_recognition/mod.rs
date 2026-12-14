@@ -6,8 +6,8 @@
 //! Access card's Copy Text button sends the card's picture here ([`TextRecognition::card_action`]).
 //!
 //! The recognizer sits behind [`Recognizer`]. [`SystemRecognizer`] is Vision on macOS, through
-//! `cornermark_platform::text`; on Windows that answers `Unsupported` until W5 adds Windows' OCR
-//! there, and the actions report "not available yet" meanwhile. [`model`] holds Swift's reading
+//! `cornermark_platform::text`, and Windows' own OCR on Windows. A system with neither answers
+//! `Unsupported`, and the actions report [`Outcome::Unavailable`]. [`model`] holds Swift's reading
 //! order and the HUD texts.
 
 pub mod model;

@@ -159,12 +159,13 @@ pub fn control(s: &EditorWindow, cx: &Cx<EditorWindow>, t: Theme, kind: Property
             let scale = (doc.pixel_size.width.max(doc.pixel_size.height) / 1400.0).round().max(1.0);
             let value = style.pixel_block as f64;
             let shown = readout_number(style.pixel_block);
-            let slider = Slider::new(tr("Block"), value, 3.0, 64.0 * scale).value_text(shown.clone()).build(
+            let slider = Slider::new(tr("Block"), value, 3.0, 64.0 * scale).value_text(shown.clone()).build_ending(
                 t,
                 |s: &mut EditorWindow, v: f64, tx: &mut Tx| {
                     s.edit_style(|st| st.pixel_block = v.round() as i64, "pixelBlock");
                     tx.instant();
                 },
+                |s: &mut EditorWindow, _: &mut Tx| s.model.end_coalescing(),
             );
             Some(
                 row()
@@ -266,12 +267,13 @@ fn slider(
     coalescing: &'static str,
 ) -> El {
     let shown = readout_number(value.round() as i64);
-    let control = Slider::new(label.clone(), value, min, max).width(110.0).value_text(shown.clone()).build(
+    let control = Slider::new(label.clone(), value, min, max).width(110.0).value_text(shown.clone()).build_ending(
         t,
         move |s: &mut EditorWindow, v: f64, tx: &mut Tx| {
             s.edit_style(|st| set(st, v), coalescing);
             tx.instant();
         },
+        |s: &mut EditorWindow, _: &mut Tx| s.model.end_coalescing(),
     );
     row()
         .gap(space::S8)

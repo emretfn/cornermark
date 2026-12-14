@@ -193,7 +193,9 @@ impl Session {
     /// UI thread.
     pub fn resolve(&mut self, finish: &Finish) -> Outcome {
         match finish {
-            Finish::Cancelled | Finish::Scrolled => Outcome::Cancelled,
+            // A scrolling capture's picture comes from its page, and a recording is the recorder's
+            // ([`Session::recording_target`]): neither is pictured here.
+            Finish::Cancelled | Finish::Scrolled | Finish::Record(..) => Outcome::Cancelled,
             Finish::Capture(Target::Area(selection), kind) => {
                 let mut touched: Vec<DisplaySnapshot> =
                     self.frozen.iter().filter(|d| !d.geometry.frame.intersection(&selection.rect).is_empty()).cloned().collect();
@@ -223,7 +225,6 @@ impl Session {
                     Err(failure) => Outcome::Failed(failure),
                 }
             }
-            Finish::Record(..) => Outcome::Failed(CaptureFailure::Other("Recordings are not available yet".into())),
         }
     }
 

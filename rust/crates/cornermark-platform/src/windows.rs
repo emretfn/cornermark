@@ -608,3 +608,21 @@ pub fn system_log(subsystem: &str, category: &str, level: super::LogLevel, line:
 pub fn natural_scrolling() -> bool {
     true
 }
+
+pub fn reduced_motion() -> bool {
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    use ::windows::core::BOOL;
+    let mut animate = BOOL(1);
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL into `animate`, which outlives the call.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(&mut animate as *mut BOOL as *mut _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    read.is_ok() && !animate.as_bool()
+}

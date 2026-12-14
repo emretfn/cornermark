@@ -891,5 +891,9 @@
   "Copy ({shortcut})": "Copia ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Divideix el clip al capçal de reproducció ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Els canvis es desen quan tanques la finestra. Prem {shortcut} per desar-los ara.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Esquerra i Dreta mouen el capçal de reproducció un fotograma. {alt} amb Esquerra o Dreta mou l’inici del clip, i {both} el final. Amb {shift}, cada pas és un segon."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Esquerra i Dreta mouen el capçal de reproducció un fotograma. {alt} amb Esquerra o Dreta mou l’inici del clip, i {both} el final. Amb {shift}, cada pas és un segon.",
+  "Zoom out ({shortcut})": "Redueix ({shortcut})",
+  "Zoom in ({shortcut})": "Amplia ({shortcut})",
+  "Fit to window ({shortcut})": "Ajusta a la finestra ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Arrossega la imatge generada a l’Explorador de fitxers o a qualsevol app"
 }

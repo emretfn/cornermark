@@ -29,6 +29,7 @@ pub mod open;
 pub mod panel;
 pub mod prefs;
 pub mod project;
+pub mod status;
 pub mod tools;
 pub mod window;
 

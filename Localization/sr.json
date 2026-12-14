@@ -891,5 +891,9 @@
   "Copy ({shortcut})": "Копирај ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Подели клип на месту главе за репродукцију ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Измене се чувају када затворите прозор. Притисните {shortcut} да бисте сачували одмах.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелице лево и десно померају главу за репродукцију за један кадар. {alt} са стрелицом лево или десно помера почетак клипа, {both} његов крај. Са тастером {shift} сваки корак је једна секунда."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелице лево и десно померају главу за репродукцију за један кадар. {alt} са стрелицом лево или десно помера почетак клипа, {both} његов крај. Са тастером {shift} сваки корак је једна секунда.",
+  "Zoom out ({shortcut})": "Умањи ({shortcut})",
+  "Zoom in ({shortcut})": "Увећај ({shortcut})",
+  "Fit to window ({shortcut})": "Прилагоди прозору ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Превуците готову слику у Истраживач датотека или било коју апликацију"
 }

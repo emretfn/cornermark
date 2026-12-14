@@ -143,10 +143,8 @@ impl Default for Hooks {
     fn default() -> Hooks {
         Hooks {
             sources: Arc::new(RecordingSources::default),
-            toggle: Arc::new(|source| {
-                crate::links::log(&format!("recording panel source={}: not available yet (recording)", source.raw()))
-            }),
-            help: Arc::new(|| crate::links::log("recording panel help: not available yet (R7)")),
+            toggle: Arc::new(|source| crate::log::error(&format!("recording panel source={}: unavailable", source.raw()))),
+            help: Arc::new(|| crate::log::error("recording panel help: unavailable")),
             settings: None,
         }
     }

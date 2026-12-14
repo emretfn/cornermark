@@ -137,3 +137,12 @@ fn a_full_display_capture_takes_the_display_under_the_pointer() {
     assert_eq!(shot.image, displays[0].image, "off every display: the first one (Swift)");
     assert_eq!(fullscreen(&[], p(0.0, 0.0)), Outcome::Failed(CaptureFailure::NoDisplay));
 }
+
+#[test]
+fn a_recording_finish_pictures_nothing_the_recorder_films_it() {
+    let displays = synthetic::golden_displays();
+    let mut session = Session::recording(displays.clone(), Vec::new(), p(50.0, 50.0), None);
+    let target = cornermark_core::selection::Target::Fullscreen(displays[0].geometry.clone());
+    let finish = cornermark_core::selection::Finish::Record(target, cornermark_core::selection::RecordingStyle::Video);
+    assert_eq!(session.resolve(&finish), Outcome::Cancelled, "no failure: a recording is no capture");
+}

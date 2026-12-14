@@ -882,5 +882,9 @@
   "Copy ({shortcut})": "Kopieren ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Clip an Abspielposition teilen ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Deine Änderungen werden beim Schließen des Fensters gespeichert. Drücke {shortcut}, um jetzt zu speichern.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Links und Rechts bewegen die Abspielposition um ein Einzelbild. {alt} mit Links oder Rechts verschiebt den Anfang des Clips, {both} sein Ende. Mit {shift} ist jeder Schritt eine Sekunde."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Links und Rechts bewegen die Abspielposition um ein Einzelbild. {alt} mit Links oder Rechts verschiebt den Anfang des Clips, {both} sein Ende. Mit {shift} ist jeder Schritt eine Sekunde.",
+  "Zoom out ({shortcut})": "Verkleinern ({shortcut})",
+  "Zoom in ({shortcut})": "Vergrößern ({shortcut})",
+  "Fit to window ({shortcut})": "An Fenster anpassen ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Ziehe das fertige Bild in den Explorer oder eine beliebige App"
 }

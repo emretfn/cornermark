@@ -411,6 +411,11 @@ pub fn validated_image(raw: &str) -> Result<PathBuf, UrlCommandError> {
     }
 }
 
+/// Whether `path` names a picture by its extension (a type that conforms to `public.image`).
+pub fn is_image_file(path: &Path) -> bool {
+    has_extension(path, IMAGE_EXTENSIONS)
+}
+
 fn has_extension(path: &Path, list: &[&str]) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| list.iter().any(|x| x.eq_ignore_ascii_case(e)))
 }

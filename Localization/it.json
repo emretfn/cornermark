@@ -891,5 +891,9 @@
   "Copy ({shortcut})": "Copia ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Dividi clip alla testina di riproduzione ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Le modifiche vengono salvate alla chiusura della finestra. Premi {shortcut} per salvare ora.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Sinistra e Destra spostano la testina di riproduzione di un fotogramma. {alt} con Sinistra o Destra sposta l’inizio della clip, {both} la fine. Con {shift} ogni passo è di un secondo."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Sinistra e Destra spostano la testina di riproduzione di un fotogramma. {alt} con Sinistra o Destra sposta l’inizio della clip, {both} la fine. Con {shift} ogni passo è di un secondo.",
+  "Zoom out ({shortcut})": "Riduci ({shortcut})",
+  "Zoom in ({shortcut})": "Ingrandisci ({shortcut})",
+  "Fit to window ({shortcut})": "Adatta alla finestra ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Trascina l’immagine generata in Esplora file o in qualsiasi app"
 }

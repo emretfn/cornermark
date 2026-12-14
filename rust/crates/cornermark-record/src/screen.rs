@@ -35,7 +35,7 @@ fn map(e: ScreenError) -> RecordingError {
     match e {
         ScreenError::PermissionDenied => RecordingError::PermissionDenied,
         ScreenError::NoDisplay => RecordingError::DisplayNotFound,
-        ScreenError::Unsupported => RecordingError::Source("Recording the screen is not available on this system yet".into()),
+        ScreenError::Unsupported => RecordingError::Source("Recording the screen is not available on this system".into()),
         ScreenError::Other(m) => RecordingError::Source(m),
     }
 }

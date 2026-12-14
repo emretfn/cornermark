@@ -169,9 +169,16 @@ fn a_click_on_the_zoom_lane_adds_a_zoom_that_takes_the_settings_over() {
     assert_eq!(picked, Some(w.rt.state.project.edits.zooms[0].id));
     assert!(w.find_opt("video.zoom.0").is_some(), "the lane draws it");
     assert!(w.find_opt("video.zoom.panel").is_some(), "its settings take the column over");
+    // The mode is a menu: open it, pick Manual.
+    w.click("video.zoom.mode");
     let manual = cornermark_l10n::tr("Manual");
-    let [mx, my, mw, mh] =
-        w.rt.elements().into_iter().find(|e| e.label.as_deref() == Some(manual.as_str()) && e.role == "segment").expect("Manual").rect;
+    let [mx, my, mw, mh] = w
+        .rt
+        .elements()
+        .into_iter()
+        .find(|e| e.role == "menuitemradio" && (e.label.as_deref() == Some(manual.as_str()) || e.text.as_deref() == Some(manual.as_str())))
+        .expect("Manual")
+        .rect;
     w.rt.pointer_down(mx + mw / 2.0, my + mh / 2.0);
     w.rt.pointer_up(mx + mw / 2.0, my + mh / 2.0);
     w.frame();
@@ -225,4 +232,137 @@ fn the_picked_zoom_takes_command_b_delete_and_escape_before_the_clips() {
     w.key(Key::Command('b'), cmd());
     assert_eq!(w.rt.state.project.edits.clips.len(), 2, "with no zoom picked ⌘B splits the clip");
     let _ = (metrics::HEIGHT, &w.fakes.huds, &w.folder, w.dir.path());
+}
+
+/// A zoom's right-click menu (Swift `zoomMenu`): Level and Mode submenus with the zoom's own
+/// checked, Apply Level to All, Split at Playhead and Duplicate when they can, and the removals.
+#[test]
+fn a_zoom_has_a_right_click_menu() {
+    use rune::PopupEntry;
+    let Some(mut w) = world(120) else { return };
+    let a = w.rt.state.add_zoom(0.5, Some(1.5)).unwrap();
+    w.frame();
+    let menu = w.rt.state.zoom_menu(a).expect("a menu");
+    let titles: Vec<String> = menu
+        .entries()
+        .iter()
+        .map(|e| match e {
+            PopupEntry::Item(i) => format!("{}{}", i.title(), if i.is_enabled() { "" } else { " (off)" }),
+            PopupEntry::Separator => "-".into(),
+            PopupEntry::Submenu { title, .. } => format!("{title} >"),
+            _ => "?".into(),
+        })
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Level >",
+            "Apply Level to All (off)",
+            "Mode >",
+            "-",
+            "Animation Settings…",
+            "-",
+            "Split at Playhead (off)",
+            "Duplicate",
+            "-",
+            "Remove Zoom",
+            "Remove All Zooms"
+        ]
+    );
+    let PopupEntry::Submenu { menu: levels, .. } = &menu.entries()[0] else { panic!("levels") };
+    let checked: Vec<&str> = levels
+        .entries()
+        .iter()
+        .filter_map(|e| match e {
+            PopupEntry::Item(i) if i.is_checked() => Some(i.title()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(checked, ["200%"]);
+
+    let PopupEntry::Item(level) = &levels.entries()[0] else { panic!("an item") };
+    let level_id = level.id().to_owned();
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, &level_id));
+    w.frame();
+    assert_eq!(w.rt.state.project.edits.zooms[0].scale, cornermark_core::project::Zoom::LEVELS[0]);
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, "zoom.duplicate"));
+    w.frame();
+    assert_eq!(w.zooms().len(), 2);
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, "zoom.removeAll"));
+    w.frame();
+    assert!(w.zooms().is_empty());
+}
+
+/// The zoom lane's arrows (Swift `ZoomLaneView.keyDown`): Left and Right pick the previous or
+/// next zoom (with none picked, the first after the playhead or the last before it); Option
+/// moves the picked zoom 0.1 s a press, a second with Shift; Option-Command moves its end.
+#[test]
+fn the_zoom_lane_arrows_pick_move_and_resize_zooms() {
+    let Some(mut w) = world(150) else { return };
+    let a = w.rt.state.add_zoom(0.5, Some(1.5)).unwrap();
+    let b = w.rt.state.add_zoom(3.5, Some(4.5)).unwrap();
+    w.rt.update(|s, _| s.select_zoom(None));
+    w.seek(2.0);
+    let press = |w: &mut World, key: Key, mods: Mods| {
+        w.rt.update(move |s, _| {
+            s.zoom_lane_key(&KeyEvent { key, mods });
+        });
+        w.frame();
+    };
+    press(&mut w, Key::Right, Mods::default());
+    assert_eq!(w.rt.state.zooms.selected, Some(b), "the first zoom after the playhead");
+    press(&mut w, Key::Left, Mods::default());
+    assert_eq!(w.rt.state.zooms.selected, Some(a));
+    press(&mut w, Key::Left, Mods::default());
+    assert_eq!(w.rt.state.zooms.selected, Some(a), "stays at the first");
+    let alt = Mods { alt: true, ..Mods::default() };
+    press(&mut w, Key::Right, alt);
+    assert!((w.zooms()[0][0] - 0.6).abs() < 1e-9, "{:?}", w.zooms());
+    press(&mut w, Key::Right, Mods { shift: true, ..alt });
+    assert!((w.zooms()[0][0] - 1.6).abs() < 1e-9 && (w.zooms()[0][1] - 2.6).abs() < 1e-9, "{:?}", w.zooms());
+    press(&mut w, Key::Left, Mods { cmd: true, ..alt });
+    assert!((w.zooms()[0][1] - 2.5).abs() < 1e-9, "{:?}", w.zooms());
+}
+
+/// Hovering the zoom lane (Swift `ZoomLaneView.hover`): over an empty stretch a ghost shows the
+/// zoom a click would add; over a zoom's edge the pointer is the resize one; leaving clears both.
+#[test]
+fn hovering_the_zoom_lane_shows_the_zoom_a_click_would_add() {
+    let Some(mut w) = world(150) else { return };
+    w.rt.state.add_zoom(3.0, Some(4.0)).unwrap();
+    w.frame();
+    let (x, y) = w.lane_point(1.0);
+    w.rt.pointer_move(x, y);
+    w.frame();
+    assert!(w.find_opt("video.zoom.ghost").is_some(), "a ghost where a click adds a zoom");
+    assert!(!w.rt.state.timeline.over_edge);
+    let (x, y) = w.lane_point(3.5);
+    w.rt.pointer_move(x, y);
+    w.frame();
+    assert!(w.find_opt("video.zoom.ghost").is_none(), "none over a zoom");
+    let (x, y) = w.lane_point(3.0);
+    w.rt.pointer_move(x + 1.0, y);
+    w.frame();
+    assert!(w.rt.state.timeline.over_edge, "the resize pointer over a zoom's edge");
+}
+
+/// Animation Settings (Swift `ZoomAnimationPanel`): how long a move into or out of a zoom takes,
+/// the hold area and catch-up of Follow Cursor, for every zoom; Reset to Defaults and Done.
+#[test]
+fn animation_settings_tune_every_zoom_and_reset() {
+    use cornermark_core::project::ZoomAnimation;
+    let Some(mut w) = world(120) else { return };
+    let a = w.rt.state.add_zoom(0.5, Some(1.5)).unwrap();
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, "zoom.animation"));
+    w.frame();
+    assert!(w.find_opt("video.zoomAnimation.panel").is_some());
+    assert!(w.find("video.zoomAnimation.reset").disabled, "nothing to reset at the defaults");
+    w.rt.update(|s, _| s.set_zoom_animation(ZoomAnimation::new(1.2, 0.25, 7.0), None));
+    w.frame();
+    assert!(!w.find("video.zoomAnimation.reset").disabled);
+    w.click("video.zoomAnimation.reset");
+    assert_eq!(w.rt.state.project.edits.zoom_animation, ZoomAnimation::default());
+    w.click("video.zoomAnimation.done");
+    assert!(w.find_opt("video.zoomAnimation.panel").is_none());
+    assert!(w.find_opt("video.zoom.panel").is_some(), "the zoom's settings again");
 }

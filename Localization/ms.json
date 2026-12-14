@@ -873,5 +873,9 @@
   "Copy ({shortcut})": "Salin ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Pisahkan Klip pada Kepala Main ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Suntingan anda disimpan apabila anda menutup tetingkap. Tekan {shortcut} untuk menyimpan sekarang.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Kiri dan Kanan mengalihkan kepala main satu bingkai. {alt} dengan Kiri atau Kanan mengalihkan permulaan klip, {both} penghujungnya. {shift} menjadikan setiap langkah satu saat."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Kiri dan Kanan mengalihkan kepala main satu bingkai. {alt} dengan Kiri atau Kanan mengalihkan permulaan klip, {both} penghujungnya. {shift} menjadikan setiap langkah satu saat.",
+  "Zoom out ({shortcut})": "Zum keluar ({shortcut})",
+  "Zoom in ({shortcut})": "Zum masuk ({shortcut})",
+  "Fit to window ({shortcut})": "Muatkan dalam tetingkap ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Seret imej yang dipaparkan ke Penjelajah Fail atau mana-mana apl"
 }

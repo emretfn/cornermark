@@ -10,10 +10,13 @@ use std::collections::BTreeMap;
 use cornermark_core::document::{Annotation, AnnotationKind, Document, EditCommand, Rgba, TextStylePreset};
 use cornermark_core::geometry::{Point, Rect};
 use cornermark_design::look::ButtonVariant;
-use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, Tracking, space};
+use cornermark_design::{Button, ComponentSize, IconButton, Role, Segments, SelectState, Srgb, Theme, Tracking, radius, size, space};
 use cornermark_l10n::{Subscription, tr, tr_args};
 use cornermark_render::{Assets, FontText, Image, dpi, render};
-use rune::{App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, Phase, TextEdit, TextStyle, Tx, col, el, row, text_input};
+use rune::{
+    App, AppSpec, Cursor, Cx, Direction, El, ImageFilter, Key, KeyEvent, MagnifyEvent, Phase, TextEdit, TextStyle, Tx, col, el, row,
+    text_input,
+};
 
 use super::display::Display;
 use super::eyedropper::{ColorSampler, NoSampler};
@@ -238,13 +241,14 @@ impl EditorWindow {
         self.refresh();
     }
 
-    /// The canvas area in window points: the window less the toolbar, the property bar and,
-    /// with the Background tool, the panel. Derived from the window, so the canvas fits in the
-    /// same layout that shows or hides the panel.
+    /// The canvas area in window points: the window less the toolbar, the property bar, the
+    /// status bar and, with the Background tool, the panel. Derived from the window, so the
+    /// canvas fits in the same layout that shows or hides the panel.
     pub fn viewport(&self) -> [f32; 4] {
         let top = TOOLBAR + 1.0 + bars::HEIGHT + 1.0;
+        let bottom = 1.0 + super::status::HEIGHT;
         let panel = if self.model.tool() == Tool::Background { panel::WIDTH } else { 0.0 };
-        [0.0, top, (self.window_size.0 - panel).max(0.0), (self.window_size.1 - top).max(0.0)]
+        [0.0, top, (self.window_size.0 - panel).max(0.0), (self.window_size.1 - top - bottom).max(0.0)]
     }
 
     /// Screen points per canvas pixel: fitted into the canvas area less its margins, at most 1,
@@ -466,6 +470,35 @@ impl EditorWindow {
         true
     }
 
+    /// Writes the finished picture into `folder` as a PNG named like a screenshot, for the drag
+    /// handle to hand another app (Swift `makeDragFile`).
+    pub fn drag_file_in(&self, folder: &std::path::Path) -> Option<PathBuf> {
+        match crate::quick_access::write_png(&self.png(), folder, self.services.outputs.now()) {
+            Ok(path) => Some(path),
+            Err(e) => {
+                crate::log::error(&format!("editor drag file not written: {e}"));
+                None
+            }
+        }
+    }
+
+    /// Picture files dropped at `at` (window points; the middle of what shows when the system
+    /// gives no place) join the canvas, each 24 pixels further on than the one before (Swift
+    /// `handleDrop`). False when none could be read.
+    pub fn drop_images(&mut self, files: &[PathBuf], at: Option<(f32, f32)>) -> bool {
+        let center = match at {
+            Some((x, y)) => self.source_point(x - self.canvas_rect[0], y - self.canvas_rect[1]),
+            None => self.visible_center(),
+        };
+        let mut added = false;
+        for (i, file) in files.iter().enumerate() {
+            let offset = i as f64 * 24.0;
+            let Ok(bytes) = std::fs::read(file) else { continue };
+            added |= self.add_image(&bytes, Point::new(center.x + offset, center.y + offset));
+        }
+        added
+    }
+
     /// The eyedropper (Swift `NSColorSampler`): the colour picked on the screen becomes the style's.
     pub fn sample_screen(&mut self) {
         let handle = self.handle.clone();
@@ -609,6 +642,8 @@ fn view(s: &EditorWindow, cx: &mut Cx<EditorWindow>) -> El {
         .child(bars::property_bar(s, cx, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
         .child(body)
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(super::status::status_bar(s, t))
         .child(if s.resize_open { resize_panel(s, t) } else { el() })
         .child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(MENU_LAYER))
 }
@@ -628,10 +663,14 @@ fn resize_panel(s: &EditorWindow, t: Theme) -> El {
     let slider = Slider::new(tr("Resize"), scale * 100.0, 5.0, 400.0)
         .width(4.0 * 60.0 + 3.0 * space::S8)
         .value_text(crate::video_editor::audio::percent(scale))
-        .build(t, |s: &mut EditorWindow, v, _: &mut Tx| {
-            s.model.perform(&EditCommand::SetOutputScale(v / 100.0), Some(cornermark_core::edit::CoalescingKey("outputScale".into())));
-            s.refresh();
-        })
+        .build_ending(
+            t,
+            |s: &mut EditorWindow, v, _: &mut Tx| {
+                s.model.perform(&EditCommand::SetOutputScale(v / 100.0), Some(cornermark_core::edit::CoalescingKey("outputScale".into())));
+                s.refresh();
+            },
+            |s: &mut EditorWindow, _: &mut Tx| s.model.end_coalescing(),
+        )
         .key("resize.scale");
     let mut presets = row().gap(space::S8);
     for pct in RESIZE_PRESETS {
@@ -649,8 +688,25 @@ fn resize_panel(s: &EditorWindow, t: Theme) -> El {
         );
     }
     let exports = tr_args("Exports at {size} px", &[("size", crate::capture::overlay::readout_size(size.width, size.height).into())]);
-    let [gx, gy, _, gh] = s.geometry_rect;
-    Surface::new(SurfaceStyle::Raised).build(t).key("editor.resize").absolute(gx, gy + gh + space::S4).px(space::S16).py(space::S16).child(
+    let [gx, gy, gw, gh] = s.geometry_rect;
+    // Swift's popover is transient: a press outside closes it and goes on to what it hit, except
+    // on the Resize segment, whose own press closes it. Escape closes it too.
+    let resize_segment = [gw * 3.0 / 4.0, -(gh + space::S4), gw / 4.0, gh];
+    let panel = Surface::new(SurfaceStyle::Raised)
+        .build(t)
+        .key("editor.resize")
+        .absolute(gx, gy + gh + space::S4)
+        .on_any_press(move |s: &mut EditorWindow, _: rune::PointerButton, p: rune::PointerEvent, _: &mut Tx| {
+            let inside = |r: [f32; 4]| p.x >= r[0] && p.y >= r[1] && p.x <= r[0] + r[2] && p.y <= r[1] + r[3];
+            if !inside([0.0, 0.0, p.w, p.h]) && !inside(resize_segment) {
+                s.resize_open = false;
+            }
+        })
+        .on_escape(|s: &mut EditorWindow, tx: &mut Tx| {
+            tx.instant();
+            s.resize_open = false;
+        });
+    panel.px(space::S16).py(space::S16).child(
         col()
             .gap(space::S12)
             .child(text(tr("Resize")).font(type_::HEADING).color(t.c(Role::TextPrimary)))
@@ -708,6 +764,25 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         }
         tx.instant();
     });
+    // The drag grip: dragging it hands the rendered PNG to Finder, Mail or any app that takes
+    // files (Swift `DragHandleView`).
+    let drag_handle = el()
+        .key("toolbar.dragHandle")
+        .size(size::CONTROL, size::CONTROL)
+        .radius(radius::SM)
+        .continuous_corners()
+        .fill(t.c(Role::BgControl))
+        .border(1.0, t.c(Role::Border))
+        .center()
+        .child(cornermark_design::glyph::glyph("hand.draw", size::ICON, t.c(Role::TextSecondary)))
+        .cursor(Cursor::Grab)
+        .help(if crate::actions::KeyLabels::windows_wording() {
+            tr("Drag the rendered image into Explorer or any app")
+        } else {
+            tr("Drag the rendered image into Finder or any app")
+        })
+        .hit()
+        .drag_out(|s: &EditorWindow| Some(rune::DragItem::new().file(s.drag_file_in(&crate::quick_access::drag_folder())?)));
     let pin = IconButton::new("pin", tr("Pin to screen")).build(t).key("toolbar.pin").on_press(|s: &mut EditorWindow, _: &mut Tx| {
         s.pin();
     });
@@ -742,6 +817,7 @@ fn toolbar(s: &EditorWindow, t: Theme) -> El {
         .child(el().w(1.0).h(20.0).fill(t.c(Role::Separator)))
         .child(geometry.key("toolbar.geometry").on_layout(|s: &mut EditorWindow, r| s.geometry_rect = r))
         .child(el().grow(1.0))
+        .child(drag_handle)
         .child(pin)
         .child(save)
         .child(copy)
@@ -812,6 +888,18 @@ fn canvas_area(s: &EditorWindow, t: Theme) -> El {
         .min_h(0.0)
         .fill(t.c(Role::BgCanvas))
         .on_layout(|s: &mut EditorWindow, r| s.area_rect = r)
+        // A pinch zooms (Swift `magnify`), from what shows now.
+        .on_magnify(|s: &mut EditorWindow, e: MagnifyEvent, tx: &mut Tx| {
+            s.zoom_by(1.0 + f64::from(e.delta));
+            tx.instant();
+            true
+        })
+        // Picture files dropped on it join the canvas (Swift `CanvasView+Drop`).
+        .on_drop_files(|s: &mut EditorWindow, files, tx: &mut Tx| {
+            let at = tx.drop_point().map(|p| (s.area_rect[0] + p.x, s.area_rect[1] + p.y));
+            s.drop_images(files, at);
+        })
+        .accepts_files(crate::url_action::is_image_file)
         // A capture is never mirrored, whatever the language.
         .dir(Direction::Ltr);
     let [_, _, vw, vh] = s.viewport();

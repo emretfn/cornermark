@@ -194,6 +194,20 @@ fn a_video_file_becomes_a_project_that_exports() {
     let out = dir.path().join("clip-export.mp4");
     export(&gpu(), &project, &folder, ExportSettings::default(), &out, &|_| {}, &AtomicBool::new(false)).expect("exported");
     assert_eq!(make_project(&dir.path().join("notes.txt"), &saves), Err(ImportError::NotAVideo));
+
+    // Stored turned on its side (the track's matrix a quarter turn): refused, as the preview and
+    // the export would show it sideways (Swift `VideoImportError.turned`).
+    let turned = dir.path().join("Turned.mov");
+    let mut bytes = std::fs::read(&movie).unwrap();
+    let at = bytes.windows(4).position(|w| w == b"tkhd").expect("a track header");
+    let times = if bytes[at + 4] == 1 { 32 } else { 20 };
+    let matrix = at + 8 + times + 16;
+    for (i, v) in [0u32, 0x0001_0000, 0, 0xFFFF_0000, 0].into_iter().enumerate() {
+        bytes[matrix + i * 4..matrix + i * 4 + 4].copy_from_slice(&v.to_be_bytes());
+    }
+    std::fs::write(&turned, bytes).unwrap();
+    assert_eq!(make_project(&turned, &saves), Err(ImportError::Turned));
+    assert!(!saves.join("Turned.cornermarkvideo").exists(), "nothing is made");
 }
 
 #[test]

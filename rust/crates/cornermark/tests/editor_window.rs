@@ -423,3 +423,130 @@ fn resize_opens_the_output_scale_panel_and_a_preset_sets_it() {
     assert_eq!(w.find("resize.size").text.as_deref(), Some("Exports at 200 × 150 px"));
     assert_eq!(w.rt.state.rendered().width(), 200, "the export follows the scale");
 }
+
+/// The status bar (Swift `StatusBar`): the source, crop and output sizes and the annotation
+/// count on the leading side, and the zoom with its out, in and fit buttons on the trailing one.
+#[test]
+fn the_status_bar_reads_out_the_sizes_and_zooms() {
+    let mut w = world();
+    let info = |w: &World| w.find("status.info").text.unwrap_or_default();
+    assert_eq!(info(&w), "Source 400 × 300   ·   Output 400 × 300 px   ·   0 annotations");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("100%"));
+    w.click("status.zoomIn");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("125%"));
+    w.click("status.zoomOut");
+    w.click("status.zoomOut");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("80%"));
+    w.click("status.fit");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("100%"), "fitted: never past 100%");
+
+    w.key(Key::Text("a".into()), Mods::default());
+    w.drag((40.0, 40.0), (200.0, 160.0));
+    assert_eq!(info(&w), "Source 400 × 300   ·   Output 400 × 300 px   ·   1 annotation");
+    let crop = cornermark_core::document::EditCommand::SetCrop(Some(cornermark_core::geometry::Rect::new(0.0, 0.0, 200.0, 100.0)));
+    w.rt.state.change_geometry(crop);
+    w.rt.invalidate();
+    w.frame();
+    assert_eq!(info(&w), "Source 400 × 300   ·   Crop 200 × 100   ·   Output 200 × 100 px   ·   1 annotation");
+}
+
+/// A pinch on the canvas zooms it (Swift `CanvasScrollView.magnify`): by 1 + the pinch's change,
+/// and the zoom stays where the fingers left it.
+#[test]
+fn a_pinch_zooms_the_canvas() {
+    let mut w = world();
+    let [x, y, cw, ch] = w.find("editor.canvas").rect;
+    let at = (x + cw / 2.0, y + ch / 2.0);
+    w.rt.pointer_move(at.0, at.1);
+    for (delta, phase) in [(0.0, rune::GesturePhase::Began), (0.5, rune::GesturePhase::Moved), (0.0, rune::GesturePhase::Ended)] {
+        w.rt.magnify_event(rune::MagnifyEvent::new(delta).at(at.0, at.1).phase(phase));
+        w.frame();
+    }
+    assert!((w.rt.state.zoom() - 1.5).abs() < 1e-6, "zoom {}", w.rt.state.zoom());
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("150%"));
+}
+
+/// Picture files dropped on the canvas join it as image annotations (Swift `handleDrop`): each
+/// centred where it landed, the next 24 pixels further on, at most half the picture each way;
+/// the last one is selected with the Select tool. Other files are not taken.
+#[test]
+fn pictures_dropped_on_the_canvas_join_it() {
+    let mut w = world();
+    let dir = std::env::temp_dir().join(format!("cornermark-editor-drop-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b, text) = (dir.join("a.png"), dir.join("b.PNG"), dir.join("notes.txt"));
+    std::fs::write(&a, w.rt.state.png()).unwrap();
+    std::fs::write(&b, w.rt.state.png()).unwrap();
+    std::fs::write(&text, b"not a picture").unwrap();
+    let [cx, cy, _, _] = w.find("editor.canvas").rect;
+    let z = w.rt.state.zoom() as f32;
+    w.rt.drop_files(vec![a, text, b], Some((cx + 200.0 * z, cy + 150.0 * z)));
+    w.frame();
+    let images: Vec<cornermark_core::geometry::Rect> =
+        w.rt.state
+            .model
+            .document()
+            .annotations
+            .iter()
+            .filter_map(|a| match &a.kind {
+                AnnotationKind::Image { rect, .. } => Some(*rect),
+                _ => None,
+            })
+            .collect();
+    use cornermark_core::geometry::Rect;
+    assert_eq!(images, vec![Rect::new(100.0, 75.0, 200.0, 150.0), Rect::new(124.0, 99.0, 200.0, 150.0)]);
+    assert_eq!(w.rt.state.model.tool(), Tool::Select);
+    let last = w.rt.state.model.document().annotations.last().unwrap().id;
+    assert_eq!(w.rt.state.model.selection(), Some(last));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The drag handle in the toolbar (Swift `DragHandleView`) hands other apps the rendered picture
+/// as a PNG file named like a screenshot.
+#[test]
+fn the_drag_handle_writes_the_rendered_png_to_drag() {
+    let w = world();
+    assert!(w.find("toolbar.dragHandle").rect[2] > 0.0);
+    let dir = std::env::temp_dir().join(format!("cornermark-editor-drag-{}", std::process::id()));
+    let file = w.rt.state.drag_file_in(&dir).expect("written");
+    assert_eq!(file.file_name().unwrap().to_str(), Some("Cornermark 2026-12-12 at 10.00.00.png"));
+    assert_eq!(std::fs::read(&file).unwrap(), w.rt.state.png());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Each drag of the Resize slider is one undo step (Swift ends coalescing when tracking ends),
+/// and a click outside the panel closes it (Swift's popover is transient).
+#[test]
+fn the_resize_slider_undoes_a_drag_at_a_time_and_an_outside_click_closes_the_panel() {
+    let mut w = world();
+    let [x, y, gw, gh] = w.find("toolbar.geometry").rect;
+    w.rt.pointer_down(x + gw * 3.5 / 4.0, y + gh / 2.0);
+    w.rt.pointer_up(x + gw * 3.5 / 4.0, y + gh / 2.0);
+    w.frame();
+    let slide = |w: &mut World, from: f32, to: f32| {
+        let [sx, sy, sw, sh] = w.find("resize.scale").rect;
+        let (a, b, my) = (sx + sw * from, sx + sw * to, sy + sh / 2.0);
+        w.rt.pointer_move(a, my);
+        w.rt.pointer_down(a, my);
+        w.frame();
+        w.rt.pointer_move((a + b) / 2.0, my);
+        w.rt.frame(1.0 / 60.0);
+        w.rt.pointer_move(b, my);
+        w.rt.frame(1.0 / 60.0);
+        w.rt.pointer_up(b, my);
+        w.frame();
+    };
+    slide(&mut w, 0.1, 0.5);
+    let first = w.rt.state.model.document().output_scale;
+    slide(&mut w, 0.5, 0.9);
+    assert!(w.rt.state.model.document().output_scale > first);
+    w.rt.state.undo();
+    assert_eq!(w.rt.state.model.document().output_scale, first, "undo takes back the second drag only");
+
+    assert!(w.rt.state.resize_open);
+    let [cx, cy, _, _] = w.find("editor.canvas").rect;
+    w.rt.pointer_down(cx + 5.0, cy + 5.0);
+    w.rt.pointer_up(cx + 5.0, cy + 5.0);
+    w.frame();
+    assert!(!w.rt.state.resize_open, "a click outside closes the panel");
+}

@@ -602,3 +602,9 @@ pub fn file_url_path(path: String) -> String {
 pub fn natural_scrolling() -> bool {
     os::natural_scrolling()
 }
+
+/// Whether the system asks for less motion (macOS Reduce Motion, Swift `DS.Motion.isReduced`;
+/// Windows "Show animations in Windows" turned off). Elsewhere false.
+pub fn reduced_motion() -> bool {
+    os::reduced_motion()
+}

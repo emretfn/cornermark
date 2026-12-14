@@ -873,5 +873,9 @@
   "Copy ({shortcut})": "คัดลอก ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "แยกคลิปที่หัวเล่น ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "การแก้ไขของคุณจะถูกบันทึกเมื่อคุณปิดหน้าต่าง กด {shortcut} เพื่อบันทึกทันที",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "ลูกศรซ้ายและขวาเลื่อนหัวเล่นทีละเฟรม {alt} กับลูกศรซ้ายหรือขวาเลื่อนจุดเริ่มต้นของคลิป {both} เลื่อนจุดสิ้นสุด {shift} ทำให้แต่ละขั้นเท่ากับหนึ่งวินาที"
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "ลูกศรซ้ายและขวาเลื่อนหัวเล่นทีละเฟรม {alt} กับลูกศรซ้ายหรือขวาเลื่อนจุดเริ่มต้นของคลิป {both} เลื่อนจุดสิ้นสุด {shift} ทำให้แต่ละขั้นเท่ากับหนึ่งวินาที",
+  "Zoom out ({shortcut})": "ซูมออก ({shortcut})",
+  "Zoom in ({shortcut})": "ซูมเข้า ({shortcut})",
+  "Fit to window ({shortcut})": "พอดีกับหน้าต่าง ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "ลากภาพที่เรนเดอร์แล้วไปยังตัวสำรวจไฟล์หรือแอปใดก็ได้"
 }

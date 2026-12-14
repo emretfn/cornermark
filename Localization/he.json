@@ -891,5 +891,9 @@
   "Copy ({shortcut})": "העתק ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "פצל קליפ בסמן ההפעלה ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "השינויים שלך נשמרים כשסוגרים את החלון. הקש {shortcut} כדי לשמור עכשיו.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "החצים שמאלה וימינה מזיזים את סמן ההפעלה בפריים אחד. {alt} עם שמאלה או ימינה מזיז את תחילת הקליפ, ו-{both} את סופו. {shift} הופך כל צעד לשנייה."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "החצים שמאלה וימינה מזיזים את סמן ההפעלה בפריים אחד. {alt} עם שמאלה או ימינה מזיז את תחילת הקליפ, ו-{both} את סופו. {shift} הופך כל צעד לשנייה.",
+  "Zoom out ({shortcut})": "הקטן ({shortcut})",
+  "Zoom in ({shortcut})": "הגדל ({shortcut})",
+  "Fit to window ({shortcut})": "התאם לחלון ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "גרור את התמונה המעובדת אל סייר הקבצים או לכל יישום"
 }

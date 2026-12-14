@@ -29,8 +29,8 @@ use crate::capture::output::{self, Hud, Outputs};
 use crate::dispatch::Outcome;
 use crate::hud::Huds;
 use crate::menu::model::{PanelItem, PinSummary};
-use crate::quick_access::Screen;
 use crate::quick_access::model::Card;
+use crate::quick_access::{Desk, Screen};
 use model::{Arrow, Geometry, MenuChoice};
 use view::{PinEvent, PinPane, SHADOW_MARGIN};
 
@@ -45,11 +45,13 @@ pub struct Services {
     pub outputs: Arc<dyn Outputs>,
     /// The pointer's display, where a new pin opens.
     pub screen: Arc<dyn Fn() -> Option<Screen> + Send + Sync>,
+    /// Every display and where it sits, so a pin dragged onto another display moves to it.
+    pub displays: Arc<dyn Fn() -> Vec<(Screen, Desk)> + Send + Sync>,
 }
 
 impl Services {
     pub fn live(outputs: Arc<dyn Outputs>) -> Services {
-        Services { outputs, screen: Arc::new(crate::quick_access::live_screen) }
+        Services { outputs, screen: Arc::new(crate::quick_access::live_screen), displays: Arc::new(crate::quick_access::live_displays) }
     }
 }
 
@@ -74,6 +76,8 @@ struct Entry {
     opacity: f64,
     locked: bool,
     screen: Screen,
+    /// Where `screen` sits on the desktop; `None` when the displays did not list it.
+    desk: Option<Desk>,
     /// The frame when a move or an edge drag began.
     drag_start: Option<Rect>,
 }
@@ -81,6 +85,26 @@ struct Entry {
 impl Entry {
     /// The overlay's rect: the pin plus its shadow margin, in the display's points from its
     /// top-left.
+    /// Moves the pin to the display its middle is over, if that is another one (Swift's pin is a
+    /// window, free to go to any display). The frame keeps its size in points. True if it moved.
+    fn rehome(&mut self, displays: &[(Screen, Desk)]) -> bool {
+        let Some(from) = self.desk else { return false };
+        let f = self.geometry.frame;
+        let (cx, cy) = (f.mid_x(), self.screen.size.1 - f.mid_y());
+        let (x, y) = (from.bounds[0] + cx * from.per_point, from.bounds[1] + cy * from.per_point);
+        let inside = |b: &[f64; 4]| x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3];
+        if inside(&from.bounds) {
+            return false;
+        }
+        let Some((screen, desk)) = displays.iter().find(|(_, d)| inside(&d.bounds)) else { return false };
+        let (cx, cy) = ((x - desk.bounds[0]) / desk.per_point, (y - desk.bounds[1]) / desk.per_point);
+        let (w, h) = (f.width(), f.height());
+        self.geometry.frame = Rect::new(cx - w / 2.0, screen.size.1 - cy - h / 2.0, w, h);
+        self.screen = screen.clone();
+        self.desk = Some(*desk);
+        true
+    }
+
     fn placement(&self) -> [f32; 4] {
         let f = self.geometry.frame;
         let m = SHADOW_MARGIN;
@@ -166,6 +190,11 @@ impl Pins {
         Some((slot_name(n), rect))
     }
 
+    /// The display pin `id` is on.
+    pub fn display(&self, id: u64) -> Option<DisplayTarget> {
+        self.0.with(id, |e| e.screen.target.clone())
+    }
+
     pub fn opacity(&self, id: u64) -> Option<f64> {
         self.0.with(id, |e| e.opacity)
     }
@@ -189,6 +218,7 @@ impl Pins {
 
     pub fn nudge(&self, id: u64, arrow: Arrow, shift: bool) {
         self.0.change(id, |e| e.geometry.nudge(arrow, shift));
+        self.0.settle(id);
     }
 
     pub fn set_opacity(&self, id: u64, value: f64) {
@@ -282,6 +312,23 @@ impl Inner {
         self.show(id, shown);
     }
 
+    /// A move of pin `id` came to rest: over another display, the pin goes to that display.
+    fn settle(&self, id: u64) {
+        let displays = (self.services.displays)();
+        let target = {
+            let mut pins = self.pins();
+            let Some(e) = pins.iter_mut().find(|e| e.id == id) else { return };
+            if !e.rehome(&displays) {
+                return;
+            }
+            e.screen.target.clone()
+        };
+        if let Some(slot) = self.slots.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|s| s.pin == Some(id)) {
+            slot.handle.set_display(target);
+        }
+        self.change(id, |_| {});
+    }
+
     fn show(&self, id: u64, (rect, size, opacity): ([f32; 4], (f64, f64), f64)) {
         let slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
         let Some(slot) = slots.iter().find(|s| s.pin == Some(id)) else { return };
@@ -309,6 +356,7 @@ impl Inner {
             opacity: 1.0,
             locked: false,
             screen: screen.clone(),
+            desk: (self.services.displays)().into_iter().find(|(s, _)| s.target == screen.target).map(|(_, d)| d),
             drag_start: None,
         };
         let rect = entry.placement();
@@ -437,13 +485,18 @@ impl Inner {
                     slot.handle.request_keys();
                 }
             }
-            PinEvent::Moved { dx, dy, ended } => self.change(id, |e| {
-                let start = *e.drag_start.get_or_insert(e.geometry.frame);
-                e.geometry.frame = start.offset_by(dx, -dy);
+            PinEvent::Moved { dx, dy, ended } => {
+                self.change(id, |e| {
+                    let start = *e.drag_start.get_or_insert(e.geometry.frame);
+                    e.geometry.frame = start.offset_by(dx, -dy);
+                    if ended {
+                        e.drag_start = None;
+                    }
+                });
                 if ended {
-                    e.drag_start = None;
+                    self.settle(id);
                 }
-            }),
+            }
             PinEvent::Resized { sx, sy, dx, dy, ended } => self.change(id, |e| {
                 let start = *e.drag_start.get_or_insert(e.geometry.frame);
                 e.geometry.resize_from(start, sx, -sy, dx, -dy);
@@ -457,7 +510,10 @@ impl Inner {
             }
             PinEvent::Scrolled { amount, option: false } => self.change(id, |e| e.geometry.zoom(amount.exp())),
             PinEvent::Magnified(delta) => self.change(id, |e| e.geometry.zoom(1.0 + delta)),
-            PinEvent::Nudge(arrow, shift) => self.change(id, |e| e.geometry.nudge(arrow, shift)),
+            PinEvent::Nudge(arrow, shift) => {
+                self.change(id, |e| e.geometry.nudge(arrow, shift));
+                self.settle(id);
+            }
             PinEvent::Hover(_) => {}
             PinEvent::Close => self.close(id),
             PinEvent::Menu(choice) => match choice {

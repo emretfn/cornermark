@@ -16,7 +16,7 @@ fn failure(e: screen::ScreenError) -> CaptureFailure {
     match e {
         screen::ScreenError::PermissionDenied => CaptureFailure::PermissionDenied,
         screen::ScreenError::NoDisplay => CaptureFailure::NoDisplay,
-        screen::ScreenError::Unsupported => CaptureFailure::Other("Capture is not available on this system yet".into()),
+        screen::ScreenError::Unsupported => CaptureFailure::Other("Capture is not available on this system".into()),
         screen::ScreenError::Other(why) => CaptureFailure::Other(why),
     }
 }

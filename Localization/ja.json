@@ -873,5 +873,9 @@
   "Copy ({shortcut})": "コピー ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "再生ヘッドの位置でクリップを分割 ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "編集内容はウィンドウを閉じると保存されます。今すぐ保存するには{shortcut}を押してください。",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "左右矢印キーで再生ヘッドを1フレーム移動します。{alt}キーと左右矢印キーでクリップの開始位置、{both}キーで終了位置を移動します。{shift}キーを押すと1回の移動が1秒になります。"
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "左右矢印キーで再生ヘッドを1フレーム移動します。{alt}キーと左右矢印キーでクリップの開始位置、{both}キーで終了位置を移動します。{shift}キーを押すと1回の移動が1秒になります。",
+  "Zoom out ({shortcut})": "縮小 ({shortcut})",
+  "Zoom in ({shortcut})": "拡大 ({shortcut})",
+  "Fit to window ({shortcut})": "ウインドウに合わせる ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "レンダリングされた画像をエクスプローラーやほかのアプリにドラッグ"
 }

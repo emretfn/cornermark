@@ -882,5 +882,9 @@
   "Copy ({shortcut})": "Kopiera ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Dela klipp vid spelhuvudet ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Dina ändringar sparas när du stänger fönstret. Tryck på {shortcut} för att spara nu.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Vänster och Höger flyttar spelhuvudet en bildruta. {alt} med Vänster eller Höger flyttar klippets början, {both} dess slut. Med {shift} blir varje steg en sekund."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Vänster och Höger flyttar spelhuvudet en bildruta. {alt} med Vänster eller Höger flyttar klippets början, {both} dess slut. Med {shift} blir varje steg en sekund.",
+  "Zoom out ({shortcut})": "Zooma ut ({shortcut})",
+  "Zoom in ({shortcut})": "Zooma in ({shortcut})",
+  "Fit to window ({shortcut})": "Anpassa till fönster ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Dra den färdiga bilden till Utforskaren eller valfri app"
 }

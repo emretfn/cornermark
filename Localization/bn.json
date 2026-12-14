@@ -882,5 +882,9 @@
   "Copy ({shortcut})": "কপি করুন ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "প্লেহেডে ক্লিপ ভাগ করুন ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "উইন্ডো বন্ধ করলে আপনার সম্পাদনা সংরক্ষিত হয়। এখনই সংরক্ষণ করতে {shortcut} চাপুন।",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "বাঁ ও ডান তীর প্লেহেডকে এক ফ্রেম সরায়। {alt}-সহ বাঁ বা ডান তীর ক্লিপের শুরু সরায়, {both} এর শেষ সরায়। {shift} দিলে প্রতিটি ধাপ এক সেকেন্ড হয়।"
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "বাঁ ও ডান তীর প্লেহেডকে এক ফ্রেম সরায়। {alt}-সহ বাঁ বা ডান তীর ক্লিপের শুরু সরায়, {both} এর শেষ সরায়। {shift} দিলে প্রতিটি ধাপ এক সেকেন্ড হয়।",
+  "Zoom out ({shortcut})": "জুম আউট করুন ({shortcut})",
+  "Zoom in ({shortcut})": "জুম ইন করুন ({shortcut})",
+  "Fit to window ({shortcut})": "উইন্ডোর মাপে আনুন ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "রেন্ডার করা ছবিটি ফাইল এক্সপ্লোরার বা যেকোনো অ্যাপে ড্র্যাগ করুন"
 }

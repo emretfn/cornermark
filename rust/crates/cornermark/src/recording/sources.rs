@@ -6,10 +6,10 @@
 //! and allowed. A refused source is written off, so the panel and Settings agree, and the note says
 //! how to allow it.
 //!
-//! Each source reaches its permission through a seam its ticket fills ([`SourceToggles::set_access`]):
-//! R3 the microphone and system audio, R4 the camera, R5 clicks and keystrokes (Input Monitoring).
-//! Until then the toggle stays off, the note says nothing about it, and a click says it is not
-//! available yet.
+//! Each source reaches its permission through a seam the recorder fills at launch
+//! ([`SourceToggles::set_access`]): the microphone and system audio, the camera, clicks and
+//! keystrokes (Input Monitoring). A source without one (a test that leaves it out) stays off, the
+//! note says nothing about it, and a click logs that it is unavailable.
 
 use std::sync::{Arc, Mutex};
 
@@ -26,21 +26,12 @@ pub enum PermissionAnswer {
     NotAsked,
 }
 
-/// One source's permission, as its ticket reads and asks for it.
+/// One source's permission, as the recorder reads and asks for it.
 pub trait SourceAccess: Send + Sync {
     /// `None` for a source that needs no permission beyond Screen Recording (system audio).
     fn answer(&self) -> Option<PermissionAnswer>;
     /// Asks the system; `done(granted)` may run on any thread.
     fn request(&self, done: Box<dyn FnOnce(bool) + Send>);
-}
-
-/// The ticket that brings each source.
-pub fn source_ticket(source: RecordingSource) -> &'static str {
-    match source {
-        RecordingSource::Microphone | RecordingSource::SystemAudio => "R3",
-        RecordingSource::Camera => "R4",
-        RecordingSource::Clicks | RecordingSource::Keystrokes => "R5",
-    }
 }
 
 /// Whether the settings ask for `source`.
@@ -171,7 +162,7 @@ impl SourceToggles {
     /// A click on `source`'s toggle (Swift `toggle`).
     pub fn toggle(&self, source: RecordingSource) {
         let Some(access) = self.access(source) else {
-            crate::links::log(&format!("recording panel source={}: not available yet ({})", source.raw(), source_ticket(source)));
+            crate::log::error(&format!("recording panel source={}: unavailable", source.raw()));
             return;
         };
         if self.state().on.contains(&source) {

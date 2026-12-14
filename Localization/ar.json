@@ -918,5 +918,9 @@
   "Copy ({shortcut})": "نسخ ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "تقسيم المقطع عند رأس التشغيل ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "تُحفظ تعديلاتك عند إغلاق النافذة. اضغط على {shortcut} للحفظ الآن.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "ينقل السهمان الأيسر والأيمن رأس التشغيل إطارًا واحدًا. ينقل {alt} مع السهم الأيسر أو الأيمن بداية المقطع، و{both} نهايته. يجعل {shift} كل خطوة ثانية واحدة."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "ينقل السهمان الأيسر والأيمن رأس التشغيل إطارًا واحدًا. ينقل {alt} مع السهم الأيسر أو الأيمن بداية المقطع، و{both} نهايته. يجعل {shift} كل خطوة ثانية واحدة.",
+  "Zoom out ({shortcut})": "تصغير ({shortcut})",
+  "Zoom in ({shortcut})": "تكبير ({shortcut})",
+  "Fit to window ({shortcut})": "ملاءمة للنافذة ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "اسحب الصورة الناتجة إلى مستكشف الملفات أو أي تطبيق"
 }

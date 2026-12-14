@@ -36,7 +36,11 @@ fn a_pin_takes_keys_drags_zooms_and_closes_from_its_overlay() {
     let huds = cornermark::hud::Huds::new(app.handle());
     let screen =
         || Some(Screen { target: rune::DisplayTarget::Primary, size: (1440.0, 900.0), visible: Rect::new(0.0, 70.0, 1440.0, 805.0) });
-    let pins = cornermark::pins::install(&mut app, huds, Services { outputs: Arc::new(NoClipboard), screen: Arc::new(screen) });
+    let pins = cornermark::pins::install(
+        &mut app,
+        huds,
+        Services { outputs: Arc::new(NoClipboard), screen: Arc::new(screen), displays: Arc::new(Vec::new) },
+    );
     let first = pins.pin(Bitmap::filled(400, 300, [77, 153, 230, 255]), 1.0).unwrap();
     let second = pins.pin(Bitmap::filled(100, 80, [230, 120, 40, 255]), 1.0).unwrap();
     let locked = pins.pin(Bitmap::filled(100, 80, [40, 200, 120, 255]), 1.0).unwrap();

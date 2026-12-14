@@ -422,7 +422,7 @@ impl VideoEditorWindow {
     }
 
     /// Closes the open undo step, so the next change starts its own.
-    pub(super) fn end_coalescing(&mut self) {
+    pub(crate) fn end_coalescing(&mut self) {
         self.coalescing = None;
     }
 

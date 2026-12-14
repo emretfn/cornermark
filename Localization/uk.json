@@ -900,5 +900,9 @@
   "Copy ({shortcut})": "Копіювати ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Розділити кліп у позиції відтворення ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Зміни зберігаються, коли ви закриваєте вікно. Натисніть {shortcut}, щоб зберегти зараз.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрілки ліворуч і праворуч переміщують позицію відтворення на кадр. {alt} зі стрілкою ліворуч або праворуч зсуває початок кліпу, {both} — його кінець. Із {shift} кожен крок дорівнює секунді."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрілки ліворуч і праворуч переміщують позицію відтворення на кадр. {alt} зі стрілкою ліворуч або праворуч зсуває початок кліпу, {both} — його кінець. Із {shift} кожен крок дорівнює секунді.",
+  "Zoom out ({shortcut})": "Зменшити ({shortcut})",
+  "Zoom in ({shortcut})": "Збільшити ({shortcut})",
+  "Fit to window ({shortcut})": "За розміром вікна ({shortcut})",
+  "Drag the rendered image into Explorer or any app": "Перетягніть готове зображення у Провідник або будь-яку програму"
 }

@@ -89,6 +89,17 @@ impl Slider {
 
     /// `on_change` gets each new value while dragging and on each arrow key.
     pub fn build<S: 'static>(self, t: Theme, on_change: impl Fn(&mut S, f64, &mut Tx) + Clone + 'static) -> El {
+        self.build_ending(t, on_change, |_: &mut S, _: &mut Tx| {})
+    }
+
+    /// [`Slider::build`], and `on_end` once a drag lets go (AppKit's `trackingDidEnd`), so one
+    /// drag can be one undo step.
+    pub fn build_ending<S: 'static>(
+        self,
+        t: Theme,
+        on_change: impl Fn(&mut S, f64, &mut Tx) + Clone + 'static,
+        on_end: impl Fn(&mut S, &mut Tx) + 'static,
+    ) -> El {
         let i = self.interaction;
         let state = i.state();
         let disabled = i.is_disabled();
@@ -134,13 +145,16 @@ impl Slider {
         let unit = steps.map_or(span / 20.0, |n| span / (n - 1) as f64);
         s.focusable(true)
             .on_drag(move |st: &mut S, d: &mut rune::Drag, tx: &mut Tx| {
-                if d.cancelled() || d.w <= 0.0 {
-                    return;
+                let ended = d.phase == rune::Phase::Up;
+                if !d.cancelled() && d.w > 0.0 {
+                    let reach = (d.x / d.w).clamp(0.0, 1.0) as f64;
+                    // The value grows toward the left in a right-to-left language.
+                    let reach = if rtl { 1.0 - reach } else { reach };
+                    drag_change(st, settle(min + reach * span), tx);
                 }
-                let reach = (d.x / d.w).clamp(0.0, 1.0) as f64;
-                // The value grows toward the left in a right-to-left language.
-                let reach = if rtl { 1.0 - reach } else { reach };
-                drag_change(st, settle(min + reach * span), tx);
+                if ended {
+                    on_end(st, tx);
+                }
             })
             // Keys (Swift `Slider.keyDown`): an arrow steps a twentieth of the range or one mark,
             // Shift five times as far (not on a stepped slider); the value grows toward the left in a
