@@ -52,6 +52,8 @@ pub struct ZoomState {
     pub lane_keys: bool,
     /// Where the pointer rests over the zoom lane (timeline x), with no press under way.
     pub hover: Option<f64>,
+    /// Animation Settings shows in place of the picked zoom's settings.
+    pub animation_open: bool,
 }
 
 pub fn mode_title(mode: ZoomMode) -> String {
@@ -90,7 +92,11 @@ mod menu_item {
     pub const DUPLICATE: &str = "zoom.duplicate";
     pub const REMOVE: &str = "zoom.remove";
     pub const REMOVE_ALL: &str = "zoom.removeAll";
+    pub const ANIMATION: &str = "zoom.animation";
 }
+
+/// Animation Settings' catch-up range, in seconds to settle (Swift `settleRange`).
+const SETTLE_RANGE: (f64, f64) = (0.3, 1.5);
 
 impl VideoEditorWindow {
     /// The project's zooms as the lane edits them: ordered, apart, inside the finished video.
@@ -139,6 +145,9 @@ impl VideoEditorWindow {
         self.zooms.selected = id.filter(|id| self.project.edits.zooms.iter().any(|z| z.id == *id));
         if self.zooms.selected.is_some() {
             self.timeline.selection = None;
+        } else {
+            // Animation Settings needs a picked zoom (Swift `openZoomAnimation`).
+            self.zooms.animation_open = false;
         }
     }
 
@@ -250,6 +259,8 @@ impl VideoEditorWindow {
                 .item(PopupItem::new(menu_item::APPLY_ALL, tr("Apply Level to All")).enabled(lane.zooms().len() > 1))
                 .submenu(tr("Mode"), modes)
                 .separator()
+                .item(PopupItem::new(menu_item::ANIMATION, tr("Animation Settings…")))
+                .separator()
                 .item(PopupItem::new(menu_item::SPLIT, tr("Split at Playhead")).enabled(lane.splitting(id, self.playhead()).is_some()))
                 .item(PopupItem::new(menu_item::DUPLICATE, tr("Duplicate")).enabled(lane.duplicating(id).is_some()))
                 .separator()
@@ -276,6 +287,10 @@ impl VideoEditorWindow {
                 }
                 menu_item::REMOVE => self.remove_zoom(id),
                 menu_item::REMOVE_ALL => self.remove_all_zooms(),
+                menu_item::ANIMATION => {
+                    self.select_zoom(Some(id));
+                    self.zooms.animation_open = true;
+                }
                 _ => {}
             }
         }
@@ -294,8 +309,18 @@ impl VideoEditorWindow {
         true
     }
 
-    /// Esc: lets the picked zoom go; false when none is picked.
+    /// Every zoom's animation (Swift `setZoomAnimation`); `key` folds a slider drag into one step.
+    pub fn set_zoom_animation(&mut self, animation: cornermark_core::project::ZoomAnimation, key: Option<String>) {
+        let mut edits = self.project.edits.clone();
+        edits.zoom_animation = animation;
+        self.commit(edits, key, None, None);
+    }
+
+    /// Esc: closes Animation Settings, else lets the picked zoom go; false when neither is open.
     pub fn escape_zoom(&mut self) -> bool {
+        if std::mem::take(&mut self.zooms.animation_open) {
+            return true;
+        }
         if self.zooms.selected.take().is_some() {
             return true;
         }
@@ -557,6 +582,134 @@ fn block(s: &VideoEditorWindow, zoom: &Zoom, i: usize, x: f32, w: f32, h: f32, t
     b
 }
 
+/// Animation Settings (Swift `ZoomAnimationPanel`), in place of the picked zoom's settings: the
+/// length of a move into or out of a zoom, and how a Follow Cursor zoom keeps up with the pointer.
+fn animation_panel(s: &VideoEditorWindow, t: Theme, inner: f32, label_width: f32, readout_width: f32) -> El {
+    use cornermark_core::project::ZoomAnimation;
+    let a = s.project.edits.zoom_animation;
+    let seconds = |v: f64| tr_args("{value} s", &[("value", v.into())]);
+    let slider_width = inner - label_width - space::S8 - readout_width;
+    let label = |name: String| text(name).font(type_::CAPTION).color(t.c(Role::TextSecondary)).w(label_width).truncate();
+    let note = |words: String, key: &'static str| text(words).font(type_::CAPTION).color(t.c(Role::TextSecondary)).wrap().w(inner).key(key);
+    let heading = |words: String| text(words).font(type_::CAPTION_STRONG).color(t.c(Role::TextPrimary));
+    let end = |s: &mut VideoEditorWindow, _: &mut Tx| s.end_coalescing();
+    let line = |name: String, slider: El, shown: String, help: String| {
+        row().h(size::CONTROL).items_center().help(help).child(label(name)).child(
+            row()
+                .gap(space::S8)
+                .items_center()
+                .child(slider)
+                .child(text(shown).font(type_::READOUT).color(t.c(Role::TextSecondary)).w(readout_width).a11y_hidden()),
+        )
+    };
+    let duration = Slider::new(tr("Zoom move duration"), a.duration, ZoomAnimation::DURATION_RANGE.0, ZoomAnimation::DURATION_RANGE.1)
+        .value_text(seconds(a.duration))
+        .width(slider_width)
+        .build_ending(
+            t,
+            |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
+                let mut next = s.project.edits.zoom_animation;
+                // Hundredths of a second, the precision the readout shows.
+                next.duration = (v * 100.0).round() / 100.0;
+                s.set_zoom_animation(next, Some("zoomAnimation.duration".into()));
+                tx.instant();
+            },
+            end,
+        )
+        .key("video.zoomAnimation.duration");
+    let hold = Slider::new(tr("Hold area"), a.dead_zone, ZoomAnimation::DEAD_ZONE_RANGE.0, ZoomAnimation::DEAD_ZONE_RANGE.1)
+        .value_text(level(a.dead_zone))
+        .width(slider_width)
+        .build_ending(
+            t,
+            |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
+                let mut next = s.project.edits.zoom_animation;
+                next.dead_zone = (v * 20.0).round() / 20.0;
+                s.set_zoom_animation(next, Some("zoomAnimation.deadZone".into()));
+                tx.instant();
+            },
+            end,
+        )
+        .key("video.zoomAnimation.holdArea");
+    let settling = a.settle_time().clamp(SETTLE_RANGE.0, SETTLE_RANGE.1);
+    let catch_up = Slider::new(tr("Catch-up time"), settling, SETTLE_RANGE.0, SETTLE_RANGE.1)
+        .value_text(seconds(settling))
+        .width(slider_width)
+        .build_ending(
+            t,
+            |s: &mut VideoEditorWindow, v: f64, tx: &mut Tx| {
+                let mut next = s.project.edits.zoom_animation;
+                let seconds = (v * 100.0).round() / 100.0;
+                // The default's rate settles in 0.678 s, which the readout rounds to 0.68; landing
+                // there gives the default back exactly.
+                let default = ZoomAnimation::default();
+                next.drift_rate = if (seconds - default.settle_time()).abs() < 0.005 {
+                    default.drift_rate
+                } else {
+                    ZoomAnimation::drift_rate_settling(seconds)
+                };
+                s.set_zoom_animation(next, Some("zoomAnimation.catchUp".into()));
+                tx.instant();
+            },
+            end,
+        )
+        .key("video.zoomAnimation.catchUp");
+    let reset = Button::new(tr("Reset to Defaults"))
+        .variant(ButtonVariant::Ghost)
+        .size(ComponentSize::Small)
+        .disabled(a == ZoomAnimation::default())
+        .build(t)
+        .key("video.zoomAnimation.reset")
+        .on_press(|s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.set_zoom_animation(ZoomAnimation::default(), None);
+            tx.instant();
+        });
+    let done = Button::new(tr("Done"))
+        .variant(ButtonVariant::Secondary)
+        .size(ComponentSize::Small)
+        .build(t)
+        .key("video.zoomAnimation.done")
+        .on_press(|s: &mut VideoEditorWindow, tx: &mut Tx| {
+            s.zooms.animation_open = false;
+            tx.instant();
+        });
+    col()
+        .key("video.zoomAnimation.panel")
+        .w(inner)
+        .gap(space::S8)
+        .role("group")
+        .label(tr("Animation Settings"))
+        .child(text(tr("Animation Settings")).font(type_::HEADING).color(t.c(Role::TextPrimary)).key("video.zoomAnimation.title"))
+        .child(text(tr("Applies to every zoom in this video.")).font(type_::CAPTION).color(t.c(Role::TextSecondary)).wrap().w(inner))
+        .child(heading(tr("Zoom in and out")))
+        .child(line(
+            tr("Duration"),
+            duration,
+            seconds(a.duration),
+            tr("Seconds for each move into or out of a zoom. Zooms closer than two moves hand over without returning to 100%."),
+        ))
+        .child(note(tr("How long the camera takes to zoom in or out."), "video.zoomAnimation.moveNote"))
+        .child(cornermark_design::Separator::horizontal().build(t).w(inner))
+        .child(heading(tr("Follow Cursor")))
+        .child(line(
+            tr("Hold area"),
+            hold,
+            level(a.dead_zone),
+            tr("The share of the view the pointer moves in before a Follow Cursor zoom pans."),
+        ))
+        .child(line(
+            tr("Catch-up"),
+            catch_up,
+            seconds(settling),
+            tr("Seconds a Follow Cursor zoom takes to catch up after the pointer leaves the hold area."),
+        ))
+        .child(note(
+            tr("The pointer moves freely inside the hold area. Once it leaves, the camera catches up in about this time."),
+            "video.zoomAnimation.followNote",
+        ))
+        .child(row().w(inner).child(reset).child(el().grow(1.0)).child(done))
+}
+
 /// The picked zoom's settings, in place of the settings column's sections (Swift `ZoomPanel`).
 pub fn panel(
     s: &VideoEditorWindow,
@@ -567,6 +720,9 @@ pub fn panel(
     label_width: f32,
     readout_width: f32,
 ) -> El {
+    if s.zooms.animation_open {
+        return animation_panel(s, t, inner, label_width, readout_width);
+    }
     let id = zoom.id;
     let shown = level(zoom.scale);
     let slider = Slider::new(tr("Zoom level"), zoom.scale, Zoom::SCALE_RANGE.0, Zoom::SCALE_RANGE.1)
@@ -650,4 +806,15 @@ pub fn panel(
                 .help(mode_detail(zoom.mode)),
         )
         .child(row().gap(space::S8).child(apply).child(remove))
+        .child(
+            Button::new(tr("Animation Settings…"))
+                .variant(ButtonVariant::Ghost)
+                .size(ComponentSize::Small)
+                .build(t)
+                .key("video.zoom.animation")
+                .on_press(|s: &mut VideoEditorWindow, tx: &mut Tx| {
+                    s.zooms.animation_open = true;
+                    tx.instant();
+                }),
+        )
 }

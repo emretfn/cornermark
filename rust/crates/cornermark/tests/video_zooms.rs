@@ -260,6 +260,8 @@ fn a_zoom_has_a_right_click_menu() {
             "Apply Level to All (off)",
             "Mode >",
             "-",
+            "Animation Settings…",
+            "-",
             "Split at Playhead (off)",
             "Duplicate",
             "-",
@@ -342,4 +344,25 @@ fn hovering_the_zoom_lane_shows_the_zoom_a_click_would_add() {
     w.rt.pointer_move(x + 1.0, y);
     w.frame();
     assert!(w.rt.state.timeline.over_edge, "the resize pointer over a zoom's edge");
+}
+
+/// Animation Settings (Swift `ZoomAnimationPanel`): how long a move into or out of a zoom takes,
+/// the hold area and catch-up of Follow Cursor, for every zoom; Reset to Defaults and Done.
+#[test]
+fn animation_settings_tune_every_zoom_and_reset() {
+    use cornermark_core::project::ZoomAnimation;
+    let Some(mut w) = world(120) else { return };
+    let a = w.rt.state.add_zoom(0.5, Some(1.5)).unwrap();
+    w.rt.update(move |s, _| s.zoom_menu_pick(a, "zoom.animation"));
+    w.frame();
+    assert!(w.find_opt("video.zoomAnimation.panel").is_some());
+    assert!(w.find("video.zoomAnimation.reset").disabled, "nothing to reset at the defaults");
+    w.rt.update(|s, _| s.set_zoom_animation(ZoomAnimation::new(1.2, 0.25, 7.0), None));
+    w.frame();
+    assert!(!w.find("video.zoomAnimation.reset").disabled);
+    w.click("video.zoomAnimation.reset");
+    assert_eq!(w.rt.state.project.edits.zoom_animation, ZoomAnimation::default());
+    w.click("video.zoomAnimation.done");
+    assert!(w.find_opt("video.zoomAnimation.panel").is_none());
+    assert!(w.find_opt("video.zoom.panel").is_some(), "the zoom's settings again");
 }
