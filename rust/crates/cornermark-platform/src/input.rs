@@ -32,6 +32,24 @@ pub struct RawKey {
     pub secure: bool,
 }
 
+/// Answers whether a password field has the keyboard focus. Windows has no secure-input flag, so
+/// its keyboard hook asks UI Automation (`IsPassword` of the focused element) for every key;
+/// tests give a fake.
+pub trait FocusProbe {
+    fn password_field_focused(&self) -> bool;
+}
+
+/// `key`, marked secure and stripped of its characters when `focus` says a password field has
+/// the focus, the way macOS reports a key while secure input is on. A key already secure stays so.
+pub fn guard_key(mut key: RawKey, focus: &dyn FocusProbe) -> RawKey {
+    if key.secure || focus.password_field_focused() {
+        key.secure = true;
+        key.base.clear();
+        key.typed.clear();
+    }
+    key
+}
+
 /// One click or key press.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RawInput {

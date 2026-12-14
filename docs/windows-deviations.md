@@ -73,7 +73,7 @@ Open questions the maintainer has to answer (wording, a security gap, settings t
 | Sound tracks in the MP4 | AAC through AVAssetWriter, fragmented like the video. | Microsoft's AAC encoder through the sink writer, fed 16-bit PCM (it takes no float), no fragments; the mix passes the H.264 samples through. | Media Foundation's AAC encoder takes only 16-bit PCM. | [R3] |
 | Recovering a cut-off recording | At the next launch the journal's fragmented MP4 is rewritten up to its last whole second, and a project gets its `project.json` back. | The same journal; whole fragments are copied into a plain MP4 through Media Foundation. A file without fragments (a system whose Media Foundation has no fragmented writer) cannot be read when cut off, so its entry is dropped with a log line. | Media Foundation can only read back what it wrote as fragments. | [R7], [W3] |
 | Clicks and keystrokes: watching | A listen-only `CGEventTap`, only with Input Monitoring (the recording panel's toggle asks once). | Low-level hooks (`WH_MOUSE_LL`, `WH_KEYBOARD_LL`) on a thread of their own; the toggles read Allowed and nothing is asked. Key repeats are detected by the key still being held. | Windows has no permission for low-level hooks; its hook reports no repeats. | [R5] |
-| Clicks and keystrokes: password fields | No key is kept while secure input is on (a password field has the focus). | Windows has no secure-input flag: with All keys, keys typed into a password field are recorded. Shortcuts only (the default) keeps only Ctrl/Win shortcuts. See [Maintainer decisions](#maintainer-decisions). | Windows has no secure-input flag. | [R5] |
+| Clicks and keystrokes: password fields | No key is kept while secure input is on (a password field has the focus). | No key is kept while the focused element is a password field: every key is checked against UI Automation's `IsPassword` (decided 2026-12-14). Fields that don't report `IsPassword` (some custom-drawn ones) are not caught. | Windows has no secure-input flag. | [R5] |
 | Text recognition: lines and boxes | Vision gives each block of text its own line, its box padded around it. | Windows.Media.Ocr gives a row's words as one line; Cornermark splits it where two words are more than twice the line's height apart, so columns read as on macOS. A line's box is the box around its words' ink, a little smaller than Vision's; reading order and copied text do not change. | Windows OCR groups by row, not by block. | [W5] |
 | Text recognition: QR codes | Vision reads QR codes. | A pure-Rust decoder (`rqrr`). Pictures larger than `OcrEngine.MaxImageDimension` are shrunk for the text (not for QR codes); transparent pixels read as white. | Windows has no QR decoder for a still picture (its barcode API needs a scanner device). | [W5] |
 | Opening pictures | ImageIO reads every image type and its resolution. | PNG and JPEG are read by the app; other types go through WIC (HEIC needs Microsoft's HEIF extension, as in Photos). A file without a resolution reads 96 dpi (1×, as 72 dpi is on macOS). | WIC is Windows' image codec layer. | [E4] |
@@ -174,9 +174,8 @@ desktop. Walk through it on a Windows 11 machine (and Windows 10 where noted), w
      only shows keys pressed with Command or Control."
 2. **Modifier names are not localized.** Windows labels read Ctrl/Alt/Shift/Win in every language (German Windows
    prints "Strg"). Keep, or add per-language key names?
-3. **Password fields and All keys** ([R5]). Windows has no secure-input flag, so with All keys on, a password typed
-   during a recording ends up in the video. Options: check UI Automation's `IsPassword` on the focused element, or
-   allow only Shortcuts only on Windows.
+3. **Password fields and All keys** ([R5]). Decided 2026-12-14: keys typed while UI Automation reports a focused
+   password field are dropped, as macOS does with secure input; All keys stays.
 4. **Settings that do nothing on Windows.** Play a sound, Window shadow (and Option), Hide notifications and Keep
    desktop icons out of the video still show on Windows with no effect. Hide them on Windows, or keep the panes the
    same on both platforms?
