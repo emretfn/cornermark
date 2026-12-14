@@ -891,5 +891,8 @@
   "Copy ({shortcut})": "Kopiraj ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Podijeli isječak na mjestu glave za reprodukciju ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Izmjene se spremaju kad zatvorite prozor. Pritisnite {shortcut} kako biste spremili odmah.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Strelice lijevo i desno pomiču glavu za reprodukciju za jedan kadar. {alt} sa strelicom lijevo ili desno pomiče početak isječka, {both} njegov kraj. Uz tipku {shift} svaki je korak jedna sekunda."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Strelice lijevo i desno pomiču glavu za reprodukciju za jedan kadar. {alt} sa strelicom lijevo ili desno pomiče početak isječka, {both} njegov kraj. Uz tipku {shift} svaki je korak jedna sekunda.",
+  "Zoom out ({shortcut})": "Smanji ({shortcut})",
+  "Zoom in ({shortcut})": "Povećaj ({shortcut})",
+  "Fit to window ({shortcut})": "Prilagodi prozoru ({shortcut})"
 }

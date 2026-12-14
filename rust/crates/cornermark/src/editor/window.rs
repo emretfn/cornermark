@@ -238,13 +238,14 @@ impl EditorWindow {
         self.refresh();
     }
 
-    /// The canvas area in window points: the window less the toolbar, the property bar and,
-    /// with the Background tool, the panel. Derived from the window, so the canvas fits in the
-    /// same layout that shows or hides the panel.
+    /// The canvas area in window points: the window less the toolbar, the property bar, the
+    /// status bar and, with the Background tool, the panel. Derived from the window, so the
+    /// canvas fits in the same layout that shows or hides the panel.
     pub fn viewport(&self) -> [f32; 4] {
         let top = TOOLBAR + 1.0 + bars::HEIGHT + 1.0;
+        let bottom = 1.0 + super::status::HEIGHT;
         let panel = if self.model.tool() == Tool::Background { panel::WIDTH } else { 0.0 };
-        [0.0, top, (self.window_size.0 - panel).max(0.0), (self.window_size.1 - top).max(0.0)]
+        [0.0, top, (self.window_size.0 - panel).max(0.0), (self.window_size.1 - top - bottom).max(0.0)]
     }
 
     /// Screen points per canvas pixel: fitted into the canvas area less its margins, at most 1,
@@ -609,6 +610,8 @@ fn view(s: &EditorWindow, cx: &mut Cx<EditorWindow>) -> El {
         .child(bars::property_bar(s, cx, t))
         .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
         .child(body)
+        .child(el().h(1.0).w_full().fill(t.c(Role::Separator)))
+        .child(super::status::status_bar(s, t))
         .child(if s.resize_open { resize_panel(s, t) } else { el() })
         .child(el().absolute(0.0, 0.0).w_full().h_full().overlay_target(MENU_LAYER))
 }

@@ -882,5 +882,8 @@
   "Copy ({shortcut})": "Копирай ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Раздели клипа при маркера за възпроизвеждане ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Редакциите ви се запазват, когато затворите прозореца. Натиснете {shortcut}, за да запазите сега.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелките наляво и надясно местят маркера за възпроизвеждане с един кадър. {alt} със стрелка наляво или надясно мести началото на клипа, {both} – края му. {shift} прави всяка стъпка една секунда."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелките наляво и надясно местят маркера за възпроизвеждане с един кадър. {alt} със стрелка наляво или надясно мести началото на клипа, {both} – края му. {shift} прави всяка стъпка една секунда.",
+  "Zoom out ({shortcut})": "Намали ({shortcut})",
+  "Zoom in ({shortcut})": "Увеличи ({shortcut})",
+  "Fit to window ({shortcut})": "Побиране в прозореца ({shortcut})"
 }

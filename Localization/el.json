@@ -882,5 +882,8 @@
   "Copy ({shortcut})": "Αντιγραφή ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Διαχωρισμός κλιπ στην κεφαλή αναπαραγωγής ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Οι αλλαγές σας αποθηκεύονται όταν κλείνετε το παράθυρο. Πατήστε {shortcut} για αποθήκευση τώρα.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Τα πλήκτρα Αριστερά και Δεξιά μετακινούν την κεφαλή αναπαραγωγής κατά ένα καρέ. Το {alt} με Αριστερά ή Δεξιά μετακινεί την αρχή του κλιπ και το {both} το τέλος του. Με το {shift} κάθε βήμα είναι ένα δευτερόλεπτο."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Τα πλήκτρα Αριστερά και Δεξιά μετακινούν την κεφαλή αναπαραγωγής κατά ένα καρέ. Το {alt} με Αριστερά ή Δεξιά μετακινεί την αρχή του κλιπ και το {both} το τέλος του. Με το {shift} κάθε βήμα είναι ένα δευτερόλεπτο.",
+  "Zoom out ({shortcut})": "Σμίκρυνση ({shortcut})",
+  "Zoom in ({shortcut})": "Μεγέθυνση ({shortcut})",
+  "Fit to window ({shortcut})": "Προσαρμογή στο παράθυρο ({shortcut})"
 }

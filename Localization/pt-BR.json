@@ -891,5 +891,8 @@
   "Copy ({shortcut})": "Copiar ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Dividir clipe no indicador de reprodução ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Suas edições são salvas quando você fecha a janela. Pressione {shortcut} para salvar agora.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "As setas para a esquerda e para a direita movem o indicador de reprodução um quadro. {alt} com essas setas move o início do clipe; {both}, o fim. Com {shift}, cada passo é de um segundo."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "As setas para a esquerda e para a direita movem o indicador de reprodução um quadro. {alt} com essas setas move o início do clipe; {both}, o fim. Com {shift}, cada passo é de um segundo.",
+  "Zoom out ({shortcut})": "Reduzir ({shortcut})",
+  "Zoom in ({shortcut})": "Ampliar ({shortcut})",
+  "Fit to window ({shortcut})": "Ajustar à janela ({shortcut})"
 }

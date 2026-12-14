@@ -882,5 +882,8 @@
   "Copy ({shortcut})": "Másolás ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Klip felosztása a lejátszófejnél ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "A módosítások az ablak bezárásakor mentődnek. Azonnali mentéshez nyomja meg a {shortcut} billentyűkombinációt.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "A bal és a jobb nyílbillentyű egy képkockával mozgatja a lejátszófejet. Az {alt} és a bal vagy jobb nyíl a klip elejét mozgatja, a {both} a végét. A {shift} billentyűvel minden lépés egy másodperc."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "A bal és a jobb nyílbillentyű egy képkockával mozgatja a lejátszófejet. Az {alt} és a bal vagy jobb nyíl a klip elejét mozgatja, a {both} a végét. A {shift} billentyűvel minden lépés egy másodperc.",
+  "Zoom out ({shortcut})": "Kicsinyítés ({shortcut})",
+  "Zoom in ({shortcut})": "Felnagyítás ({shortcut})",
+  "Fit to window ({shortcut})": "Ablakhoz igazítás ({shortcut})"
 }

@@ -891,5 +891,8 @@
   "Copy ({shortcut})": "Copier ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Scinder le clip à la tête de lecture ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Vos modifications sont enregistrées à la fermeture de la fenêtre. Appuyez sur {shortcut} pour enregistrer maintenant.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Gauche et Droite déplacent la tête de lecture d’une image. {alt} avec Gauche ou Droite déplace le début du clip, {both} sa fin. Avec {shift}, chaque pas vaut une seconde."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Gauche et Droite déplacent la tête de lecture d’une image. {alt} avec Gauche ou Droite déplace le début du clip, {both} sa fin. Avec {shift}, chaque pas vaut une seconde.",
+  "Zoom out ({shortcut})": "Zoom arrière ({shortcut})",
+  "Zoom in ({shortcut})": "Zoom avant ({shortcut})",
+  "Fit to window ({shortcut})": "Adapter à la fenêtre ({shortcut})"
 }

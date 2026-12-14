@@ -882,5 +882,8 @@
   "Copy ({shortcut})": "کپی ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "تقسیم کلیپ در محل هد پخش ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "ویرایش‌های شما هنگام بستن پنجره ذخیره می‌شوند. برای ذخیرهٔ فوری {shortcut} را فشار دهید.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "پیکان‌های چپ و راست هد پخش را یک فریم جابه‌جا می‌کنند. {alt} همراه با چپ یا راست ابتدای کلیپ را جابه‌جا می‌کند و {both} انتهای آن را. {shift} هر گام را یک ثانیه می‌کند."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "پیکان‌های چپ و راست هد پخش را یک فریم جابه‌جا می‌کنند. {alt} همراه با چپ یا راست ابتدای کلیپ را جابه‌جا می‌کند و {both} انتهای آن را. {shift} هر گام را یک ثانیه می‌کند.",
+  "Zoom out ({shortcut})": "کوچک‌نمایی ({shortcut})",
+  "Zoom in ({shortcut})": "بزرگ‌نمایی ({shortcut})",
+  "Fit to window ({shortcut})": "متناسب با پنجره ({shortcut})"
 }

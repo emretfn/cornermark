@@ -423,3 +423,29 @@ fn resize_opens_the_output_scale_panel_and_a_preset_sets_it() {
     assert_eq!(w.find("resize.size").text.as_deref(), Some("Exports at 200 × 150 px"));
     assert_eq!(w.rt.state.rendered().width(), 200, "the export follows the scale");
 }
+
+/// The status bar (Swift `StatusBar`): the source, crop and output sizes and the annotation
+/// count on the leading side, and the zoom with its out, in and fit buttons on the trailing one.
+#[test]
+fn the_status_bar_reads_out_the_sizes_and_zooms() {
+    let mut w = world();
+    let info = |w: &World| w.find("status.info").text.unwrap_or_default();
+    assert_eq!(info(&w), "Source 400 × 300   ·   Output 400 × 300 px   ·   0 annotations");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("100%"));
+    w.click("status.zoomIn");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("125%"));
+    w.click("status.zoomOut");
+    w.click("status.zoomOut");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("80%"));
+    w.click("status.fit");
+    assert_eq!(w.find("status.zoom").text.as_deref(), Some("100%"), "fitted: never past 100%");
+
+    w.key(Key::Text("a".into()), Mods::default());
+    w.drag((40.0, 40.0), (200.0, 160.0));
+    assert_eq!(info(&w), "Source 400 × 300   ·   Output 400 × 300 px   ·   1 annotation");
+    let crop = cornermark_core::document::EditCommand::SetCrop(Some(cornermark_core::geometry::Rect::new(0.0, 0.0, 200.0, 100.0)));
+    w.rt.state.change_geometry(crop);
+    w.rt.invalidate();
+    w.frame();
+    assert_eq!(info(&w), "Source 400 × 300   ·   Crop 200 × 100   ·   Output 200 × 100 px   ·   1 annotation");
+}

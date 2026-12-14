@@ -873,5 +873,8 @@
   "Copy ({shortcut})": "複製 ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "在播放磁頭處分割片段 ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "關閉視窗時會儲存你的編輯內容。按 {shortcut} 可立即儲存。",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "左右方向鍵會將播放磁頭移動一個影格。按住 {alt} 鍵並按左右方向鍵可移動片段的開頭，按住 {both} 則移動結尾。按住 {shift} 鍵時每一步為一秒。"
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "左右方向鍵會將播放磁頭移動一個影格。按住 {alt} 鍵並按左右方向鍵可移動片段的開頭，按住 {both} 則移動結尾。按住 {shift} 鍵時每一步為一秒。",
+  "Zoom out ({shortcut})": "縮小 ({shortcut})",
+  "Zoom in ({shortcut})": "放大 ({shortcut})",
+  "Fit to window ({shortcut})": "符合視窗大小 ({shortcut})"
 }

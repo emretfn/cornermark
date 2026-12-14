@@ -900,5 +900,8 @@
   "Copy ({shortcut})": "Копировать ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Разделить клип у точки воспроизведения ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Изменения сохраняются при закрытии окна. Нажмите {shortcut}, чтобы сохранить сейчас.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелки влево и вправо сдвигают точку воспроизведения на кадр. {alt} со стрелкой влево или вправо сдвигает начало клипа, {both} — его конец. С {shift} каждый шаг равен секунде."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Стрелки влево и вправо сдвигают точку воспроизведения на кадр. {alt} со стрелкой влево или вправо сдвигает начало клипа, {both} — его конец. С {shift} каждый шаг равен секунде.",
+  "Zoom out ({shortcut})": "Уменьшить ({shortcut})",
+  "Zoom in ({shortcut})": "Увеличить ({shortcut})",
+  "Fit to window ({shortcut})": "По размеру окна ({shortcut})"
 }

@@ -891,5 +891,8 @@
   "Copy ({shortcut})": "Kopírovať ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Rozdeliť klip na pozícii prehrávacej hlavy ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Úpravy sa uložia pri zatvorení okna. Ak chcete uložiť hneď, stlačte {shortcut}.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Šípky vľavo a vpravo posúvajú prehrávaciu hlavu o snímku. {alt} so šípkou vľavo alebo vpravo posúva začiatok klipu, {both} jeho koniec. S klávesom {shift} je každý krok sekunda."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Šípky vľavo a vpravo posúvajú prehrávaciu hlavu o snímku. {alt} so šípkou vľavo alebo vpravo posúva začiatok klipu, {both} jeho koniec. S klávesom {shift} je každý krok sekunda.",
+  "Zoom out ({shortcut})": "Zmenšiť ({shortcut})",
+  "Zoom in ({shortcut})": "Zväčšiť ({shortcut})",
+  "Fit to window ({shortcut})": "Prispôsobiť oknu ({shortcut})"
 }

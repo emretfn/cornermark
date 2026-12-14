@@ -873,5 +873,8 @@
   "Copy ({shortcut})": "Salin ({shortcut})",
   "Split Clip at Playhead ({shortcut})": "Pisahkan Klip di Playhead ({shortcut})",
   "Your edits are saved when you close the window. Press {shortcut} to save now.": "Editan Anda disimpan saat Anda menutup jendela. Tekan {shortcut} untuk menyimpan sekarang.",
-  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Kiri dan Kanan memindahkan playhead satu bingkai. {alt} dengan Kiri atau Kanan memindahkan awal klip, {both} akhirnya. {shift} membuat setiap langkah menjadi satu detik."
+  "Left and Right move the playhead a frame. {alt} with Left or Right moves the clip's start, {both} its end. {shift} makes each step a second.": "Kiri dan Kanan memindahkan playhead satu bingkai. {alt} dengan Kiri atau Kanan memindahkan awal klip, {both} akhirnya. {shift} membuat setiap langkah menjadi satu detik.",
+  "Zoom out ({shortcut})": "Perkecil ({shortcut})",
+  "Zoom in ({shortcut})": "Perbesar ({shortcut})",
+  "Fit to window ({shortcut})": "Sesuaikan dengan jendela ({shortcut})"
 }
