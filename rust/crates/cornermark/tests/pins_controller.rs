@@ -11,7 +11,7 @@ use cornermark::pins::model::{Arrow, MenuChoice};
 use cornermark::pins::view::{PinEvent, SHADOW_MARGIN};
 use cornermark::pins::{Pins, Services};
 use cornermark::quick_access::model::CardAction;
-use cornermark::quick_access::{QuickAccess, Screen};
+use cornermark::quick_access::{Desk, QuickAccess, Screen};
 use cornermark::settings::{SettingsStore, shared};
 use cornermark_capture::Bitmap;
 use cornermark_core::geometry::Rect;
@@ -48,8 +48,23 @@ fn world() -> World {
     let mut app = cornermark::app();
     let clipboard = Arc::new(Clipboard::default());
     let huds = cornermark::hud::Huds::new(app.handle());
-    let pins = cornermark::pins::install(&mut app, huds, Services { outputs: clipboard.clone(), screen: Arc::new(|| Some(laptop())) });
+    let services = Services { outputs: clipboard.clone(), screen: Arc::new(|| Some(laptop())), displays: Arc::new(desktop) };
+    let pins = cornermark::pins::install(&mut app, huds, services);
     World { app, clipboard, pins }
+}
+
+/// The laptop, and a 1920 × 1080 point display at twice the scale to its right, its top level
+/// with the laptop's, as Windows counts the desktop (pixels).
+fn desktop() -> Vec<(Screen, Desk)> {
+    let external = Screen {
+        target: rune::DisplayTarget::Native(rune::NativeDisplayId::Windows(2)),
+        size: (1920.0, 1080.0),
+        visible: Rect::new(0.0, 48.0, 1920.0, 1032.0),
+    };
+    vec![
+        (laptop(), Desk { bounds: [0.0, 0.0, 1440.0, 900.0], per_point: 1.0 }),
+        (external, Desk { bounds: [1440.0, 0.0, 3840.0, 2160.0], per_point: 2.0 }),
+    ]
 }
 
 fn picture(w: u32, h: u32) -> Bitmap {
@@ -196,4 +211,28 @@ fn the_quick_access_pin_button_pins_the_card_and_closes_it() {
     assert_eq!(pins.len(), 1, "a pin was made");
     assert_eq!(w.pins.frame(pins[0]).unwrap().size.width, 400.0, "at the capture's point size");
     drop(w.app);
+}
+
+/// A pin dragged until its middle is over another display moves to it, at the same size in
+/// points (Swift's pin is a window that goes to any display).
+#[test]
+fn a_pin_dragged_onto_another_display_moves_there() {
+    let w = world();
+    let pin = w.pins.pin(picture(400, 300), 1.0).unwrap();
+    assert_eq!(w.pins.frame(pin), Some(Rect::new(520.0, 323.0, 400.0, 300.0)));
+    assert_eq!(w.pins.display(pin), Some(rune::DisplayTarget::Primary));
+
+    w.pins.heard(pin, PinEvent::Moved { dx: 600.0, dy: 0.0, ended: true });
+    assert_eq!(w.pins.display(pin), Some(rune::DisplayTarget::Primary), "its middle still on the laptop");
+    assert_eq!(w.pins.frame(pin), Some(Rect::new(1120.0, 323.0, 400.0, 300.0)));
+
+    // The middle at x 1620, 427 from the top: 90, 213.5 points into the external display.
+    w.pins.heard(pin, PinEvent::Moved { dx: 300.0, dy: 0.0, ended: true });
+    assert_eq!(w.pins.display(pin), Some(rune::DisplayTarget::Native(rune::NativeDisplayId::Windows(2))));
+    assert_eq!(w.pins.frame(pin), Some(Rect::new(-110.0, 716.5, 400.0, 300.0)), "y up from the external display's bottom");
+    let m = SHADOW_MARGIN as f32;
+    assert_eq!(w.pins.placement(pin).unwrap().1, [-110.0 - m, 63.5 - m, 400.0 + 2.0 * m, 300.0 + 2.0 * m]);
+
+    w.pins.heard(pin, PinEvent::Nudge(Arrow::Right, true));
+    assert_eq!(w.pins.frame(pin).unwrap().min_x(), -100.0, "it keeps moving on its new display");
 }

@@ -52,6 +52,16 @@ pub struct Screen {
     pub visible: Rect,
 }
 
+/// Where a display sits on the desktop, in the units the system counts the whole desktop in
+/// (macOS points from the primary display's top-left, y down; Windows pixels).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Desk {
+    /// x, y, width, height.
+    pub bounds: [f64; 4],
+    /// Desktop units in one of the display's points: 1 on macOS, the display's scale on Windows.
+    pub per_point: f64,
+}
+
 /// A card action another part of the app runs, given what it acts on.
 pub type Action<T> = Arc<dyn Fn(&T) -> Outcome + Send + Sync>;
 
@@ -198,6 +208,15 @@ pub fn live_screen() -> Option<Screen> {
             })
         })
         .unwrap_or(primary);
+    Some(screen_of(display).0)
+}
+
+/// Every display, with where it sits on the desktop.
+pub fn live_displays() -> Vec<(Screen, Desk)> {
+    rune::displays().iter().map(screen_of).collect()
+}
+
+fn screen_of(display: &rune::Display) -> (Screen, Desk) {
     let scale = display.scale.max(0.1);
     let (w, h) = (f64::from(display.size.0) / scale, f64::from(display.size.1) / scale);
     let ((wx, wy), (ww, wh)) = display.work_area();
@@ -209,7 +228,9 @@ pub fn live_screen() -> Option<Screen> {
         (None, Some(id)) => DisplayTarget::Id(id.clone()),
         (None, None) => DisplayTarget::Primary,
     };
-    Some(Screen { target, size: (w, h), visible: Rect::new(left, h - top - vh, vw, vh) })
+    let bounds = display.native_bounds();
+    let desk = Desk { bounds, per_point: if w > 0.0 { bounds[2] / w } else { 1.0 } };
+    (Screen { target, size: (w, h), visible: Rect::new(left, h - top - vh, vw, vh) }, desk)
 }
 
 /// The overlay name of card slot `n`: headless scripts select a card by it (`quick-access-0`
